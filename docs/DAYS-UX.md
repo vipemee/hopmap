@@ -1,0 +1,164 @@
+# Days, Stats, Car and arrow screens: UX spec (D3-1)
+
+Status: PROPOSAL for the owner (nothing is coded). Every label below is a proposal; the owner may change any word.
+Data contract: `DAYS.md`. Language: English, plain words, no jargon.
+
+## Rules for every screen
+
+1. One level of information per screen; the next level only on a tap.
+2. At most about 4 things visible at once (a list shows rows, but each row is one line).
+3. The map gets ONE new element: a "Car" button. No other icon, no banner, no notification.
+4. Touch targets: at least 48 x 48 dp, rows at least 56 dp high, 8 dp between targets; works at the largest system font
+   (text wraps, never truncates a number); no new permission.
+5. Never shown unless asked: coordinates, addresses, the single maximum speed, raw points, accuracy values,
+   confidence numbers, summaries of days without data, anything older than the recording period.
+6. Honesty in words: "at least" for days with a gap, "guessed" for an activity the owner did not confirm.
+
+## Entry points
+
+Menu (existing top-right menu) gets two lines: "Days" and "Stats". The map screen is unchanged except:
+
+```
++------------------------------+
+|                         [menu]|
+|                              |
+|        (map as today)        |
+|                              |
+|                  [ Car ]     |   <- the only new element, bottom right
+|                  [ rec ]     |      above the existing round button
++------------------------------+
+```
+
+"Car" button: label "Car" (text button with a small car glyph; 48 dp; hidden when there is no parking record).
+Tap: centres the map on the parking position and shows ONE line card: "Parked at 08:42 - 350 m from you" with two
+buttons: "Walk back" (arrow screen) and "Open in another app". Long press on the map: "Mark parking here".
+
+## Screen 1: Days (list)
+
+```
++------------------------------+
+| <  Days              last 30 d|
+|------------------------------|
+| Today                        |
+| 12.3 km - 2 h 10 in transit  |   one row per day that has data,
+| 8,412 steps                  |   newest first
+|------------------------------|
+| Yesterday                    |
+| at least 4.1 km - 40 min     |
+|------------------------------|
+| Mon 9 Dec                    |
+| 0.8 km - 12 min - 1,904 steps|
++------------------------------+
+```
+
+Visible per row (3 things): day name, distance and time in transit, steps (steps omitted when the counter is
+unavailable, never "0 steps"). Day with a gap: "at least" before the numbers. Days without data are not listed.
+Empty state: "No days yet. Days appear when the app has recorded a trip." Header line right: "last 30 d" = the
+recording period (the setting), so the limit is visible.
+Tap a row: the day timeline. Swipe is not needed on this screen. NEVER shown: places, maps, speeds.
+
+## Screen 2: Day timeline
+
+```
++------------------------------+
+| <  Wed 11 Dec     [<] [>]    |   previous / next day (also swipe)
+|------------------------------|
+| Place 1      22:10 - 07:40   |   stay
+| Car      25 min - 18 km      |   trip (guessed: shown with "?")
+| Place 2      08:05 - 17:30   |
+|  . Not recorded 11:00-13:00  |   muted row, with the reason
+| Walk     12 min - 0.9 km     |
++------------------------------+
+```
+
+Row kinds: stay ("Place N", from-to), trip (activity, duration, distance), gap (muted, grey, "Not recorded
+11:00-13:00 - <reason>"). Each row is one line; at most about 4 visible without scrolling is not required here (the
+day is a list), but a row never has a second level of text. Activity label gets "?" while only guessed: "Car?".
+Gap reasons in plain words (from the F5 codes): `location_off` "location was switched off", `permission_missing`
+"location permission was missing", `recording_off` "recording was off", `process_restarted` "the app was
+restarted", `alarm_late`/`service_overdue`/`timer_late` "the phone was asleep", `no_fix` "no position found",
+`unknown` "reason unknown".
+Place names: "Place N" by default; the owner may rename a place on the phone ("Home"); the name never leaves the phone.
+Tap a stay or gap row: shows it on the map (the map screen opens centred, back returns here). Nothing else.
+Tap a trip row: the trip card (screen 3).
+NEVER shown: addresses, coordinates, per-point data, confidence, speeds (speeds are on the trip card, one level deeper).
+
+## Screen 3: Trip card (bottom sheet on the day timeline or map)
+
+```
++------------------------------+
+| Car? 08:05 - 08:30           |   title: activity (with "?" if guessed), times
+| 18 km - 25 min - 31 km/h avg |   the three numbers: distance, time, mean speed while moving
+|------------------------------|
+| [ Change activity ]          |
+| [ Export GPX ]               |
+| [ Go back this way ]         |   -> arrow screen
++------------------------------+
+```
+
+Visible: title, one line of numbers, three buttons (4 things). Speeds as percentiles appear only if the owner taps the
+numbers line ("Typical 31 km/h - Fast 49 km/h - Slow 9 km/h"); never a maximum.
+"Change activity": list of one tap each: "Walk", "Run", "Bike", "Car", "Train", "Bus", "Tram", "Other vehicle",
+"Other"; the original guess stays stored; the card then drops the "?".
+"Export GPX": the Android share sheet (no network). A trip with a gap: a one-line note "Exported in N parts
+(there is a gap in the recording)".
+
+## Screen 4: Stats
+
+```
++------------------------------+
+| <  Stats                     |
+| [ Week ] [ Month ] [ All ]   |   "All" = the whole recording period; text below says "last 30 days"
+|------------------------------|
+| Walk    4 h 10 - 18 km       |   one row per activity, only those present:
+| Car     6 h 30 - 310 km      |   time and distance
+| Bike    1 h 05 - 16 km       |
+| Steps   mean 7,800 a day - best 14,200 |
++------------------------------+
+```
+
+Header note under the selector, one line: "Last 30 days. Days with gaps count as 'at least'."; shown only when it applies:
+"3 days had gaps. 5 trips are guessed."
+Tap an activity row: its second level: "Trips 12 - Mean speed 4.8 km/h - Typical 4.6 km/h - Fast 6.1 km/h" (slow figure
+in a further tap: "Slow 3.2 km/h"), and a small distribution bar. NEVER the maximum speed. Nothing outside the
+recording period: there is no "year" and no "all time".
+Empty state: "Nothing to show yet."
+
+## Screen 5: Arrow screen (D8, "Go back this way" and "Walk back")
+
+```
++------------------------------+
+| X  Back along the trace      |
+|                              |
+|            ^                 |   one big arrow (about half the screen)
+|           /|\                |   turns with the compass
+|            |                 |
+|          120 m               |   distance to the next point
+|     1.4 km left in total     |   distance left
+|  [ Open in another app ]     |
++------------------------------+
+```
+
+Visible: the arrow and two numbers (distance to the next point, total left); plus the one button "Open in another app" in
+a small menu entry, not a main button. The path is drawn faintly below (plain map layer). Off the path: the first
+number line becomes "You are 40 m from the path". Arrival: "You are back at the start." and the screen closes after a
+tap. The screen stays on only while open; leaving the screen ends fast positioning.
+"Open in another app": opens the Android chooser; before it, one line: "This app will compute its own route over
+roads and may not follow your steps." Also in the menu: "Share GPX".
+NEVER shown: coordinates, accuracy, waypoint lists.
+
+## Wording table (PROPOSAL)
+
+Days, Stats, Car, Walk back, Open in another app, Mark parking here, Parked at <time> - <distance> from you, Place <N>,
+Not recorded <from>-<to>, at least, last 30 days, Change activity, Export GPX, Go back this way, Walk, Run, Bike,
+Car, Train, Bus, Tram, Other vehicle, Other, Week, Month, All, Typical, Fast, Slow, Mean speed, Steps, Trips,
+"No days yet. Days appear when the app has recorded a trip.", "Nothing to show yet.", "You are <N> m from the path",
+"You are back at the start."
+
+## Questions for the owner
+
+1. Is "Place 1, Place 2" acceptable by default, with renaming on the phone ("Home")?
+2. Trip card: are three buttons enough, or should "Export GPX" live only in the menu?
+3. Stats: are Week / Month / All the right selectors (no custom dates)?
+4. Day row: show steps on the same line, or only inside the day?
+5. Is "Car" the right label for the one map button (otherwise "Parking")?

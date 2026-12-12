@@ -2,6 +2,12 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## Unreleased
+
+### Planning
+
+- **Days, trips, stays, parking and statistics: contract and UX spec (Priority 1, D0-1, D0-2, D3-1).** `docs/DAYS.md` is the shared contract with the viewer: day summary, trip, stay and parking records, the statistics rules (percentiles merged from 1 km/h histograms, tolerance 1 km/h, mean speed while moving, never a maximum, "at least" for days with gaps), GPX rules, retention (summaries are purged with the trace of their day, nothing outlives the recording period), privacy (no coordinates in summaries) and the optional sealed upload file `days/<yyyy-mm>.sealed` (off by default, owner decision q7). `docs/DAYS-UX.md` sketches the Days, day timeline, trip card, Stats and arrow screens; wording is a proposal for the owner. No code yet.
+
 ## 0.1.0-beta30 (vs 0.1.0-beta29)
 
 ### F10 (branch f5-f6-f10): "probably here, still since ..."

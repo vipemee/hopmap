@@ -1,0 +1,264 @@
+# Days, trips, stays, parking and statistics (shared contract, phone and viewer)
+
+Status: SPEC v1, written by the phone agent (D0-1, D0-2), 2026-12-12. Readers: the phone app (Days, Stats, Car,
+GPX) and the desktop viewer (hopmap-viewer, tasks V-D1 to V-D6). Anything marked MUST is part of the contract.
+All example values below are synthetic. The screens and their wording are in `DAYS-UX.md` (a PROPOSAL).
+
+Owner decisions this document relies on (WORKPLAN.md, Priority 1): everything is computed on the phone from the
+FILTERED trace; NO long-term data (summaries live only as long as the trace they come from); speeds are shown as
+percentiles, never the single maximum; the upload of summaries to the viewer copy depends on the owner decision
+q7 (open, proposed yes) and is OFF by default.
+
+## 1. Principles
+
+1. The phone owns the data. The viewer only reads (including `mode_user`: the viewer never writes a correction).
+2. A summary holds NO coordinates and no address: durations, distances, speeds, steps, mode only.
+3. A summary lives exactly as long as the trace of that day (section 8). Nothing outlives the recording period.
+4. Never claim more than known: a guess carries a confidence, a day with a gap says "at least".
+5. Unknown fields and unknown versions are ignored by every reader (section 9.4).
+
+## 2. Common conventions
+
+- Times: epoch milliseconds (phone clock), as in the other contracts. Durations in whole seconds (`_s`), distances
+  in whole metres (`_m`), speeds in km/h with one decimal (`_kmh`).
+- A DAY is a local calendar day of the phone: `date` = `"YYYY-MM-DD"` in local time, `tz_offset_min` = the UTC
+  offset in minutes at 12:00 local time that day (example 60). The day boundaries are local midnight; on a
+  daylight-saving day a day lasts 23 or 25 hours and readers MUST use the times, never "24 h".
+- A stay or trip belongs to the day in which it STARTS and is kept whole in the summary even if it crosses
+  midnight; a display may cut it at midnight (the phone's day timeline does).
+- Modes (`mode_guess`, one of): `walk`, `run`, `bike`, `vehicle`. Corrections (`mode_user`, one of): `walk`,
+  `run`, `bike`, `car`, `train`, `bus`, `tram`, `other_vehicle`, `other`, or `null` (not corrected). The EFFECTIVE
+  mode is `mode_user` if not null, otherwise `mode_guess`; every statistic and export uses the effective mode.
+  A reader MUST accept an unknown mode string and show it as "Other" (never fail).
+- Gap reasons are the F5 codes (`process_restarted`, `alarm_late`, `service_overdue`, `timer_late`, `location_off`,
+  `permission_missing`, `recording_off`, `no_fix`, `unknown`); `gap_movement` is the F11 value stored on the first
+  point after the gap (string, optional). Unknown reason strings are shown as "unknown".
+
+## 3. Day summary
+
+```json
+{
+  "v": 1,
+  "date": "2026-12-11",
+  "tz_offset_min": 60,
+  "rev": 3,
+  "builtAt": 1797000000000,
+  "final": false,
+  "atLeast": true,
+  "steps": 8412,
+  "totals": { "moving_s": 3900, "still_s": 61000, "gap_s": 9000, "distance_m": 12300 },
+  "byMode": {
+    "walk":    { "s": 1500, "m": 1900, "trips": 3, "hist": [[3, 120], [4, 900], [5, 480]] },
+    "vehicle": { "s": 2400, "m": 10400, "trips": 1, "hist": [[12, 300], [30, 1200], [48, 900]] }
+  },
+  "stays":  [ ],
+  "trips":  [ ],
+  "parking": { "start": 1796995000000, "tripStart": 1796993000000 }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `v` | 1. A reader MUST ignore a day with `v` above 1. |
+| `rev` | counter, increases at every rebuild of this day (a reader keeps the highest). |
+| `builtAt` | when the phone built it. |
+| `final` | true once the day is over and finalised (section 8); a day with `final` false may still change (today, yesterday). |
+| `atLeast` | true if the day has any gap: every total of the day is then "at least" (a reader MUST show "at least" or an equivalent mark next to totals and never present them as exact). |
+| `steps` | hardware step counter total for the day (D2). `null` or absent when the counter is unavailable: show nothing, never 0. |
+| `totals` | `moving_s` time in trips; `still_s` time in stays; `gap_s` time with no data; `distance_m` over all trips, gaps excluded. |
+| `byMode` | per EFFECTIVE mode: `s` moving seconds, `m` metres, `trips` count, `hist` the speed histogram (section 6). Only modes present. |
+| `parking` | optional: ONLY the times of the parking (no position): `start` when the walk after the drive began, `tripStart` start of the vehicle trip. The position is in the parking record (section 5). |
+
+## 4. Trip record and stay record
+
+```json
+{
+  "id": 1796993000000,
+  "start": 1796993000000,
+  "end": 1796994500000,
+  "mode_guess": "vehicle",
+  "confidence": 0.82,
+  "mode_user": null,
+  "distance_m": 10400,
+  "moving_s": 1450,
+  "mean_kmh": 25.8,
+  "p5_kmh": 9.0,
+  "p50_kmh": 31.4,
+  "p95_kmh": 48.6,
+  "hist": [[9, 60], [31, 600], [48, 300]],
+  "steps": 40,
+  "gaps": [ { "start": 1796993800000, "end": 1796994100000, "reason": "no_fix", "movement": null } ]
+}
+```
+
+Trip: `id` = `start` (unique within the phone). `confidence` 0 to 1 (two decimals) is the phone's own estimate for
+`mode_guess`; the original guess is always kept next to `mode_user`. `moving_s` = seconds spent moving (gaps and
+pauses excluded). `mean_kmh` = `distance_m` / `moving_s` (section 6.2). `p5_kmh`, `p50_kmh`, `p95_kmh` are the
+slow, typical and fast speed of that trip (section 6.1); there is NO maximum field and a reader MUST NOT compute or
+show a single maximum. `hist` is the trip's own histogram (kept on the phone; not in the upload file, section 9).
+`steps` optional. `gaps` lists the flagged gaps INSIDE the trip: a gap is never silently merged; a trip with a gap
+is `partial` for display ("at least" distance and duration). Distance is the sum over continuous parts only, the
+straight line over a gap is never counted.
+
+```json
+{
+  "start": 1796950000000,
+  "end": 1796985000000,
+  "place": 1,
+  "gaps": [ { "start": 1796960000000, "end": 1796970000000, "reason": "process_restarted", "movement": null } ]
+}
+```
+
+Stay: `place` is a LOCAL PLACE INDEX, a small integer (1, 2, 3...) assigned by the phone to stays that are close to
+each other. It is stable for the stays still in the recording period and is not reused for another place while any
+stay of the first place remains. No street address, no name and no coordinates are in the summary; the phone may
+let the owner give a name to a place on the phone only (stored with the places, inside the trace retention, never
+uploaded). A viewer shows "Place 1" and finds it on the map from the trace points inside `start`..`end`.
+
+## 5. Parking record (phone only unless the owner switches sharing on)
+
+Written when a vehicle trip ends and walking starts within a few minutes (setting); otherwise it was a stop in
+traffic. Kept: the latest one (setting: how many, default 1).
+
+```json
+{ "v": 1, "kind": "parking", "at": 1796995000000, "lat": 0.0, "lon": 0.0, "accM": 8.0, "tripStart": 1796993000000, "manual": false }
+```
+
+It is the only place (besides stays, which are not coordinates) where a coordinate is stored apart from the
+trace. It lives inside the trace retention (section 8) and is deleted by "Delete all my trace". The viewer copy
+(section 9.3) is a separate small file with its own switch, OFF by default.
+
+## 6. Statistics rules (MUST, phone and viewer)
+
+### 6.1 Speed histogram and percentiles
+
+- A speed sample is the implied speed between two successive good fixes of the same continuous part (F11), weighted by
+  the seconds between them. Intervals that span a gap, and intervals below the "moving" threshold (setting,
+  `moving_min_kmh`, default 1.0), are NOT samples. So `hist` is a time-weighted distribution of the speed while
+  moving.
+- Bins are 1 km/h wide: bin `i` holds speeds in [i, i + 1). Bin 150 holds everything from 150 km/h up. `hist` is
+  sparse: a list of `[bin, seconds]`, bins ascending, seconds as whole numbers.
+- Merging days or trips = adding the seconds bin by bin (exact; it is why the histogram is kept instead of a
+  percentile, which cannot be merged).
+- Percentile p of a histogram: total W = sum of seconds, target T = p x W; walk the bins in ascending order to
+  the bin b where the cumulative seconds reach T; result = `b + (T - cumBefore) / seconds_of_b` (linear inside the
+  bin), in km/h. Percentiles used: 5, 50, 95 (the 95th is a setting, `stats_fast_percentile`).
+- TOLERANCE (the test in D7-4 MUST assert it): the merged percentile differs from the exact time-weighted
+  percentile of the raw samples by at most 1.0 km/h (one bin) for speeds below 150 km/h. Readers do not pretend
+  to more: show whole km/h in lists.
+- The slow figure is p5 of the moving speed, never 0. The fast figure is p95. There is NO maximum speed anywhere:
+  not stored, not computed, not shown (a single GPS outlier or a train would define it).
+
+### 6.2 Other statistics
+
+- Mean speed while moving = total metres / total moving seconds of the group (a trip, a mode over a period); never
+  the mean of the percentiles and never including stays or gaps.
+- Time spent and distance per effective mode: sums of `s` and `m` of `byMode`. Number of trips: sum of `trips`.
+- Steps: daily value, "daily mean" = mean over the days that have a value (days without `steps` do not count as 0),
+  "best day" = the largest day value.
+- A period (week, month, whole recording period) covers only days present; the screen states the period
+  ("last 30 days"). Days with `atLeast` true are counted and the period is shown "at least" if one such day is in it;
+  the screen also gives the count of days with gaps and the number of trips whose mode is only guessed.
+- Rebuilding: past days (`final` true) are never recomputed from thinned data in a way that changes totals.
+
+## 7. GPX export (phone; the viewer does the same from the trace it has, V-D2)
+
+- GPX 1.1, one `<trk>` per trip (name = effective mode and local date and start time, for example "Walk
+  2026-12-11 08:42"), a whole day or a range = one `<trk>` per trip in order. Stays are not exported as tracks.
+- One `<trkseg>` per continuous part. A flagged gap (and any gap in the points) ends the segment and starts a new
+  one; the points are never joined across a gap.
+- Points from the FILTERED trace only (the raw trace is never exported). `<time>` in UTC (ISO 8601) always;
+  `<ele>` only if the point has one; coordinates rounded like the diagnostic export (6 decimals). No other
+  extension and no account data. A reversed track (D8) is the same format with the order of points reversed (time
+  stamps are then omitted, not invented).
+
+## 8. Retention and deletion (MUST)
+
+- Day summaries, the place table and the parking record are kept exactly as long as the trace: the retention
+  setting (recording period, 30 days by default). The purge that deletes the trace of a local day deletes the
+  summary of that day in the same operation; changing the retention setting changes both.
+- Nothing is kept for statistics beyond that: "this month" and "all" mean "within the recording period".
+- A summary of a day is finalised once, after the day is over (`final` true). Today and the day before are rebuilt
+  when the Days screen opens or after a change.
+- "Delete all my trace" and unpair delete the summaries, places, the parking record, and the uploaded `days/` files
+  and `parking.sealed` (section 9), like the base and `viewer-delta/` today.
+- Stored on the phone encrypted like the trace (the F4 data key), about 1 to 3 KB per day.
+
+## 9. Optional upload to the viewer copy (owner decision q7; OFF by default)
+
+### 9.1 Switch and rhythm
+
+- Phone setting `days_upload_enabled` (default OFF; the owner's answer to q7 decides the product default).
+  When OFF nothing below is written and nothing is deleted except by the rules of section 8.
+- At each upload slot (`UPLOAD-LAYOUT.md` section 2) the phone writes a month file ONLY if a day of that month
+  changed since the last write (a `rev` increased or a day was finalised) and at most once per
+  `days_upload_min_interval_ms` (default 60 minutes: a seal costs one key derivation, as for the deltas). A day
+  changing only because time passed costs nothing: no change, no request.
+
+### 9.2 File
+
+```
+HopMap/solo/<deviceId>/days/<yyyy-mm>.sealed
+```
+
+`<yyyy-mm>` is the LOCAL month of the days it holds. One small file per month (at most about 31 days x 3 KB),
+written with a plain `PUT` (overwrite, one writer per device folder, `days/` created with MKCOL, 405 = exists).
+Sealed like the viewer copy (`PAIRING-V2.md`: the same passphrase and seal as `viewer-delta/` files). Envelope:
+
+```json
+{ "v": 1, "kind": "hopmap-days", "month": "2026-12", "seq": 12, "exportedAt": "2026-12-11T20:00:00Z",
+  "days": [ { "...": "day summaries of section 3, without the per-trip hist and without the parking times" } ] }
+```
+
+- `seq` increases at every write (a reader keeps the highest and ignores an older replay). The file always holds
+  EVERY day of that month still in the retention (a full snapshot of the month, so the viewer needs no delta logic).
+- The per-trip `hist` is left out of the upload (the per-mode `byMode.hist` stays: it is what statistics merge).
+  `place` indices stay; names and coordinates never leave in this file.
+- A month whose days are all purged: the phone deletes the file in the same purge (section 8), best effort at the
+  next slot.
+
+### 9.3 Parking file (separate, own switch)
+
+`HopMap/solo/<deviceId>/parking.sealed`: the parking record of section 5 in the same seal, overwritten when it
+changes, deleted with the record. Phone setting `parking_upload_enabled`, default OFF, independent of the days
+switch, because it carries a coordinate (the viewer copy of the trace already does, but the owner decides this
+separately). It is what V-D3 reads.
+
+### 9.4 What old software ignores
+
+- An OLD viewer never lists `days/` nor reads `parking.sealed`: it works as before. An unknown file in the device
+  folder MUST be ignored by every reader (it already is today).
+- An OLD phone writes neither file: the new viewer says in one line "this phone does not send day summaries"
+  (V-D6) and still builds trips, GPX and a basic Days screen from the trace it has (V-D1, V-D2).
+- A reader MUST ignore a file or a day with `v` above 1, unknown fields, and `kind` values it does not know.
+- Versioning: `v` is bumped only for a change an old reader cannot ignore; adding fields does not bump it.
+
+## 10. Privacy summary
+
+| Item | Coordinates | Where | Leaves the phone |
+|---|---|---|---|
+| Day summary, trip, stay | none | phone database, encrypted | only if q7 yes, as `days/<yyyy-mm>.sealed` (sealed) |
+| Place table (centroid per place) | yes | phone, inside the trace retention | never |
+| Parking record | yes | phone, inside the trace retention | only if `parking_upload_enabled`, sealed |
+| GPX export | yes | share sheet, owner's choice | only where the owner sends it |
+| Hand-off to a navigation app (D8) | yes | owner-triggered | to the app the owner chooses, never automatic |
+
+What a reader of `days/` learns: when the owner is at a place and for how long, how they moved and how far, steps.
+It is behaviour data: this is why it is a separate, off-by-default switch whose text says so.
+
+## 11. What the viewer agent must do (mapping to hopmap-viewer/WORKPLAN.md V-D1 to V-D6)
+
+- V-D1 Days screen: build the list and the day timeline from `days/<yyyy-mm>.sealed` (sections 3, 4); a click on a
+  row centres the map on the trace points between `start` and `end` (the viewer holds the trace). Without the file
+  it MAY derive stays and trips itself, with the same rules; then it MUST NOT show the phone's `mode_user`.
+- V-D2 GPX: section 7 from the trace it already has; works without day summaries.
+- V-D3 Parking marker: read `parking.sealed` (section 9.3); hide it when absent; distance to the current position.
+- V-D4 Stats: section 6 from `byMode`, merging histograms; period = recording period only; never a maximum; "at
+  least" and the counts of section 6.2.
+- V-D5 Correction: the viewer shows `mode_user` and `mode_guess` read-only. This contract defines NO write path
+  (a write path would need a signed request file like `watch.req`; out of scope). V-D5 can stay "read-only" as
+  written.
+- V-D6 Old phones: tolerate absence of `days/`, ignore `v` above 1, one line of explanation.
+- Changes needed in the viewer workplan: V-D3 should name the file (`parking.sealed`) and its own switch; V-D1 and
+  V-D4 should name `days/<yyyy-mm>.sealed` and say "needs the owner's answer q7; until then the viewer derives
+  nothing and shows the one-line message".
