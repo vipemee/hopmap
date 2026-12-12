@@ -34,6 +34,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- D3: Days list and day timeline (computed on the phone from the filtered trace, no permission). -->
+        <activity
+            android:name=".ui.DaysActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MapActivity" />
+        <activity
+            android:name=".ui.DayActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.DaysActivity" />
         <!-- Account screen: Murena sign-in (Login Flow v2). -->
         <activity
             android:name=".ui.AccountActivity"

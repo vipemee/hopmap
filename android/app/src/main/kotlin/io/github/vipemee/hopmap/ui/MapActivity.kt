@@ -79,7 +79,16 @@ class MapActivity : AppCompatActivity() {
 
         /** Passed by HomeActivity after a Murena sign-in: starts solo recording. */
         const val EXTRA_AUTO_START_SOLO = "auto_start_solo"
+
+        /** D3: show only the trace between these two times (epoch ms), opened from the Days screens. */
+        const val EXTRA_FROM_MS = "range_from_ms"
+        const val EXTRA_TO_MS = "range_to_ms"
+        const val EXTRA_LABEL = "range_label"
     }
+
+    /** D3: when set, the trace mode shows only this time range; the live button clears it. */
+    private var rangeFromMs = 0L
+    private var rangeToMs = 0L
 
     private lateinit var binding: ActivityMapBinding
     private lateinit var mapView: org.maplibre.android.maps.MapView
@@ -160,6 +169,11 @@ class MapActivity : AppCompatActivity() {
 
         binding = ActivityMapBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        if (intent.hasExtra(EXTRA_FROM_MS)) {
+            rangeFromMs = intent.getLongExtra(EXTRA_FROM_MS, 0L)
+            rangeToMs = intent.getLongExtra(EXTRA_TO_MS, 0L)
+            intent.getStringExtra(EXTRA_LABEL)?.let { Toast.makeText(this, it, Toast.LENGTH_SHORT).show() }
+        }
 
         // Init the native SDK + create the MapView only AFTER the first frame is drawn:
         // MapLibre's native-lib load reads tens of MB from the APK on the main thread and
@@ -447,6 +461,10 @@ class MapActivity : AppCompatActivity() {
             }
             R.id.action_settings -> {
                 startActivity(Intent(this, SettingsActivity::class.java))
+                true
+            }
+            R.id.action_days -> {
+                startActivity(Intent(this, DaysActivity::class.java))
                 true
             }
             R.id.action_help -> {
@@ -1050,6 +1068,8 @@ class MapActivity : AppCompatActivity() {
     /** Toggles between the "live positions" view and the "my trace" view (heatmap + timeline). */
     /** "Live position" button: back to live mode, refresh the data and focus on the current position. */
     private fun showLive() {
+        rangeFromMs = 0L
+        rangeToMs = 0L
         traceMode = false
         binding.llTracePanel.visibility = android.view.View.GONE
         highlightMarker?.let { map?.removeMarker(it) }
@@ -1074,12 +1094,14 @@ class MapActivity : AppCompatActivity() {
             val tOpen = System.currentTimeMillis()
             // F4-1: the rows as stored JSON text (no org.json parse of the whole trace).
             val cached = io.github.vipemee.hopmap.trace.TraceData(
-                if (bench) io.github.vipemee.hopmap.store.TraceStore.bench(this@MapActivity).loadTraceRows(io.github.vipemee.hopmap.store.TraceStore.KIND_FILTERED)
+                if (rangeFromMs > 0L) SecureStore.daysStore(this@MapActivity).loadTraceRowsBetween(io.github.vipemee.hopmap.store.TraceStore.KIND_FILTERED, rangeFromMs, rangeToMs) // D3: only the part asked for
+                else if (bench) io.github.vipemee.hopmap.store.TraceStore.bench(this@MapActivity).loadTraceRows(io.github.vipemee.hopmap.store.TraceStore.KIND_FILTERED)
                 else SecureStore.loadOwnTraceRows(this@MapActivity),
             )
             val tLoaded = System.currentTimeMillis()
             if (cached.size > 0) redrawTrace(cached, tOpen, tLoaded)
             if (bench) return@launch // synthetic data: never merged with or uploaded to the account
+            if (rangeFromMs > 0L) return@launch // D3: one part of the local trace, no refresh from the account
             val account = SecureStore.loadAccount(this@MapActivity) ?: return@launch // local-only: cache already shown
             try {
                 val base = dav.findAccountBase(
@@ -1132,7 +1154,13 @@ class MapActivity : AppCompatActivity() {
      * trace and building thousands of segments on the UI thread caused ANRs).
      */
     private suspend fun redrawTrace(points: io.github.vipemee.hopmap.trace.TraceData? = null, tOpen: Long = 0L, tLoaded: Long = 0L) {
-        val pts = points ?: withContext(Dispatchers.IO) { io.github.vipemee.hopmap.trace.TraceData(SecureStore.loadOwnTraceRows(this@MapActivity)) }
+        val all = points ?: withContext(Dispatchers.IO) { io.github.vipemee.hopmap.trace.TraceData(SecureStore.loadOwnTraceRows(this@MapActivity)) }
+        val from = rangeFromMs
+        val to = rangeToMs
+        val pts = if (from <= 0L) all else io.github.vipemee.hopmap.trace.TraceData(all.rows.filter { r ->
+            val t = io.github.vipemee.hopmap.trace.TraceFields.timestamp(r)?.let { io.github.vipemee.hopmap.days.FixParser.parseTime(it) }
+            t != null && t in from..to
+        })
         val minWidthM = withContext(Dispatchers.IO) { SecureStore.loadTraceMinWidthM(this@MapActivity) }
         val tGeo0 = System.currentTimeMillis()
         val geom = withContext(Dispatchers.Default) { computeHeatmap(pts, minWidthM) }
@@ -1606,7 +1634,10 @@ class MapActivity : AppCompatActivity() {
                 }
                 if (styleJson != null) {
                     withContext(Dispatchers.Main) {
-                        m.setStyle(Style.Builder().fromJson(styleJson)) { refreshPositions() }
+                        m.setStyle(Style.Builder().fromJson(styleJson)) {
+                            refreshPositions()
+                            if (rangeFromMs > 0L) showTrace() // D3: opened from a Days screen
+                        }
                     }
                 }
             }

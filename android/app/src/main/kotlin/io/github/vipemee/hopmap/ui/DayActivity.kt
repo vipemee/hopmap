@@ -1,0 +1,258 @@
+package io.github.vipemee.hopmap.ui
+
+import android.content.Intent
+import android.os.Bundle
+import android.view.GestureDetector
+import android.view.Gravity
+import android.view.Menu
+import android.view.MenuItem
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import io.github.vipemee.hopmap.R
+import io.github.vipemee.hopmap.auth.SecureStore
+import io.github.vipemee.hopmap.days.DaySummary
+import io.github.vipemee.hopmap.days.DayText
+import io.github.vipemee.hopmap.days.DayTimeline
+import io.github.vipemee.hopmap.days.DaysRepository
+import io.github.vipemee.hopmap.days.TimelineRow
+import io.github.vipemee.hopmap.days.Trip
+import io.github.vipemee.hopmap.store.TraceStore
+import io.github.vipemee.hopmap.util.LogFile
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.time.LocalDate
+import java.time.ZoneId
+
+/**
+ * D3-2, screens 2 and 3 of docs/DAYS-UX.md: the timeline of one day (stays, trips, flagged gaps), previous and
+ * next day by buttons or swipe, a tap on a row shows that part on the map, a tap on a trip opens its card
+ * (show on map, export GPX). Long press on a stay: give the place a name (kept on this phone only).
+ */
+class DayActivity : AppCompatActivity() {
+
+    companion object {
+        const val EXTRA_DATE = "date"
+    }
+
+    private val uiScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private val zone: ZoneId = ZoneId.systemDefault()
+    private lateinit var store: TraceStore
+    private lateinit var rows: LinearLayout
+    private lateinit var heading: TextView
+    private lateinit var prevBtn: Button
+    private lateinit var nextBtn: Button
+    private var days: List<DaySummary> = emptyList() // oldest first
+    private var index = -1
+    private var names: Map<Int, String> = emptyMap()
+    private lateinit var swipe: GestureDetector
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4)) }
+        prevBtn = Button(this).apply { text = "<"; contentDescription = getString(R.string.day_prev); setOnClickListener { go(-1) } }
+        nextBtn = Button(this).apply { text = ">"; contentDescription = getString(R.string.day_next); setOnClickListener { go(1) } }
+        heading = TextView(this).apply { textSize = 20f; gravity = Gravity.CENTER; setTypeface(typeface, android.graphics.Typeface.BOLD) }
+        bar.addView(prevBtn, LinearLayout.LayoutParams(dp(56), dp(48)))
+        bar.addView(heading, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        bar.addView(nextBtn, LinearLayout.LayoutParams(dp(56), dp(48)))
+        rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(bar)
+        root.addView(ScrollView(this).apply { addView(rows) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        setContentView(root)
+        swipe = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
+                if (e1 == null) return false
+                val dx = e2.x - e1.x
+                val dy = e2.y - e1.y
+                if (Math.abs(dx) > dp(100) && Math.abs(dx) > 2 * Math.abs(dy) && Math.abs(vx) > 600) {
+                    go(if (dx > 0) -1 else 1) // swipe right = the day before
+                    return true
+                }
+                return false
+            }
+        })
+        val wanted = intent.getStringExtra(EXTRA_DATE)
+        uiScope.launch {
+            val t0 = System.currentTimeMillis()
+            val loaded = withContext(Dispatchers.IO) {
+                val s = SecureStore.daysStore(this@DayActivity)
+                Triple(s, DaysRepository.loadSummaries(s).sortedBy { it.date }, DaysRepository.placeNames(s))
+            }
+            store = loaded.first
+            days = loaded.second
+            names = loaded.third
+            index = days.indexOfFirst { it.date == wanted }.takeIf { it >= 0 } ?: (days.size - 1)
+            show()
+            LogFile.log("Days", "day opened in ${System.currentTimeMillis() - t0} ms")
+        }
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (::swipe.isInitialized) swipe.onTouchEvent(ev)
+        return super.dispatchTouchEvent(ev)
+    }
+
+    override fun onDestroy() {
+        uiScope.cancel()
+        super.onDestroy()
+    }
+
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menu.add(0, 1, 0, R.string.day_export_gpx).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == android.R.id.home) { finish(); return true }
+        if (item.itemId == 1) { current()?.let { d -> exportGpx(d.trips, d.date) }; return true }
+        return super.onOptionsItemSelected(item)
+    }
+
+    private fun current(): DaySummary? = days.getOrNull(index)
+
+    private fun go(step: Int) {
+        val n = index + step
+        if (n < 0 || n >= days.size) return
+        index = n
+        show()
+    }
+
+    private fun show() {
+        val d = current()
+        prevBtn.isEnabled = index > 0
+        nextBtn.isEnabled = index in 0 until days.size - 1
+        rows.removeAllViews()
+        if (d == null) { heading.text = ""; rows.addView(note(getString(R.string.day_nothing))); return }
+        heading.text = DayText.dayTitle(d.date, LocalDate.now())
+        title = DayText.dayTitle(d.date, LocalDate.now())
+        // The day before is only used for the stay that carries over midnight (a day without summary: none).
+        val before = days.firstOrNull { it.date == LocalDate.parse(d.date).minusDays(1).toString() }
+        val tl = DayTimeline.rows(d, before, zone, names)
+        if (tl.isEmpty()) rows.addView(note(getString(R.string.day_nothing)))
+        for (r in tl) rows.addView(rowView(r))
+        d.steps?.takeIf { it > 0 }?.let { rows.addView(note(DayText.steps(it))) }
+    }
+
+    private fun note(text: String) = TextView(this).apply {
+        this.text = text; textSize = 15f; setPadding(dp(16), dp(16), dp(16), dp(16))
+        setTextColor(attrColor(com.google.android.material.R.attr.colorOnSurfaceVariant))
+    }
+
+    private fun rowView(r: TimelineRow): View {
+        val line = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(56)
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+            isClickable = true; isFocusable = true
+            setBackgroundResource(selectableBackground())
+        }
+        val muted = r.kind == TimelineRow.Kind.GAP
+        val c = if (muted) attrColor(com.google.android.material.R.attr.colorOnSurfaceVariant) else attrColor(com.google.android.material.R.attr.colorOnSurface)
+        line.addView(TextView(this).apply { text = r.left; textSize = 17f; setTextColor(c); if (!muted) setTypeface(typeface, android.graphics.Typeface.BOLD) },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        line.addView(TextView(this).apply { text = r.right; textSize = 15f; setTextColor(c); gravity = Gravity.END },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        line.setOnClickListener {
+            when (r.kind) {
+                TimelineRow.Kind.TRIP -> r.trip?.let { tripCard(it) }
+                TimelineRow.Kind.GAP -> showOnMap(r.fromMs - gapMarginMs(), r.toMs + gapMarginMs(), r.left)
+                TimelineRow.Kind.STAY -> showOnMap(r.fromMs, r.toMs, r.left)
+            }
+        }
+        if (r.kind == TimelineRow.Kind.STAY && r.place != null) {
+            line.setOnLongClickListener { renamePlace(r.place); true }
+        }
+        return line
+    }
+
+    /** A gap has no points of its own: the map shows the points just around it (the stay-minimum setting). */
+    private fun gapMarginMs(): Long = SecureStore.loadDayParams(this).stayMinS * 1000L
+
+    private fun showOnMap(fromMs: Long, toMs: Long, label: String) {
+        startActivity(
+            Intent(this, MapActivity::class.java)
+                .putExtra(MapActivity.EXTRA_FROM_MS, fromMs).putExtra(MapActivity.EXTRA_TO_MS, toMs)
+                .putExtra(MapActivity.EXTRA_LABEL, label),
+        )
+    }
+
+    private fun renamePlace(id: Int) {
+        val input = EditText(this).apply { hint = getString(R.string.place_rename_hint); setText(names[id] ?: ""); setSingleLine() }
+        val pad = dp(20)
+        val box = LinearLayout(this).apply { setPadding(pad, pad / 2, pad, 0); addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)) }
+        AlertDialog.Builder(this).setTitle(R.string.place_rename_title).setView(box)
+            .setPositiveButton(R.string.place_rename_save) { _, _ ->
+                val name = input.text.toString()
+                uiScope.launch {
+                    names = withContext(Dispatchers.IO) { DaysRepository.renamePlace(store, id, name); DaysRepository.placeNames(store) }
+                    show()
+                }
+            }
+            .setNegativeButton(R.string.place_rename_cancel, null).show()
+    }
+
+    private fun tripCard(t: Trip) {
+        val sheet = BottomSheetDialog(this)
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(20), dp(20), dp(24)) }
+        box.addView(TextView(this).apply {
+            text = DayText.tripLabel(t) + "  " + DayText.time(t.start, zone) + " - " + DayText.time(t.end, zone)
+            textSize = 20f; setTypeface(typeface, android.graphics.Typeface.BOLD)
+        })
+        val numbers = TextView(this).apply { text = DayText.tripNumbers(t); textSize = 16f; setPadding(0, dp(8), 0, dp(12)); minimumHeight = dp(48); gravity = Gravity.CENTER_VERTICAL }
+        var detail = false
+        // The speeds (typical, fast, slow; never a maximum) only when the owner taps the numbers.
+        numbers.setOnClickListener { detail = !detail; numbers.text = if (detail) DayText.tripSpeeds(t) else DayText.tripNumbers(t) }
+        box.addView(numbers)
+        val mapBtn = Button(this).apply { text = getString(R.string.trip_show_map); setOnClickListener { sheet.dismiss(); showOnMap(t.start, t.end, DayText.tripLabel(t)) } }
+        val gpxBtn = Button(this).apply { text = getString(R.string.trip_export_gpx); setOnClickListener { sheet.dismiss(); exportGpx(listOf(t), null) } }
+        // "Change activity" (D6) and "Go back this way" (D8) are not shown: no dead button.
+        box.addView(mapBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)))
+        box.addView(gpxBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(8) })
+        sheet.setContentView(box)
+        sheet.show()
+    }
+
+    /** D4: GPX of the given trips through the system share sheet (no network). */
+    private fun exportGpx(trips: List<Trip>, dayDate: String?) {
+        uiScope.launch {
+            val res = withContext(Dispatchers.IO) {
+                val p = SecureStore.loadDayParams(this@DayActivity)
+                io.github.vipemee.hopmap.days.DaysGpx.gpxForTrips(store, trips, { DayText.modeLabel(it.mode) }, p, zone)
+            }
+            if (res.tracks == 0) { Toast.makeText(this@DayActivity, R.string.gpx_nothing, Toast.LENGTH_LONG).show(); return@launch }
+            val base = dayDate ?: java.time.Instant.ofEpochMilli(trips.first().start).atZone(zone).toLocalDate().toString()
+            val file = withContext(Dispatchers.IO) {
+                val dir = File(cacheDir, "exports").apply { mkdirs() }
+                dir.listFiles { f -> f.name.endsWith(".gpx") }?.forEach { it.delete() }
+                File(dir, "hopmap-$base-${System.currentTimeMillis() % 100000}.gpx").also { it.writeText(res.xml, Charsets.UTF_8) }
+            }
+            if (res.parts > res.tracks) Toast.makeText(this@DayActivity, getString(R.string.gpx_parts, res.parts), Toast.LENGTH_LONG).show()
+            val uri = FileProvider.getUriForFile(this@DayActivity, "io.github.vipemee.hopmap.fileprovider", file)
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "application/gpx+xml"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(send, getString(R.string.trip_export_gpx)))
+        }
+    }
+}
