@@ -290,18 +290,19 @@ class DayActivity : AppCompatActivity() {
 
     /** D4: GPX of the given trips through the system share sheet (no network). */
     private fun exportGpx(trips: List<Trip>, dayDate: String?) {
-        uiScope.launch {
-            val res = withContext(Dispatchers.IO) {
-                val p = SecureStore.loadDayParams(this@DayActivity)
-                io.github.vipemee.hopmap.days.DaysGpx.gpxForTrips(store, trips, { DayText.modeLabel(it.mode) }, p, zone)
-            }
-            if (res.tracks == 0) { Toast.makeText(this@DayActivity, R.string.gpx_nothing, Toast.LENGTH_LONG).show(); return@launch }
-            val base = dayDate ?: java.time.Instant.ofEpochMilli(trips.first().start).atZone(zone).toLocalDate().toString()
-            val file = withContext(Dispatchers.IO) {
+        // D9: the shared waiting indicator; reading the trace and writing the file stay off the main thread.
+        TaskProgress(this, uiScope).run(R.string.progress_gpx, work = {
+            val p = SecureStore.loadDayParams(this@DayActivity)
+            val res = io.github.vipemee.hopmap.days.DaysGpx.gpxForTrips(store, trips, { DayText.modeLabel(it.mode) }, p, zone)
+            if (res.tracks == 0) null else {
+                val base = dayDate ?: java.time.Instant.ofEpochMilli(trips.first().start).atZone(zone).toLocalDate().toString()
                 val dir = File(cacheDir, "exports").apply { mkdirs() }
                 dir.listFiles { f -> f.name.endsWith(".gpx") }?.forEach { it.delete() }
-                File(dir, "hopmap-$base-${System.currentTimeMillis() % 100000}.gpx").also { it.writeText(res.xml, Charsets.UTF_8) }
+                res to File(dir, "hopmap-$base-${System.currentTimeMillis() % 100000}.gpx").also { it.writeText(res.xml, Charsets.UTF_8) }
             }
+        }, onDone = { done ->
+            if (done == null) { Toast.makeText(this@DayActivity, R.string.gpx_nothing, Toast.LENGTH_LONG).show(); return@run }
+            val (res, file) = done
             if (res.parts > res.tracks) Toast.makeText(this@DayActivity, getString(R.string.gpx_parts, res.parts), Toast.LENGTH_LONG).show()
             val uri = FileProvider.getUriForFile(this@DayActivity, "io.github.vipemee.hopmap.fileprovider", file)
             val send = Intent(Intent.ACTION_SEND).apply {
@@ -310,6 +311,6 @@ class DayActivity : AppCompatActivity() {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             startActivity(Intent.createChooser(send, getString(R.string.trip_export_gpx)))
-        }
+        })
     }
 }

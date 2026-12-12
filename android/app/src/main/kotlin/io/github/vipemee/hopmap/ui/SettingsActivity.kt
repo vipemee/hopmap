@@ -217,18 +217,14 @@ class SettingsActivity : AppCompatActivity() {
 
     /** Step 1 on IO: answer the viewer, then show the code to compare. */
     private fun startPairing(raw: String) {
-        uiScope.launch(Dispatchers.IO) {
-            val pending = try {
-                Pairing.start(this@SettingsActivity, raw)
-            } catch (e: Exception) {
+        // D9: the shared waiting indicator (the answer to the viewer is a network step).
+        TaskProgress(this, uiScope).run(R.string.progress_pairing,
+            work = { Pairing.start(this@SettingsActivity, raw) },
+            onDone = { pending -> showSasDialog(pending) },
+            onError = { e ->
                 LogFile.log("SettingsActivity", "pairing failed: ${e.message}")
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(this@SettingsActivity, getString(R.string.pair_failed, e.message), Toast.LENGTH_LONG).show()
-                }
-                return@launch
-            }
-            withContext(Dispatchers.Main) { showSasDialog(pending) }
-        }
+                Toast.makeText(this@SettingsActivity, getString(R.string.pair_failed, e.message), Toast.LENGTH_LONG).show()
+            })
     }
 
     /** Step 2: the user compares the code on both screens; only "Matches" publishes anything. */
@@ -242,18 +238,19 @@ class SettingsActivity : AppCompatActivity() {
             .setMessage(getString(R.string.pair_sas_msg, pending.sas))
             .setCancelable(false)
             .setPositiveButton(R.string.pair_sas_match) { _, _ ->
-                uiScope.launch(Dispatchers.IO + NonCancellable) {
-                    val ok = runCatching { Pairing.confirm(applicationContext, pending) }
-                        .onFailure { LogFile.log("SettingsActivity", "pairing seal failed: ${it.message}") }
-                    withContext(Dispatchers.Main) {
-                        refreshPairingButton()
-                        Toast.makeText(
-                            this@SettingsActivity,
-                            if (ok.isSuccess) getString(R.string.pair_done) else getString(R.string.pair_failed, ok.exceptionOrNull()?.message),
-                            Toast.LENGTH_LONG,
-                        ).show()
+                TaskProgress(this, uiScope).run(R.string.progress_pairing, work = {
+                    withContext(NonCancellable) {
+                        runCatching { Pairing.confirm(applicationContext, pending) }
+                            .onFailure { LogFile.log("SettingsActivity", "pairing seal failed: ${it.message}") }
                     }
-                }
+                }, onDone = { ok ->
+                    refreshPairingButton()
+                    Toast.makeText(
+                        this@SettingsActivity,
+                        if (ok.isSuccess) getString(R.string.pair_done) else getString(R.string.pair_failed, ok.exceptionOrNull()?.message),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                })
             }
             .setNegativeButton(R.string.pair_sas_mismatch) { _, _ ->
                 uiScope.launch(Dispatchers.IO + NonCancellable) { Pairing.abort(applicationContext, pending) }
@@ -267,18 +264,19 @@ class SettingsActivity : AppCompatActivity() {
             .setTitle(R.string.unpair_desktop)
             .setMessage(R.string.unpair_confirm_msg)
             .setPositiveButton(R.string.unpair_confirm_ok) { _, _ ->
-                uiScope.launch(Dispatchers.IO + NonCancellable) {
-                    val ok = runCatching { Pairing.unpair(applicationContext) }
-                        .onFailure { LogFile.log("SettingsActivity", "unpair failed: ${it.message}") }
-                    withContext(Dispatchers.Main) {
-                        refreshPairingButton()
-                        Toast.makeText(
-                            this@SettingsActivity,
-                            if (ok.isSuccess) R.string.unpair_done else R.string.unpair_failed,
-                            Toast.LENGTH_LONG,
-                        ).show()
+                TaskProgress(this, uiScope).run(R.string.progress_unpair, work = {
+                    withContext(NonCancellable) {
+                        runCatching { Pairing.unpair(applicationContext) }
+                            .onFailure { LogFile.log("SettingsActivity", "unpair failed: ${it.message}") }
                     }
-                }
+                }, onDone = { ok ->
+                    refreshPairingButton()
+                    Toast.makeText(
+                        this@SettingsActivity,
+                        if (ok.isSuccess) R.string.unpair_done else R.string.unpair_failed,
+                        Toast.LENGTH_LONG,
+                    ).show()
+                })
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
@@ -355,18 +353,14 @@ class SettingsActivity : AppCompatActivity() {
                 val selected = boxes.filter { it.isChecked }.map { it.tag as String }.toSet()
                 // 2 MB log + traces + toString(2): built and written on IO, never on the UI thread.
                 binding.tvStatus.text = getString(R.string.export_backup_in_progress)
-                uiScope.launch(Dispatchers.IO) {
-                    val file = try {
-                        writeBackupFile(buildDiagnosticReport(selected), selected)
-                    } catch (e: Exception) {
+                // D9: the shared waiting indicator (dialog after the delay setting), the work stays off the main thread.
+                TaskProgress(this, uiScope).run(R.string.progress_export,
+                    work = { writeBackupFile(buildDiagnosticReport(selected), selected) },
+                    onDone = { file -> if (file != null) shareBackup(file) else Toast.makeText(this, R.string.export_backup_failed, Toast.LENGTH_LONG).show() },
+                    onError = { e ->
                         LogFile.log(TAG, "backup build error: ${e.message}")
-                        null
-                    }
-                    withContext(Dispatchers.Main) {
-                        if (file != null) shareBackup(file)
-                        else Toast.makeText(this@SettingsActivity, R.string.export_backup_failed, Toast.LENGTH_LONG).show()
-                    }
-                }
+                        Toast.makeText(this, R.string.export_backup_failed, Toast.LENGTH_LONG).show()
+                    })
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
@@ -529,7 +523,7 @@ class SettingsActivity : AppCompatActivity() {
                 binding.btnDeleteTrace.isEnabled = false
                 // Activity scope, but the deletion itself must not be cut halfway if the user
                 // leaves the screen: NonCancellable; the UI update is skipped once destroyed.
-                uiScope.launch(Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
+                TaskProgress(this, uiScope).run(R.string.progress_delete, work = { withContext(kotlinx.coroutines.NonCancellable) {
                     var serverNote = ""
                     try {
                         val account = SecureStore.loadAccount(this@SettingsActivity)
@@ -550,13 +544,18 @@ class SettingsActivity : AppCompatActivity() {
                         serverNote = " (Murena backup deletion failed: ${e.message})"
                     }
                     SecureStore.clearOwnTrace(this@SettingsActivity)
-                    withContext(Dispatchers.Main) {
-                        if (isDestroyed) return@withContext
+                    serverNote
+                } }, onDone = { serverNote ->
+                    if (!isDestroyed) {
                         binding.btnDeleteTrace.isEnabled = true
                         binding.tvStatus.text = getString(R.string.delete_all_trace_done) + serverNote
-                        Toast.makeText(this@SettingsActivity, R.string.delete_all_trace_done, Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, R.string.delete_all_trace_done, Toast.LENGTH_LONG).show()
                     }
-                }
+                }, onError = { e ->
+                    LogFile.log(TAG, "delete trace error: ${e.javaClass.simpleName}")
+                    binding.btnDeleteTrace.isEnabled = true
+                    TaskProgress(this, uiScope).fail(R.string.progress_delete, e)
+                })
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
@@ -1004,6 +1003,7 @@ class SettingsActivity : AppCompatActivity() {
         numRow(R.string.set_guess_min_moving, guessParams.minMovingS.toDouble()) { SecureStore.saveGuessLong(this, "guess_min_moving_s", it.toLong()) }
         numRow(R.string.set_stats_fast, SecureStore.loadStatsFastPercentile(this).toDouble()) { SecureStore.saveStatsFastPercentile(this, it.toLong()) }
         numRow(R.string.set_stats_slow, SecureStore.loadStatsSlowPercentile(this).toDouble()) { SecureStore.saveStatsSlowPercentile(this, it.toLong()) }
+        numRow(R.string.set_progress_after, SecureStore.loadProgressShowAfterMs(this).toDouble()) { SecureStore.saveProgressShowAfterMs(this, it.toLong()) }
         numRow(R.string.set_walking_speed, SecureStore.loadWalkingSpeedMps(this).toDouble()) {
             SecureStore.saveWalkingSpeedMps(this, it.toFloat())
         }

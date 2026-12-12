@@ -73,6 +73,8 @@ class LoginFlowActivity : AppCompatActivity() {
     private var pollToken: String? = null
     private var webView: WebView? = null
     private lateinit var tvStatus: TextView
+    private var statusBeforeLoading = ""
+    private val loadingLine: String get() = getString(io.github.vipemee.hopmap.R.string.progress_login_page)
     @Volatile
     private var cancelled = false
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -171,6 +173,8 @@ class LoginFlowActivity : AppCompatActivity() {
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
+                // D9: the plain loading line goes away when the page is there.
+                if (::tvStatus.isInitialized && tvStatus.text.toString() == loadingLine) tvStatus.text = statusBeforeLoading
                 // The Murena login container is wider than the window (about 6 percent), so text is
                 // cut at the right edge: force every box to fit the width. Persistent style tag,
                 // so elements the Vue app adds later are covered too.
@@ -186,6 +190,10 @@ class LoginFlowActivity : AppCompatActivity() {
             }
 
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                if (::tvStatus.isInitialized && tvStatus.text.toString() != loadingLine) {
+                    statusBeforeLoading = tvStatus.text.toString()
+                    tvStatus.text = loadingLine
+                }
                 val host = runCatching { URL(url).host }.getOrNull() ?: return
                 tvHost.text = getString(io.github.vipemee.hopmap.R.string.login_page_host, host)
             }

@@ -470,14 +470,13 @@ class ReturnActivity : AppCompatActivity(), SensorEventListener {
     /** D8-3: the reversed full line (lightly simplified) as GPX through the share sheet; nothing leaves unless the owner picks an app. */
     private fun shareGpx() {
         if (fixes.size < 2) { Toast.makeText(this, R.string.gpx_nothing, Toast.LENGTH_LONG).show(); return }
-        uiScope.launch {
-            val file = withContext(Dispatchers.IO) {
-                val p = SecureStore.loadDayParams(this@ReturnActivity)
-                val xml = ReturnGpx.gpx(fixes, label, p.hardGapS, params.simplifyM)
-                val dir = File(cacheDir, "exports").apply { mkdirs() }
-                dir.listFiles { f -> f.name.endsWith(".gpx") }?.forEach { it.delete() }
-                File(dir, "hopmap-back-${System.currentTimeMillis() % 100000}.gpx").also { it.writeText(xml, Charsets.UTF_8) }
-            }
+        TaskProgress(this, uiScope).run(R.string.progress_gpx, work = {
+            val p = SecureStore.loadDayParams(this@ReturnActivity)
+            val xml = ReturnGpx.gpx(fixes, label, p.hardGapS, params.simplifyM)
+            val dir = File(cacheDir, "exports").apply { mkdirs() }
+            dir.listFiles { f -> f.name.endsWith(".gpx") }?.forEach { it.delete() }
+            File(dir, "hopmap-back-${System.currentTimeMillis() % 100000}.gpx").also { it.writeText(xml, Charsets.UTF_8) }
+        }, onDone = { file ->
             val uri = FileProvider.getUriForFile(this@ReturnActivity, "io.github.vipemee.hopmap.fileprovider", file)
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = "application/gpx+xml"
@@ -485,7 +484,7 @@ class ReturnActivity : AppCompatActivity(), SensorEventListener {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             startActivity(Intent.createChooser(send, getString(R.string.ret_share_gpx)))
-        }
+        })
     }
 
     /**

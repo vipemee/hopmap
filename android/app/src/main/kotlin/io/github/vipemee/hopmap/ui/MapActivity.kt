@@ -1174,11 +1174,12 @@ class MapActivity : AppCompatActivity() {
             val bench = io.github.vipemee.hopmap.trace.TraceBench.useBench // F4-1: debug builds only
             val tOpen = System.currentTimeMillis()
             // F4-1: the rows as stored JSON text (no org.json parse of the whole trace).
-            val cached = io.github.vipemee.hopmap.trace.TraceData(
+            // D9: the waiting indicator appears only when the local load lasts longer than the progress setting.
+            val cached = TaskProgress(this@MapActivity, uiScope).during(R.string.progress_trace) { io.github.vipemee.hopmap.trace.TraceData(
                 if (rangeFromMs > 0L) SecureStore.daysStore(this@MapActivity).loadTraceRowsBetween(io.github.vipemee.hopmap.store.TraceStore.KIND_FILTERED, rangeFromMs, rangeToMs) // D3: only the part asked for
                 else if (bench) io.github.vipemee.hopmap.store.TraceStore.bench(this@MapActivity).loadTraceRows(io.github.vipemee.hopmap.store.TraceStore.KIND_FILTERED)
                 else SecureStore.loadOwnTraceRows(this@MapActivity),
-            )
+            ) }
             val tLoaded = System.currentTimeMillis()
             if (cached.size > 0) redrawTrace(cached, tOpen, tLoaded)
             if (bench) return@launch // synthetic data: never merged with or uploaded to the account

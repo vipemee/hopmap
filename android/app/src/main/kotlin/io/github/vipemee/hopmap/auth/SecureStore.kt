@@ -1123,7 +1123,7 @@ object SecureStore {
                 "day_unlabeled_moving_kmh", "day_mode_min_s", "day_finalize_after_h",
                 "guess_walk_max_kmh", "guess_run_max_kmh", "guess_foot_max_kmh", "guess_bike_max_kmh", "guess_vehicle_fast_kmh",
                 "guess_steps_foot", "guess_steps_none", "guess_steps_run", "guess_steps_min_s", "guess_min_moving_s",
-                "stats_fast_percentile", "stats_slow_percentile",
+                "stats_fast_percentile", "stats_slow_percentile", "progress_show_after_ms",
                 "parking_walk_within_s", "parking_min_drive_s", "parking_min_drive_m", "parking_rest_kmh", "parking_keep", "parking_lookback_min", "parking_min_median_kmh", "return_advance_m", "return_simplify_m", "return_fix_interval_ms", "return_off_path_m", "return_max_waypoints", "return_lookahead",
             )) e.remove(k)
             e.commit()
@@ -1339,6 +1339,9 @@ object SecureStore {
     fun loadStatsSlowPercentile(context: Context): Int = getLongPref(context, "stats_slow_percentile", 5L).toInt().coerceIn(1, 49)
     fun saveStatsFastPercentile(context: Context, v: Long) = putLongPref(context, "stats_fast_percentile", v)
     fun saveStatsSlowPercentile(context: Context, v: Long) = putLongPref(context, "stats_slow_percentile", v)
+    /** D9: a task slower than this (ms, setting, default 400) shows a progress message; faster ones show nothing. */
+    fun loadProgressShowAfterMs(context: Context): Long = getLongPref(context, "progress_show_after_ms", 400L).coerceIn(0L, 10_000L)
+    fun saveProgressShowAfterMs(context: Context, v: Long) = putLongPref(context, "progress_show_after_ms", v)
     fun saveDayStayMinS(context: Context, v: Long) = putLongPref(context, "day_stay_min_s", v)
     fun saveDayStayRadiusM(context: Context, v: Float) = putFloatPref(context, "day_stay_radius_m", v)
     fun saveDayTripMinDistM(context: Context, v: Float) = putFloatPref(context, "day_trip_min_dist_m", v)

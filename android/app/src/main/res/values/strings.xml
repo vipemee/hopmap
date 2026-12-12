@@ -197,6 +197,16 @@
     <string name="set_guess_min_moving">Activity guess: a shorter trip gets a low confidence (s)</string>
     <string name="set_stats_fast">Stats: the fast speed is this percentile</string>
     <string name="set_stats_slow">Stats: the slow speed is this percentile</string>
+    <string name="set_progress_after">Show a progress message when a task lasts longer than this (ms)</string>
+    <string name="progress_export">Preparing the export...</string>
+    <string name="progress_delete">Deleting your trace...</string>
+    <string name="progress_gpx">Preparing the GPX file...</string>
+    <string name="progress_trace">Loading your trace...</string>
+    <string name="progress_failed">That did not work: %1$s</string>
+    <string name="progress_cancel">Cancel</string>
+    <string name="progress_pairing">Pairing with the desktop viewer...</string>
+    <string name="progress_unpair">Unpairing the desktop viewer...</string>
+    <string name="progress_login_page">Loading the sign-in page...</string>
     <string name="menu_stats">Stats</string>
     <string name="stats_title">Stats</string>
     <string name="stats_empty">Nothing to show yet.</string>
