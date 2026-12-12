@@ -72,6 +72,18 @@ class BenchService : Service() {
                         }
                         LogFile.log("Bench", "F11 evidence cost: ${(System.nanoTime() - t0) / n / 1000} us per cycle (n=$n)")
                     }
+                    "daysrefresh" -> {
+                        // D1: cold build of the day summaries of the SYNTHETIC store (never the real one), then the read a screen does.
+                        val t0 = System.currentTimeMillis()
+                        val written = io.github.vipemee.hopmap.days.DaysRepository.refresh(this, store)
+                        val t1 = System.currentTimeMillis()
+                        val list = io.github.vipemee.hopmap.days.DaysRepository.loadSummaries(store)
+                        val t2 = System.currentTimeMillis()
+                        val again = io.github.vipemee.hopmap.days.DaysRepository.refresh(this, store)
+                        val t3 = System.currentTimeMillis()
+                        LogFile.log("Bench", "days: built $written days in ${t1 - t0} ms, read ${list.size} summaries in ${t2 - t1} ms, second refresh wrote $again in ${t3 - t2} ms")
+                    }
+                    "daysstat" -> LogFile.log("Bench", "bench days stored=${io.github.vipemee.hopmap.days.DaysRepository.loadSummaries(store).size}")
                     "migstat" -> LogFile.log("Bench", "real store enc counts (0=legacy,1=data key,2=unreadable): ${TraceStore.get(this).encStats()} filtered=${TraceStore.get(this).countTrace(TraceStore.KIND_FILTERED)} raw=${TraceStore.get(this).countTrace(TraceStore.KIND_RAW)}")
                     "realload" -> {
                         // Read-only timing of the owner's real filtered trace (counts and times only).

@@ -1,0 +1,259 @@
+package io.github.vipemee.hopmap.days
+
+import kotlin.math.asin
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/** A position of the FILTERED trace with the few properties the days need. */
+class Fix(
+    val t: Long,
+    val lat: Double,
+    val lon: Double,
+    val acc: Double,
+    val ele: Double?,
+    /** The stored movement state: stopped, walking, vehicle (null when absent). */
+    val movement: String?,
+    /** F5 gap reason carried by the first point after a gap, or null. */
+    val gapReason: String?,
+    /** F11 gap_movement carried by that same point, or null. */
+    val gapMovement: String?,
+)
+
+/**
+ * D1-1: every reference value of the segmentation. They are SETTINGS (AGENTS.md rule): [io.github.vipemee.hopmap.auth.SecureStore.loadDayParams]
+ * reads them, the defaults below are only the defaults of those settings.
+ */
+class DayParams(
+    /** A still period shorter than this between two moves is a pause inside the trip, not a stay (s). */
+    val stayMinS: Long = 300,
+    /** Two still periods around a gap closer than this are the same stay (m); also the radius of a "place" (m). */
+    val stayRadiusM: Double = 150.0,
+    /** A move shorter than this is noise (GPS drift while still), not a trip (m). */
+    val tripMinDistM: Double = 100.0,
+    /** A silence longer than this is a gap even without an F5 reason (s). */
+    val hardGapS: Long = 10_800,
+    /** Speed (km/h) from which an interval counts as moving (contract: moving_min_kmh). */
+    val movingMinKmh: Double = 1.0,
+    /** A point without a movement state counts as moving from this implied speed (km/h). */
+    val unlabeledMovingKmh: Double = 4.0,
+    /** A change of mode (walk/vehicle) shorter than this is absorbed by the neighbour mode (s). */
+    val modeMinS: Long = 120,
+    /** A day is finalised this long after its end (h): today and the day before are rebuilt at every opening. */
+    val finalizeAfterH: Long = 24,
+)
+
+object Geo {
+    fun distanceM(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+        val r = 6_371_000.0
+        val p1 = Math.toRadians(lat1)
+        val p2 = Math.toRadians(lat2)
+        val dp = p2 - p1
+        val dl = Math.toRadians(lon2 - lon1)
+        val a = sin(dp / 2) * sin(dp / 2) + cos(p1) * cos(p2) * sin(dl / 2) * sin(dl / 2)
+        return 2 * r * asin(min(1.0, sqrt(a)))
+    }
+}
+
+/** What the segmentation produces, in time order. Times are epoch ms. */
+sealed class Seg {
+    abstract val start: Long
+    abstract val end: Long
+
+    class StaySeg(override val start: Long, override val end: Long, val lat: Double, val lon: Double, val gaps: List<Gap>) : Seg()
+
+    class TripSeg(val trip: Trip) : Seg() {
+        override val start: Long get() = trip.start
+        override val end: Long get() = trip.end
+    }
+}
+
+/**
+ * D1-1: splits the filtered trace into STAYS and TRIPS (pure, unit-tested).
+ *
+ * 1. Every point gets a state from its stored movement (stopped / walking / vehicle); a point without one is
+ *    judged by its implied speed.
+ * 2. A silence is a GAP when the point after it carries an F5 `gap_reason`, or when it lasts more than
+ *    [DayParams.hardGapS] (reason "unknown"). A gap is never merged silently: it is listed inside the stay or the
+ *    trip that spans it, and no distance is ever counted across it.
+ * 3. Runs of "moving" points are trips, runs of "stopped" points are stays; a stop shorter than
+ *    [DayParams.stayMinS] between two moves is a pause inside the trip, and a move shorter than
+ *    [DayParams.tripMinDistM] is noise. A trip includes the stopped point before it and the one after it, so the
+ *    stay ends where the trip starts.
+ * 4. Inside a move a lasting change of mode (walk to vehicle) starts a new trip.
+ * 5. Two stays on either side of a gap that are farther apart than [DayParams.stayRadiusM] are two stays, and the
+ *    gap between them is a gap-only trip (the phone moved, nothing was recorded).
+ */
+object DaySegmenter {
+
+    private class Run(var moving: Boolean, var a: Int, var b: Int)
+
+    fun segment(fixes: List<Fix>, p: DayParams): List<Seg> {
+        val n = fixes.size
+        if (n == 0) return emptyList()
+        val gapReason = arrayOfNulls<String>(n) // gap BEFORE point i
+        for (i in 1 until n) {
+            val f = fixes[i]
+            gapReason[i] = f.gapReason ?: if ((f.t - fixes[i - 1].t) / 1000 > p.hardGapS) "unknown" else null
+        }
+        val state = IntArray(n) // 0 stopped, 1 walking, 2 vehicle
+        for (i in 0 until n) {
+            state[i] = when (fixes[i].movement) {
+                "stopped" -> 0
+                "walking" -> 1
+                "vehicle" -> 2
+                else -> if (i > 0 && gapReason[i] == null) {
+                    val dt = (fixes[i].t - fixes[i - 1].t) / 1000.0
+                    val kmh = if (dt > 0) Geo.distanceM(fixes[i - 1].lat, fixes[i - 1].lon, fixes[i].lat, fixes[i].lon) / dt * 3.6 else 0.0
+                    if (kmh >= p.unlabeledMovingKmh) (if (kmh < 8.0) 1 else 2) else 0
+                } else 0
+            }
+        }
+        fun pathDist(a: Int, b: Int): Double {
+            var d = 0.0
+            for (i in a + 1..b) if (gapReason[i] == null) d += Geo.distanceM(fixes[i - 1].lat, fixes[i - 1].lon, fixes[i].lat, fixes[i].lon)
+            return d
+        }
+
+        var runs = ArrayList<Run>()
+        for (i in 0 until n) {
+            val mv = state[i] != 0
+            val last = runs.lastOrNull()
+            if (last != null && last.moving == mv) last.b = i else runs.add(Run(mv, i, i))
+        }
+        fun mergeAdjacent(list: List<Run>): ArrayList<Run> {
+            val out = ArrayList<Run>()
+            for (r in list) {
+                val last = out.lastOrNull()
+                if (last != null && last.moving == r.moving) last.b = r.b else out.add(Run(r.moving, r.a, r.b))
+            }
+            return out
+        }
+        repeat(4) {
+            // Short stops between two moves are pauses of the trip.
+            for (i in 1 until runs.size - 1) {
+                val r = runs[i]
+                if (!r.moving && runs[i - 1].moving && runs[i + 1].moving &&
+                    (fixes[runs[i + 1].a].t - fixes[runs[i - 1].b].t) / 1000 < p.stayMinS
+                ) r.moving = true
+            }
+            runs = mergeAdjacent(runs)
+            // Moves too short to be a trip are noise.
+            for (r in runs) if (r.moving && pathDist(max(r.a - 1, 0), min(r.b + 1, n - 1)) < p.tripMinDistM) r.moving = false
+            runs = mergeAdjacent(runs)
+        }
+
+        val out = ArrayList<Seg>()
+        for (r in runs) {
+            if (!r.moving) emitStays(fixes, gapReason, r.a, r.b, p, out) else emitTrips(fixes, gapReason, state, r.a, r.b, p, out)
+        }
+        out.sortBy { it.start }
+        return out
+    }
+
+    private fun gapOf(fixes: List<Fix>, gapReason: Array<String?>, i: Int) =
+        Gap(fixes[i - 1].t, fixes[i].t, gapReason[i] ?: "unknown", fixes[i].gapMovement)
+
+    private fun emitStays(fixes: List<Fix>, gapReason: Array<String?>, a: Int, b: Int, p: DayParams, out: MutableList<Seg>) {
+        var s = a
+        var gaps = ArrayList<Gap>()
+        fun close(e: Int) {
+            if (fixes[e].t > fixes[s].t) {
+                var la = 0.0; var lo = 0.0
+                for (k in s..e) { la += fixes[k].lat; lo += fixes[k].lon }
+                val c = e - s + 1
+                out.add(Seg.StaySeg(fixes[s].t, fixes[e].t, la / c, lo / c, gaps))
+            }
+        }
+        for (i in a + 1..b) {
+            if (gapReason[i] == null) continue
+            val moved = Geo.distanceM(fixes[i - 1].lat, fixes[i - 1].lon, fixes[i].lat, fixes[i].lon)
+            if (moved > p.stayRadiusM) {
+                // Two places: the stay before the gap, a gap-only trip, the stay after it.
+                close(i - 1)
+                out.add(Seg.TripSeg(gapOnlyTrip(fixes, gapReason, i)))
+                s = i
+                gaps = ArrayList()
+            } else {
+                gaps.add(gapOf(fixes, gapReason, i))
+            }
+        }
+        close(b)
+    }
+
+    private fun gapOnlyTrip(fixes: List<Fix>, gapReason: Array<String?>, i: Int): Trip {
+        val g = gapOf(fixes, gapReason, i)
+        val mode = when (g.movement) { "vehicle" -> "vehicle"; "walking" -> "walk"; else -> "unknown" }
+        return Trip(g.start, g.start, g.end, mode, null, null, 0, 0, 0.0, 0.0, 0.0, 0.0, emptyList(), null, listOf(g))
+    }
+
+    private class Sub(var state: Int, var a: Int, var b: Int)
+
+    private fun emitTrips(fixes: List<Fix>, gapReason: Array<String?>, state: IntArray, a: Int, b: Int, p: DayParams, out: MutableList<Seg>) {
+        val n = fixes.size
+        // Sub-runs by mode (walking = 1, vehicle = 2); a pause inside the move (state 0) goes with the mode before it.
+        val subs = ArrayList<Sub>()
+        var cur = -1
+        for (i in a..b) {
+            val m = if (state[i] == 0) (if (cur > 0) cur else 1) else state[i]
+            if (subs.isNotEmpty() && subs.last().state == m) subs.last().b = i else subs.add(Sub(m, i, i))
+            cur = m
+        }
+        // Lasting changes only: a short sub-run joins the neighbour (the one before, or the next for the first).
+        var changed = true
+        while (changed && subs.size > 1) {
+            changed = false
+            for (k in subs.indices) {
+                val s = subs[k]
+                if ((fixes[s.b].t - fixes[s.a].t) / 1000 < p.modeMinS) {
+                    if (k > 0) { subs[k - 1].b = s.b; subs.removeAt(k) } else { subs[1].a = s.a; subs.removeAt(0) }
+                    // Neighbours of the same mode now touch: merge.
+                    var j = 1
+                    while (j < subs.size) { if (subs[j].state == subs[j - 1].state) { subs[j - 1].b = subs[j].b; subs.removeAt(j) } else j++ }
+                    changed = true
+                    break
+                }
+            }
+        }
+        for ((k, s) in subs.withIndex()) {
+            val x = if (k == 0) max(a - 1, 0) else s.a
+            val y = if (k == subs.size - 1) min(b + 1, n - 1) else subs[k + 1].a
+            // Time and distance come from the intervals between points of the move itself (not from the long
+            // interval that leads from the last still point to the first moving one: it is mostly waiting).
+            val cb = if (k == subs.size - 1) b else subs[k + 1].a
+            out.add(Seg.TripSeg(tripOf(fixes, gapReason, x, y, s.a, cb, if (s.state == 1) "walk" else "vehicle", p)))
+        }
+    }
+
+    private fun tripOf(fixes: List<Fix>, gapReason: Array<String?>, x: Int, y: Int, ca: Int, cb: Int, mode: String, p: DayParams): Trip {
+        val gaps = ArrayList<Gap>()
+        val hist = HashMap<Int, Long>()
+        var movingS = 0L
+        var dist = 0.0
+        for (i in x + 1..y) {
+            if (gapReason[i] != null) { gaps.add(gapOf(fixes, gapReason, i)); continue }
+            if (i - 1 < ca || i > cb) continue
+            val dtS = (fixes[i].t - fixes[i - 1].t) / 1000.0
+            if (dtS <= 0) continue
+            val d = Geo.distanceM(fixes[i - 1].lat, fixes[i - 1].lon, fixes[i].lat, fixes[i].lon)
+            val kmh = d / dtS * 3.6
+            if (kmh >= p.movingMinKmh) {
+                val w = Math.round(dtS)
+                movingS += w
+                dist += d
+                Hist.add(hist, kmh, w)
+            }
+        }
+        val h = Hist.sorted(hist)
+        val mean = if (movingS > 0) dist / movingS * 3.6 else 0.0
+        fun r1(v: Double) = Math.round(v * 10) / 10.0
+        return Trip(
+            id = fixes[x].t, start = fixes[x].t, end = fixes[y].t, modeGuess = mode, confidence = null, modeUser = null,
+            distanceM = Math.round(dist), movingS = movingS, meanKmh = r1(mean),
+            p5Kmh = r1(Hist.percentile(h, 0.05)), p50Kmh = r1(Hist.percentile(h, 0.50)), p95Kmh = r1(Hist.percentile(h, 0.95)),
+            hist = h, steps = null, gaps = gaps,
+        )
+    }
+}

@@ -54,6 +54,11 @@ object StepCounter {
         val current = box[0]
         if (current < 0) return null
         val last = SecureStore.loadLastStepCount(context)
+        val now = System.currentTimeMillis()
+        // D2: the same read feeds the daily step total (reboot-safe, split at midnight, see StepLedger).
+        val ledger = io.github.vipemee.hopmap.days.StepLedger.add(last, SecureStore.loadLastStepMs(context), current, now, java.time.ZoneId.systemDefault())
+        if (ledger.perDate.isNotEmpty()) SecureStore.addDaySteps(context, ledger.perDate)
+        SecureStore.saveLastStepMs(context, now)
         SecureStore.saveLastStepCount(context, current)
         // Counter resets on reboot: current < last → no reliable delta.
         return if (last >= 0 && current >= last) current - last else null

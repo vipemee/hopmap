@@ -865,6 +865,15 @@ class SettingsActivity : AppCompatActivity() {
         numRow(R.string.set_vehicle_speed,SecureStore.loadVehicleSpeedMps(this).toDouble()) {
             SecureStore.saveVehicleSpeedMps(this, it.toFloat())
         }
+        val dayParams = SecureStore.loadDayParams(this)
+        numRow(R.string.set_day_stay_min, dayParams.stayMinS / 60.0) { SecureStore.saveDayStayMinS(this, (it * 60).toLong()) }
+        numRow(R.string.set_day_stay_radius, dayParams.stayRadiusM) { SecureStore.saveDayStayRadiusM(this, it.toFloat()) }
+        numRow(R.string.set_day_trip_min_dist, dayParams.tripMinDistM) { SecureStore.saveDayTripMinDistM(this, it.toFloat()) }
+        numRow(R.string.set_day_hard_gap, dayParams.hardGapS / 60.0) { SecureStore.saveDayHardGapS(this, (it * 60).toLong()) }
+        numRow(R.string.set_day_moving_min, dayParams.movingMinKmh) { SecureStore.saveDayMovingMinKmh(this, it.toFloat()) }
+        numRow(R.string.set_day_unlabeled_moving, dayParams.unlabeledMovingKmh) { SecureStore.saveDayUnlabeledMovingKmh(this, it.toFloat()) }
+        numRow(R.string.set_day_mode_min, dayParams.modeMinS.toDouble()) { SecureStore.saveDayModeMinS(this, it.toLong()) }
+        numRow(R.string.set_day_finalize, dayParams.finalizeAfterH.toDouble()) { SecureStore.saveDayFinalizeAfterH(this, it.toLong()) }
         numRow(R.string.set_walking_speed, SecureStore.loadWalkingSpeedMps(this).toDouble()) {
             SecureStore.saveWalkingSpeedMps(this, it.toFloat())
         }

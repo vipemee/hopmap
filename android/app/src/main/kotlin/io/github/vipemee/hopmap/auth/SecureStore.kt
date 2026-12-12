@@ -598,8 +598,10 @@ object SecureStore {
     /** Deletes both local traces (and the cached last position) — user-initiated. */
     fun clearOwnTrace(context: Context) {
         try {
-            store(context).clearTraces()
+            store(context).clearTraces() // also the day summaries, the daily steps and the places (D1-3)
             prefs(context).edit().remove(KEY_OWN_LAST_POSITION).apply()
+            // D4: GPX files shared from the Days screens hold coordinates: they go with the trace.
+            java.io.File(context.cacheDir, "exports").listFiles { f -> f.name.endsWith(".gpx") }?.forEach { it.delete() }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to clear local trace", e)
         }
@@ -1124,6 +1126,53 @@ object SecureStore {
     /** Baseline of the hardware step counter at the last read (-1 = never read). */
     fun saveLastStepCount(context: Context, count: Long) = putLongPref(context, KEY_LAST_STEP_COUNT, count)
     fun loadLastStepCount(context: Context): Long = getLongPref(context, KEY_LAST_STEP_COUNT, -1L)
+
+    /** D2: when the step counter was last read (epoch ms, 0 = never), to split a read across midnight. */
+    fun saveLastStepMs(context: Context, ms: Long) = putLongPref(context, "last_step_ms", ms)
+    fun loadLastStepMs(context: Context): Long = getLongPref(context, "last_step_ms", 0L)
+
+    /**
+     * D2: adds daily steps (local date -> steps) to the encrypted day table. Always the REAL store: the
+     * benchmark store of the debug build never receives step counts.
+     */
+    fun addDaySteps(context: Context, perDate: Map<String, Long>) {
+        try {
+            val s = store(context)
+            for ((date, n) in perDate) s.addSteps(java.time.LocalDate.parse(date).toEpochDay(), n)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to store daily steps", e)
+        }
+    }
+
+    /**
+     * D1: the store the Days screens read: the real one, or in a DEBUG build the synthetic benchmark store
+     * when the bench switch is on (the switch is never set in a release build, see TraceBench).
+     */
+    fun daysStore(context: Context): io.github.vipemee.hopmap.store.TraceStore =
+        if (io.github.vipemee.hopmap.trace.TraceBench.useBench) io.github.vipemee.hopmap.store.TraceStore.bench(context) else store(context)
+
+    /** D1-1: the reference values of the segmentation (settings, Advanced; defaults in DayParams). */
+    fun loadDayParams(context: Context): io.github.vipemee.hopmap.days.DayParams {
+        val d = io.github.vipemee.hopmap.days.DayParams()
+        return io.github.vipemee.hopmap.days.DayParams(
+            stayMinS = getLongPref(context, "day_stay_min_s", d.stayMinS),
+            stayRadiusM = getFloatPref(context, "day_stay_radius_m", d.stayRadiusM.toFloat()).toDouble(),
+            tripMinDistM = getFloatPref(context, "day_trip_min_dist_m", d.tripMinDistM.toFloat()).toDouble(),
+            hardGapS = getLongPref(context, "day_hard_gap_s", d.hardGapS),
+            movingMinKmh = getFloatPref(context, "day_moving_min_kmh", d.movingMinKmh.toFloat()).toDouble(),
+            unlabeledMovingKmh = getFloatPref(context, "day_unlabeled_moving_kmh", d.unlabeledMovingKmh.toFloat()).toDouble(),
+            modeMinS = getLongPref(context, "day_mode_min_s", d.modeMinS),
+            finalizeAfterH = getLongPref(context, "day_finalize_after_h", d.finalizeAfterH),
+        )
+    }
+    fun saveDayStayMinS(context: Context, v: Long) = putLongPref(context, "day_stay_min_s", v)
+    fun saveDayStayRadiusM(context: Context, v: Float) = putFloatPref(context, "day_stay_radius_m", v)
+    fun saveDayTripMinDistM(context: Context, v: Float) = putFloatPref(context, "day_trip_min_dist_m", v)
+    fun saveDayHardGapS(context: Context, v: Long) = putLongPref(context, "day_hard_gap_s", v)
+    fun saveDayMovingMinKmh(context: Context, v: Float) = putFloatPref(context, "day_moving_min_kmh", v)
+    fun saveDayUnlabeledMovingKmh(context: Context, v: Float) = putFloatPref(context, "day_unlabeled_moving_kmh", v)
+    fun saveDayModeMinS(context: Context, v: Long) = putLongPref(context, "day_mode_min_s", v)
+    fun saveDayFinalizeAfterH(context: Context, v: Long) = putLongPref(context, "day_finalize_after_h", v)
 
     /**
      * Desktop pairing v2: the viewer passphrase (base64url of P) the trace is sealed with for the

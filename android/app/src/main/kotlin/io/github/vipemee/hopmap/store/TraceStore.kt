@@ -37,7 +37,7 @@ class TraceStore private constructor(context: Context, dbName: String = DB_NAME)
     companion object {
         private const val TAG = "TraceStore"
         private const val DB_NAME = "hopmap_store.db"
-        private const val DB_VERSION = 2
+        private const val DB_VERSION = 3
         private const val ENC_KEY_ALIAS = "hopmap_store_enc_v1"
         private const val MAC_KEY_ALIAS = "hopmap_store_mac_v1"
 
@@ -108,6 +108,14 @@ class TraceStore private constructor(context: Context, dbName: String = DB_NAME)
         db.execSQL("CREATE INDEX trace_kind_day ON trace(kind, day)")
         db.execSQL("CREATE TABLE events (id INTEGER PRIMARY KEY AUTOINCREMENT, data BLOB NOT NULL)")
         db.execSQL("CREATE TABLE pending (id INTEGER PRIMARY KEY AUTOINCREMENT, data BLOB NOT NULL)")
+        createDaysTables(db)
+    }
+
+    /** D1: day summaries, daily step totals and the local place table (all content encrypted with the data key). */
+    private fun createDaysTables(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS days (day INTEGER PRIMARY KEY, rev INTEGER NOT NULL, final INTEGER NOT NULL, data BLOB NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS daysteps (day INTEGER PRIMARY KEY, data BLOB NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS places (id INTEGER PRIMARY KEY, lastday INTEGER NOT NULL, data BLOB NOT NULL)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -118,6 +126,7 @@ class TraceStore private constructor(context: Context, dbName: String = DB_NAME)
             db.execSQL("ALTER TABLE trace ADD COLUMN enc INTEGER NOT NULL DEFAULT 0")
             db.execSQL("CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v BLOB NOT NULL)")
         }
+        if (oldVersion < 3) createDaysTables(db)
     }
 
     override fun onConfigure(db: SQLiteDatabase) {
@@ -295,7 +304,11 @@ class TraceStore private constructor(context: Context, dbName: String = DB_NAME)
                 put("data", swEncrypt(geojson))
                 put("enc", 1)
             })
-            if (retentionDays > 0) purgeLocked(db, kind, nowMs - retentionDays * 86_400_000L)
+            if (retentionDays > 0) {
+                purgeLocked(db, kind, nowMs - retentionDays * 86_400_000L)
+                // D1-2: the summary of a day goes with the trace of that day, in the same transaction.
+                if (kind == KIND_FILTERED) purgeDaysLocked(db, nowMs - retentionDays * 86_400_000L)
+            }
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
@@ -433,7 +446,125 @@ class TraceStore private constructor(context: Context, dbName: String = DB_NAME)
     }
 
     fun clearTraces() {
-        writableDatabase.delete("trace", null, null)
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("trace", null, null)
+            // D1-3: "Delete all my trace" also deletes the day summaries, the steps and the place table.
+            db.delete("days", null, null)
+            db.delete("daysteps", null, null)
+            db.delete("places", null, null)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    // ------------------------------------------------------------------ days (D1, D2)
+
+    class StoredDay(val day: Long, val rev: Int, val final: Boolean, val json: String)
+    class StoredPlace(val id: Int, val lastDay: Long, val json: String)
+
+    /** Local day number (days since 1970 of the LOCAL date) of an instant, in the phone's zone. */
+    private fun localDay(ms: Long): Long =
+        java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()
+
+    /** Deletes the summaries (and the places last seen before) of the days that lie wholly before [cutoffMs]. */
+    private fun purgeDaysLocked(db: SQLiteDatabase, cutoffMs: Long) {
+        val cutoffDay = localDay(cutoffMs)
+        db.delete("days", "day < ?", arrayOf(cutoffDay.toString()))
+        db.delete("daysteps", "day < ?", arrayOf(cutoffDay.toString()))
+        db.delete("places", "lastday < ?", arrayOf(cutoffDay.toString()))
+    }
+
+    /** Same purge, called when the Days screen opens (the retention setting may have been shortened). */
+    fun purgeDaysBefore(cutoffMs: Long) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try { purgeDaysLocked(db, cutoffMs); db.setTransactionSuccessful() } finally { db.endTransaction() }
+    }
+
+    fun loadDays(): List<StoredDay> {
+        val rows = ArrayList<Triple<Long, Pair<Int, Boolean>, ByteArray>>()
+        readableDatabase.query("days", arrayOf("day", "rev", "final", "data"), null, null, null, null, "day")
+            .use { c -> while (c.moveToNext()) rows.add(Triple(c.getLong(0), c.getInt(1) to (c.getInt(2) != 0), c.getBlob(3))) }
+        return rows.mapNotNull { (d, rf, blob) -> swDecrypt(blob)?.let { StoredDay(d, rf.first, rf.second, it) } }
+    }
+
+    fun saveDays(days: List<StoredDay>, places: List<StoredPlace>) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            for (d in days) db.insertWithOnConflict("days", null, ContentValues().apply {
+                put("day", d.day); put("rev", d.rev); put("final", if (d.final) 1 else 0); put("data", swEncrypt(d.json))
+            }, SQLiteDatabase.CONFLICT_REPLACE)
+            for (p in places) db.insertWithOnConflict("places", null, ContentValues().apply {
+                put("id", p.id); put("lastday", p.lastDay); put("data", swEncrypt(p.json))
+            }, SQLiteDatabase.CONFLICT_REPLACE)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun loadPlaces(): List<StoredPlace> {
+        val rows = ArrayList<Triple<Int, Long, ByteArray>>()
+        readableDatabase.query("places", arrayOf("id", "lastday", "data"), null, null, null, null, "id")
+            .use { c -> while (c.moveToNext()) rows.add(Triple(c.getInt(0), c.getLong(1), c.getBlob(2))) }
+        return rows.mapNotNull { (id, ld, blob) -> swDecrypt(blob)?.let { StoredPlace(id, ld, it) } }
+    }
+
+    /** D2: adds [n] steps to the local day [day] (read, add, write in one transaction). */
+    fun addSteps(day: Long, n: Long) {
+        if (n <= 0) return
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val old = db.query("daysteps", arrayOf("data"), "day = ?", arrayOf(day.toString()), null, null, null)
+                .use { c -> if (c.moveToNext()) swDecrypt(c.getBlob(0))?.toLongOrNull() else null } ?: 0L
+            db.insertWithOnConflict("daysteps", null, ContentValues().apply {
+                put("day", day); put("data", swEncrypt((old + n).toString()))
+            }, SQLiteDatabase.CONFLICT_REPLACE)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /** Daily step totals by local day number. */
+    fun loadSteps(): Map<Long, Long> {
+        val out = HashMap<Long, Long>()
+        val rows = ArrayList<Pair<Long, ByteArray>>()
+        readableDatabase.query("daysteps", arrayOf("day", "data"), null, null, null, null, null)
+            .use { c -> while (c.moveToNext()) rows.add(c.getLong(0) to c.getBlob(1)) }
+        for ((d, b) in rows) swDecrypt(b)?.toLongOrNull()?.let { out[d] = it }
+        return out
+    }
+
+    /** The UTC day numbers that hold at least one row of [kind] (index only, no decryption). */
+    fun distinctTraceDays(kind: Int): List<Long> {
+        val out = ArrayList<Long>()
+        readableDatabase.rawQuery("SELECT DISTINCT day FROM trace WHERE kind = ? AND day IS NOT NULL ORDER BY day", arrayOf(kind.toString()))
+            .use { c -> while (c.moveToNext()) out.add(c.getLong(0)) }
+        return out
+    }
+
+    /**
+     * The rows of [kind] whose UTC day lies in [fromMs]..[toMs], as stored JSON text in time order (decrypted
+     * in parallel like [loadTraceRows]). The caller keeps what is inside the exact times.
+     */
+    fun loadTraceRowsBetween(kind: Int, fromMs: Long, toMs: Long): List<String> {
+        val blobs = ArrayList<ByteArray>()
+        val encs = ArrayList<Int>()
+        readableDatabase.query("trace", arrayOf("data", "enc"), "kind = ? AND day >= ? AND day <= ?",
+            arrayOf(kind.toString(), dayOf(fromMs).toString(), dayOf(toMs).toString()), null, null, "id")
+            .use { c -> while (c.moveToNext()) { blobs.add(c.getBlob(0)); encs.add(c.getInt(1)) } }
+        val plain = arrayOfNulls<String>(blobs.size)
+        java.util.stream.IntStream.range(0, blobs.size).parallel().forEach { i -> plain[i] = decryptRow(blobs[i], encs[i]) }
+        var key = ""
+        val keyed = ArrayList<Pair<String, String>>(plain.size)
+        for (p in plain) if (p != null) keyed.add((io.github.vipemee.hopmap.trace.TraceFields.timestamp(p)?.also { key = it } ?: key) to p)
+        return keyed.sortedBy { it.first }.map { it.second } // stable
     }
 
     // ------------------------------------------------------------------ events

@@ -1,0 +1,180 @@
+package io.github.vipemee.hopmap.days
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * D1: the day summary of docs/DAYS.md (section 3 and 4), phone side. Pure data and JSON: no Android class
+ * besides org.json, so the whole model is unit-tested on the JVM. A summary holds NO coordinates.
+ */
+class Gap(val start: Long, val end: Long, val reason: String, val movement: String?) {
+    val durationS: Long get() = (end - start) / 1000
+
+    fun toJson(): JSONObject = JSONObject().put("start", start).put("end", end).put("reason", reason)
+        .put("movement", movement ?: JSONObject.NULL)
+
+    companion object {
+        fun fromJson(o: JSONObject) = Gap(o.getLong("start"), o.getLong("end"), o.optString("reason", "unknown"),
+            if (o.isNull("movement")) null else o.optString("movement"))
+    }
+}
+
+class Stay(val start: Long, val end: Long, val place: Int, val gaps: List<Gap>) {
+    fun toJson(): JSONObject = JSONObject().put("start", start).put("end", end).put("place", place)
+        .put("gaps", JSONArray().also { a -> gaps.forEach { a.put(it.toJson()) } })
+
+    companion object {
+        fun fromJson(o: JSONObject) = Stay(o.getLong("start"), o.getLong("end"), o.optInt("place", 0), gapsOf(o))
+    }
+}
+
+class Trip(
+    val id: Long,
+    val start: Long,
+    val end: Long,
+    val modeGuess: String,
+    val confidence: Double?,
+    val modeUser: String?,
+    val distanceM: Long,
+    val movingS: Long,
+    val meanKmh: Double,
+    val p5Kmh: Double,
+    val p50Kmh: Double,
+    val p95Kmh: Double,
+    val hist: List<Pair<Int, Long>>,
+    val steps: Long?,
+    val gaps: List<Gap>,
+) {
+    /** The effective mode (contract section 2): the owner's correction if any, else the guess. */
+    val mode: String get() = modeUser ?: modeGuess
+
+    /** True when the trip has a gap: distance and duration are then "at least". */
+    val partial: Boolean get() = gaps.isNotEmpty()
+
+    /** A trip made only of a gap (the phone moved between two places while nothing was recorded). */
+    val gapOnly: Boolean get() = movingS == 0L && distanceM == 0L && gaps.isNotEmpty()
+
+    fun toJson(): JSONObject = JSONObject().put("id", id).put("start", start).put("end", end)
+        .put("mode_guess", modeGuess)
+        .put("confidence", confidence ?: JSONObject.NULL)
+        .put("mode_user", modeUser ?: JSONObject.NULL)
+        .put("distance_m", distanceM).put("moving_s", movingS)
+        .put("mean_kmh", meanKmh).put("p5_kmh", p5Kmh).put("p50_kmh", p50Kmh).put("p95_kmh", p95Kmh)
+        .put("hist", Hist.toJson(hist))
+        .also { if (steps != null) it.put("steps", steps) }
+        .put("gaps", JSONArray().also { a -> gaps.forEach { a.put(it.toJson()) } })
+
+    fun withModeUser(m: String?) = Trip(id, start, end, modeGuess, confidence, m, distanceM, movingS, meanKmh, p5Kmh, p50Kmh, p95Kmh, hist, steps, gaps)
+
+    companion object {
+        fun fromJson(o: JSONObject) = Trip(
+            id = o.getLong("id"), start = o.getLong("start"), end = o.getLong("end"),
+            modeGuess = o.optString("mode_guess", "walk"),
+            confidence = if (o.isNull("confidence")) null else o.optDouble("confidence"),
+            modeUser = if (o.isNull("mode_user")) null else o.optString("mode_user"),
+            distanceM = o.optLong("distance_m"), movingS = o.optLong("moving_s"),
+            meanKmh = o.optDouble("mean_kmh", 0.0), p5Kmh = o.optDouble("p5_kmh", 0.0),
+            p50Kmh = o.optDouble("p50_kmh", 0.0), p95Kmh = o.optDouble("p95_kmh", 0.0),
+            hist = Hist.fromJson(o.optJSONArray("hist")),
+            steps = if (o.has("steps") && !o.isNull("steps")) o.optLong("steps") else null,
+            gaps = gapsOf(o),
+        )
+    }
+}
+
+class ModeTotals(val s: Long, val m: Long, val trips: Int, val hist: List<Pair<Int, Long>>)
+
+class Totals(val movingS: Long, val stillS: Long, val gapS: Long, val distanceM: Long)
+
+class DaySummary(
+    val date: String,
+    val tzOffsetMin: Int,
+    val rev: Int,
+    val builtAt: Long,
+    val final: Boolean,
+    val atLeast: Boolean,
+    val steps: Long?,
+    val totals: Totals,
+    val byMode: Map<String, ModeTotals>,
+    val stays: List<Stay>,
+    val trips: List<Trip>,
+    /** True when the day has no stay and no trip (kept only so that it is not rebuilt at every opening). */
+    val empty: Boolean = false,
+) {
+    fun toJson(): JSONObject {
+        val bm = JSONObject()
+        for ((k, v) in byMode) bm.put(k, JSONObject().put("s", v.s).put("m", v.m).put("trips", v.trips).put("hist", Hist.toJson(v.hist)))
+        return JSONObject().put("v", 1).put("date", date).put("tz_offset_min", tzOffsetMin).put("rev", rev)
+            .put("builtAt", builtAt).put("final", final).put("atLeast", atLeast)
+            .put("steps", steps ?: JSONObject.NULL)
+            .put("totals", JSONObject().put("moving_s", totals.movingS).put("still_s", totals.stillS).put("gap_s", totals.gapS).put("distance_m", totals.distanceM))
+            .put("byMode", bm)
+            .put("stays", JSONArray().also { a -> stays.forEach { a.put(it.toJson()) } })
+            .put("trips", JSONArray().also { a -> trips.forEach { a.put(it.toJson()) } })
+            .also { if (empty) it.put("empty", true) }
+    }
+
+    fun withSteps(n: Long?) = DaySummary(date, tzOffsetMin, rev, builtAt, final, atLeast, n, totals, byMode, stays, trips, empty)
+
+    companion object {
+        /** Null for an unknown version (a reader MUST ignore a day with v above 1). */
+        fun fromJson(o: JSONObject): DaySummary? {
+            if (o.optInt("v", 1) > 1) return null
+            val t = o.optJSONObject("totals")
+            val bmObj = o.optJSONObject("byMode")
+            val bm = LinkedHashMap<String, ModeTotals>()
+            if (bmObj != null) for (k in bmObj.keys()) {
+                val m = bmObj.getJSONObject(k)
+                bm[k] = ModeTotals(m.optLong("s"), m.optLong("m"), m.optInt("trips"), Hist.fromJson(m.optJSONArray("hist")))
+            }
+            val stays = o.optJSONArray("stays")?.let { a -> (0 until a.length()).map { Stay.fromJson(a.getJSONObject(it)) } } ?: emptyList()
+            val trips = o.optJSONArray("trips")?.let { a -> (0 until a.length()).map { Trip.fromJson(a.getJSONObject(it)) } } ?: emptyList()
+            return DaySummary(
+                date = o.getString("date"), tzOffsetMin = o.optInt("tz_offset_min"), rev = o.optInt("rev"),
+                builtAt = o.optLong("builtAt"), final = o.optBoolean("final"), atLeast = o.optBoolean("atLeast"),
+                steps = if (o.has("steps") && !o.isNull("steps")) o.optLong("steps") else null,
+                totals = Totals(t?.optLong("moving_s") ?: 0, t?.optLong("still_s") ?: 0, t?.optLong("gap_s") ?: 0, t?.optLong("distance_m") ?: 0),
+                byMode = bm, stays = stays, trips = trips, empty = o.optBoolean("empty"),
+            )
+        }
+    }
+}
+
+private fun gapsOf(o: JSONObject): List<Gap> =
+    o.optJSONArray("gaps")?.let { a -> (0 until a.length()).map { Gap.fromJson(a.getJSONObject(it)) } } ?: emptyList()
+
+/** Speed histogram and percentiles of docs/DAYS.md section 6.1: 1 km/h bins, bin 150 = 150 km/h and up. */
+object Hist {
+    const val TOP_BIN = 150
+
+    /** Adds [seconds] at [kmh] (one sample). */
+    fun add(h: MutableMap<Int, Long>, kmh: Double, seconds: Long) {
+        if (seconds <= 0 || kmh.isNaN()) return
+        val bin = Math.min(TOP_BIN, Math.max(0, Math.floor(kmh).toInt()))
+        h[bin] = (h[bin] ?: 0L) + seconds
+    }
+
+    fun merge(into: MutableMap<Int, Long>, other: List<Pair<Int, Long>>) {
+        for ((b, s) in other) into[b] = (into[b] ?: 0L) + s
+    }
+
+    fun sorted(h: Map<Int, Long>): List<Pair<Int, Long>> = h.entries.sortedBy { it.key }.map { it.key to it.value }
+
+    /** Percentile [p] (0..1) in km/h, linear inside the bin; 0.0 for an empty histogram. */
+    fun percentile(h: List<Pair<Int, Long>>, p: Double): Double {
+        val total = h.sumOf { it.second }
+        if (total <= 0) return 0.0
+        val target = p * total
+        var cum = 0.0
+        for ((bin, s) in h.sortedBy { it.first }) {
+            if (cum + s >= target) return bin + (target - cum) / s
+            cum += s
+        }
+        return h.maxOf { it.first }.toDouble()
+    }
+
+    fun toJson(h: List<Pair<Int, Long>>): JSONArray = JSONArray().also { a -> h.forEach { a.put(JSONArray().put(it.first).put(it.second)) } }
+
+    fun fromJson(a: JSONArray?): List<Pair<Int, Long>> =
+        if (a == null) emptyList() else (0 until a.length()).map { val e = a.getJSONArray(it); e.getInt(0) to e.getLong(1) }
+}

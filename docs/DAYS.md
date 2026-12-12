@@ -262,3 +262,42 @@ It is behaviour data: this is why it is a separate, off-by-default switch whose 
 - Changes needed in the viewer workplan: V-D3 should name the file (`parking.sealed`) and its own switch; V-D1 and
   V-D4 should name `days/<yyyy-mm>.sealed` and say "needs the owner's answer q7; until then the viewer derives
   nothing and shows the one-line message".
+
+
+## 12. Phone implementation notes and contract changes (D1 to D4, 2026-12-12)
+
+Written while building D1 to D4 on branch `d1-days`. Anything a viewer reader must know:
+
+1. GAP-ONLY TRIP (new). Two stays on either side of a flagged gap that are farther apart than the place radius are
+   joined by a trip that holds only the gap: `moving_s` 0, `distance_m` 0, `hist` empty, exactly one entry in `gaps`,
+   `mode_guess` taken from the gap's `movement` (`vehicle`, `walk`) or `unknown`. A reader shows it as a muted "Not
+   recorded" row, never as a trip, and never counts it in `byMode` or `trips`. Mode `unknown` joins the modes of
+   section 2 (a reader already shows an unknown mode as "Other").
+2. `confidence` is `null` and `steps` of a trip is absent until D6 and a later step task: a reader MUST accept both.
+3. Time and distance of a trip come only from intervals between the points of the move itself. The long interval
+   from the last still point to the first moving one (mostly waiting) is neither time nor distance; intervals below
+   `moving_min_kmh` (pauses, red lights, GPS jitter) are neither. So `moving_s` is a little under the clock time of
+   the trip and `mean_kmh` is a mean while moving.
+4. A day total (`totals`, `byMode`) is the sum over the stays and trips that START in that day, each kept whole
+   (section 2 already said so). The phone's day timeline still cuts a stay at midnight for display ("00:00 - 07:40"
+   from the previous day's overnight stay).
+5. Stored phone-only field `empty` (true): a day that has trace points but no stay and no trip is stored so it is not
+   rebuilt at every opening; it is never listed and MUST NOT be uploaded.
+6. `final` becomes true `finalize_after_h` (setting, default 24) after the end of the local day: a day is rebuilt at
+   every opening of the Days screen until then (today and the day before), and never afterwards.
+7. Steps (D2): a read of the hardware counter adds the difference since the previous read to the local day of the
+   read; after a reboot (the counter went down) the new value itself is added (the counter restarted at 0) and
+   becomes the baseline, so nothing is negative or doubled; a read that spans midnight is split in proportion to the
+   time on each side; the first read ever only stores a baseline. `steps` is absent (null) when no step total is
+   stored for the day and a total of 0 is treated as absent: a reader MUST NOT show "0 steps".
+8. Place table: indices only grow; a place is deleted when the last day that used it has left the recording period;
+   a name given on the phone is stored in the same encrypted row and never leaves the phone.
+9. All thresholds of the segmentation are Advanced settings (defaults): shortest stay 5 min, place radius 150 m,
+   shortest trip 100 m, silence counted as a gap without reason 3 h (reason `unknown`), moving from 1.0 km/h, moving
+   without a stored state from 4 km/h, shortest change of mode 120 s, day closed after 24 h.
+10. Unpair does not delete the summaries today: unpair keeps the local trace, and the summaries follow the trace.
+    Nothing is uploaded yet (q7 not built), so there is no `days/` file to delete either. "Delete all my trace"
+    deletes the summaries, the daily steps, the place table (names included) and the GPX files in the app cache.
+11. GPX (D4): an exported trip uses the filtered points between `start` and `end`; the segment also breaks at any
+    silence longer than the gap setting. The name is "<Mode> <local date> <local time>"; the mode word comes from the
+    effective mode ("Vehicle" until the owner or D6 says Car, Train...).
