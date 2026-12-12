@@ -19,12 +19,14 @@ class Gap(val start: Long, val end: Long, val reason: String, val movement: Stri
     }
 }
 
-class Stay(val start: Long, val end: Long, val place: Int, val gaps: List<Gap>) {
+/** [cont] true: the stay began in an earlier day and only its part of THIS day is listed (a still day without any stay of its own). */
+class Stay(val start: Long, val end: Long, val place: Int, val gaps: List<Gap>, val cont: Boolean = false) {
     fun toJson(): JSONObject = JSONObject().put("start", start).put("end", end).put("place", place)
         .put("gaps", JSONArray().also { a -> gaps.forEach { a.put(it.toJson()) } })
+        .also { if (cont) it.put("cont", true) }
 
     companion object {
-        fun fromJson(o: JSONObject) = Stay(o.getLong("start"), o.getLong("end"), o.optInt("place", 0), gapsOf(o))
+        fun fromJson(o: JSONObject) = Stay(o.getLong("start"), o.getLong("end"), o.optInt("place", 0), gapsOf(o), o.optBoolean("cont", false))
     }
 }
 

@@ -22,6 +22,8 @@ class Fix(
     val gapMovement: String?,
     /** D6: steps counted since the previous cycle (the trace property "steps"), null when the phone had none to give. */
     val steps: Long? = null,
+    /** FX-C: the F2 verdict of a RAW fix that was not accepted ("stale_repeat", "duplicate"...); null for a filtered fix. */
+    val rejected: String? = null,
 )
 
 /**
@@ -66,7 +68,7 @@ sealed class Seg {
     abstract val start: Long
     abstract val end: Long
 
-    class StaySeg(override val start: Long, override val end: Long, val lat: Double, val lon: Double, val gaps: List<Gap>) : Seg()
+    class StaySeg(override val start: Long, override val end: Long, val lat: Double, val lon: Double, val gaps: List<Gap>, val cont: Boolean = false) : Seg()
 
     class TripSeg(val trip: Trip) : Seg() {
         override val start: Long get() = trip.start

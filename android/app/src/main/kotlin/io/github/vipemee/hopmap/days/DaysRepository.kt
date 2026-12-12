@@ -85,14 +85,22 @@ object DaysRepository {
         for (sd in store.loadDays()) {
             val s = runCatching { DaySummary.fromJson(JSONObject(sd.json)) }.getOrNull() ?: continue
             existing[s.date] = s
-            if (s.final) finalDates.add(s.date)
+            // An empty marker from before the still-day evidence (FX-C) is tried once more.
+            if (s.final && !(s.empty && s.rev < DayBuilder.EMPTY_REV)) finalDates.add(s.date)
         }
-        // Local dates that have trace points: from the UTC day index, no decryption.
+        // Local dates that have trace points, filtered OR raw (a phone that sits still has only raw ones: the repeated
+        // network fixes are rejected by F2 but prove the recording ran): from the UTC day index, no decryption.
         val withTrace = HashSet<String>()
-        for (u in store.distinctTraceDays(TraceStore.KIND_FILTERED)) {
+        for (kind in intArrayOf(TraceStore.KIND_FILTERED, TraceStore.KIND_RAW)) for (u in store.distinctTraceDays(kind)) {
             val a = DayBuilder.localDayOf(u * DAY_MS, zone)
             val b = DayBuilder.localDayOf(u * DAY_MS + DAY_MS - 1, zone)
             for (d in a..b) withTrace.add(LocalDate.ofEpochDay(d).toString())
+        }
+        // Every day from the first one to today, so a still day without any point of its own (inside a stay) is built too.
+        if (withTrace.isNotEmpty()) {
+            val today = LocalDate.ofEpochDay(DayBuilder.localDayOf(nowMs, zone))
+            var d = withTrace.minOf { LocalDate.parse(it) }
+            while (!d.isAfter(today)) { withTrace.add(d.toString()); d = d.plusDays(1) }
         }
         val stale = withTrace.filter { it !in finalDates }.toSet()
         val reguessed = reguessAll(context, store) // old days and changed settings; days rebuilt below carry fresh guesses anyway
@@ -107,17 +115,23 @@ object DaysRepository {
         val fixes = ArrayList<Fix>(rows.size)
         for (r in rows) FixParser.parse(r)?.let { if (it.t in from..to) fixes.add(it) }
         fixes.sortBy { it.t }
+        // The raw fixes the F2 rule rejected as "same place again" while stopped extend the stay (FX-C).
+        val rawRows = store.loadTraceRowsBetween(TraceStore.KIND_RAW, from, to)
+        val rawStill = ArrayList<Fix>()
+        for (r in rawRows) if (r.contains("\"rejected\"")) FixParser.parse(r)?.let { if (it.t in from..to) rawStill.add(it) }
+        rawStill.sortBy { it.t }
+        val allFixes = StillEvidence.merge(fixes, rawStill, p.stayRadiusM)
         val places = PlaceTable(store.loadPlaces().map { sp -> placeOf(sp) }, p.stayRadiusM)
         val steps = HashMap<String, Long>()
         for ((d, n) in store.loadSteps()) if (n > 0) steps[LocalDate.ofEpochDay(d).toString()] = n
-        val built = DayBuilder.build(fixes, p, zone, places, nowMs, steps, existing, only = stale)
+        val built = DayBuilder.build(allFixes, p, zone, places, nowMs, steps, existing, only = stale)
         val storedDays = built.values.map { s ->
             TraceStore.StoredDay(LocalDate.parse(s.date).toEpochDay(), s.rev, s.final, s.toJson().toString())
         }
         val storedPlaces = places.changed().map { pl -> TraceStore.StoredPlace(pl.id, pl.lastDay, placeJson(pl)) }
         store.saveDays(storedDays, storedPlaces)
         // Counts and times only, never content.
-        LogFile.log(TAG, "days refreshed: stale=${stale.size} points=${fixes.size} written=${storedDays.size} load=${tLoad - t0} ms total=${System.currentTimeMillis() - t0} ms")
+        LogFile.log(TAG, "days refreshed: stale=${stale.size} points=${fixes.size} still=${allFixes.size - fixes.size} written=${storedDays.size} load=${tLoad - t0} ms total=${System.currentTimeMillis() - t0} ms")
         return storedDays.size
     }
 

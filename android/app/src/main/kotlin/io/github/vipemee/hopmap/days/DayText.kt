@@ -166,7 +166,7 @@ object DayTimeline {
             maxOf(g.start, start), minOf(g.end, dayEnd), null, null,
         )
         // The item of the day before that is still going on after midnight: its tail, from 00:00.
-        if (previous != null) {
+        if (previous != null && day.stays.none { it.cont }) {
             val tail = (previous.stays.map { it.end to it } + previous.trips.map { it.end to it }).maxByOrNull { it.first }
             if (tail != null && tail.first > dayStart) {
                 val it = tail.second

@@ -403,3 +403,18 @@ Written while building D8 (the way back), branch `d8-return`, 2026-12-12:
     go through the Android chooser; the web link opens in a browser or a maps app the owner picks. HopMap holds no
     Google library, key or API: the link is plain text. Nothing is handed over automatically. The privacy table
     (section 10) lists it.
+
+Written while fixing the first look at the screens (branch p1-fixes, 2026-12-12):
+
+25. STILL DAYS (new, FX-C). A phone that sits still indoors gets the same network position again and again; the F2 rule
+    rejects it (stale repeat, duplicate), so after the last accepted point NO filtered point exists for days. The phone now
+    also reads the RAW fixes rejected for "stale_repeat" or "duplicate" while the state was "stopped" and lying within the
+    place radius of the previous point: they extend the stay (they are never shown on the map, never exported to GPX, never
+    uploaded). A day with no stay or trip of its own that lies inside a stay begun earlier gets ONE stay cut at local
+    midnight, with the optional field `cont: true` ("the stay began in an earlier day"): the day then reads "Place 1 all
+    day" and no trip. A reader MUST accept `cont`, show such a stay like any other (its times are the part inside that day) and
+    MUST NOT add its duration to the whole stay of the earlier day (`totals.still_s` of a continued day counts only its own part).
+    Days between the first day of the trace and today are all built, so an `empty` marker can exist for a day without a point.
+26. NOISE (FX-B). A move whose measured distance is below the shortest trip (`tripMinDistM`, 100 m) is no longer a trip:
+    without a gap it is dropped (the stays around it are joined when they are the same place), with exactly one gap it
+    becomes a gap-only trip (item 1). `empty` markers are written at `rev` 2 or more; an older marker is rebuilt once.

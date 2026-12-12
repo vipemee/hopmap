@@ -25,7 +25,7 @@ object FixParser {
         val ele = parts.getOrNull(2)?.trim()?.toDoubleOrNull()
         val acc = number(json, "accuracy_m") ?: 50.0
         return Fix(t, lat, lon, acc, ele, string(json, "movement"), string(json, "gap_reason"), string(json, "gap_movement"),
-            number(json, "steps")?.takeIf { it >= 0 }?.toLong())
+            number(json, "steps")?.takeIf { it >= 0 }?.toLong(), string(json, "rejected"))
     }
 
     fun parseTime(ts: String): Long? = try { Instant.parse(ts).toEpochMilli() } catch (e: Exception) { null }

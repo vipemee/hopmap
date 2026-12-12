@@ -44,6 +44,9 @@ class PlaceTable(initial: List<Place>, private val radiusM: Double) {
 /** D1-2: day summaries from the segmentation (pure, unit-tested). */
 object DayBuilder {
 
+    /** An `empty` marker is written at this revision or above: older markers (revision 1, before the still-day evidence) are rebuilt once. */
+    const val EMPTY_REV = 2
+
     fun dateOf(ms: Long, zone: ZoneId): String = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate().toString()
 
     /** Local day number (days since 1970-01-01 of the LOCAL date) of an instant. */
@@ -75,8 +78,22 @@ object DayBuilder {
             byDate.getOrPut(d) { ArrayList() }.add(s)
         }
         val out = LinkedHashMap<String, DaySummary>()
-        for ((date, list) in byDate) out[date] = summarize(date, list, p, zone, places, nowMs, steps[date], previous[date])
+        for ((date, list) in byDate) {
+            // A day with nothing of its own that lies inside a stay begun earlier is a still day: "Place 1 all day".
+            val own = if (list.isEmpty()) continuation(date, segs, zone)?.let { listOf<Seg>(it) } ?: list else list
+            out[date] = summarize(date, own, p, zone, places, nowMs, steps[date], previous[date])
+        }
         return out
+    }
+
+    /** FX-C: the part of a stay that began before [date] and goes on into it, or null. Cut at local midnight. */
+    fun continuation(date: String, segs: List<Seg>, zone: ZoneId): Seg.StaySeg? {
+        val ld = LocalDate.parse(date)
+        val dayStart = dayStartMs(ld, zone)
+        val dayEnd = dayStartMs(ld.plusDays(1), zone)
+        val s = segs.filterIsInstance<Seg.StaySeg>().lastOrNull { it.start < dayStart && it.end > dayStart } ?: return null
+        val gaps = s.gaps.filter { it.end > dayStart && it.start < dayEnd }.map { Gap(maxOf(it.start, dayStart), minOf(it.end, dayEnd), it.reason, it.movement) }
+        return Seg.StaySeg(dayStart, minOf(s.end, dayEnd), s.lat, s.lon, gaps, cont = true)
     }
 
     private fun summarize(date: String, segs: List<Seg>, p: DayParams, zone: ZoneId, places: PlaceTable, nowMs: Long, steps: Long?, prev: DaySummary?): DaySummary {
@@ -95,7 +112,7 @@ object DayBuilder {
                 val g = s.gaps.sumOf { it.durationS }
                 stillS += (s.end - s.start) / 1000 - g
                 gapS += g
-                stays.add(Stay(s.start, s.end, places.resolve(s.lat, s.lon, day), s.gaps))
+                stays.add(Stay(s.start, s.end, places.resolve(s.lat, s.lon, day), s.gaps, s.cont))
             }
             is Seg.TripSeg -> {
                 val old = correctionFor(s.trip, prev?.trips ?: emptyList(), claimed)
@@ -107,7 +124,7 @@ object DayBuilder {
         val (byMode, moving, dist) = aggregate(trips)
         val hasGap = stays.any { it.gaps.isNotEmpty() } || trips.any { it.gaps.isNotEmpty() }
         return DaySummary(
-            date = date, tzOffsetMin = offsetMin, rev = (prev?.rev ?: 0) + 1, builtAt = nowMs,
+            date = date, tzOffsetMin = offsetMin, rev = maxOf((prev?.rev ?: 0) + 1, if (segs.isEmpty()) EMPTY_REV else 1), builtAt = nowMs,
             final = nowMs >= dayEnd + p.finalizeAfterH * 3_600_000L, atLeast = hasGap, steps = steps,
             totals = Totals(moving, stillS, gapS, dist), byMode = byMode, stays = stays, trips = trips,
             empty = segs.isEmpty(),
