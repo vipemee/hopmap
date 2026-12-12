@@ -172,6 +172,7 @@ class DayActivity : AppCompatActivity() {
             // D6-2: a tap on the activity label of a trip (not the rest of the row) changes the activity.
             if (r.kind == TimelineRow.Kind.TRIP && r.trip != null) {
                 minHeight = dp(48); gravity = Gravity.CENTER_VERTICAL
+                if (!r.trip.gapOnly) ActivityDots.mark(this, r.trip.mode)
                 setOnClickListener { pickActivity(r.trip, reopenCard = false) }
             }
         }
@@ -226,6 +227,7 @@ class DayActivity : AppCompatActivity() {
             text = DayText.tripLabel(t); textSize = 20f; setTypeface(typeface, android.graphics.Typeface.BOLD)
             minHeight = dp(48); gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, dp(12), 0)
             paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
+            if (!t.gapOnly) ActivityDots.mark(this, t.mode, 14)
             setOnClickListener { sheet.dismiss(); pickActivity(t, reopenCard = true) }
         })
         head.addView(TextView(this).apply {
@@ -260,12 +262,21 @@ class DayActivity : AppCompatActivity() {
      */
     private fun pickActivity(t: Trip, reopenCard: Boolean) {
         val d = current() ?: return
-        val modes = listOf("walk", "run", "bike", "car", "train", "bus", "tram", "other_vehicle", "other")
+        val modes = io.github.vipemee.hopmap.days.ActivityStyle.pickerModes
         val labels = ArrayList(modes.map { DayText.modeLabel(it) })
         val values = ArrayList<String?>(modes)
         if (t.modeUser != null) { labels.add(getString(R.string.act_pick_guess)); values.add(null) }
+        // U3: each activity carries its family colour (the same dot as the rows); "Use the app's guess" has none.
+        val adapter = object : android.widget.ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, labels) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val v = super.getView(position, convertView, parent) as TextView
+                val m = values[position]
+                if (m != null) ActivityDots.mark(v, m, 14) else v.setCompoundDrawablesRelative(null, null, null, null)
+                return v
+            }
+        }
         AlertDialog.Builder(this).setTitle(R.string.act_pick_title)
-            .setItems(labels.toTypedArray()) { _, which ->
+            .setAdapter(adapter) { _, which ->
                 val chosen = values[which]
                 uiScope.launch {
                     val n = withContext(Dispatchers.IO) { DaysRepository.setTripMode(this@DayActivity, store, d.date, t.id, chosen) } ?: return@launch

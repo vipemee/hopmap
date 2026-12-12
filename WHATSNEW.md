@@ -5,7 +5,10 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 ## Unreleased (vs 0.1.0-beta31; dev build 0.1.0-beta31-dev1, branch p1c-batch)
 
 ### Trips merged after a correction (D6-5)
-- When you correct a trip so that it has the same activity as its neighbours (walk, drive, walk; the drive corrected to "Walk"), the three become ONE walk trip: one row in the day, one in the statistics, one GPX track, one "Go back this way" path. Nothing recorded is changed: "Use the app's guess" splits them again. Not merged: a stay or a flagged gap between them, or a change of day. The trip card says how many were merged; the activity you pick applies to all of them. Contract: docs/DAYS.md section 12 item 32 (optional `parts`, the viewer shows what it receives and never merges). Checked by unit tests only (TripMergeTest, 10 tests); not yet seen on the phone.
+- When you correct a trip so that it has the same activity as its neighbours (walk, drive, walk; the drive corrected to "Walk"), the three become ONE walk trip: one row in the day, one in the statistics, one GPX track, one "Go back this way" path. Nothing recorded is changed: "Use the app's guess" splits them again. Not merged: a stay or a flagged gap between them, or a change of day. The trip card says how many were merged; the activity you pick applies to all of them. Contract: docs/DAYS.md section 12 item 32 (optional `parts`, the viewer shows what it receives and never merges). Checked by unit tests only (TripMergeTest, 11 tests); not yet seen on the phone.
+
+### One colour per activity (U3)
+- The same activity has the same colour everywhere: a small dot before the activity name in the day rows, on the trip card and in the activity list, and the colour of the bar in Stats. Six colour families chosen to be told apart by people with colour-blindness (walk, run, bike, car, public transport, other); train, bus and tram share one colour and keep their own names. The text label is always there, so colour is never the only clue. The table of colours is in docs/DAYS.md (section 12 item 33) for the viewer. Checked by unit tests (contrast of at least 3 to 1 on the app's real light and dark backgrounds, and a colour-vision-deficiency simulation); not yet seen on the phone.
 
 ## 0.1.0-beta31 (vs 0.1.0-beta30)
 

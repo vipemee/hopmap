@@ -464,3 +464,28 @@ Written while building D6-5 (merge after a correction), branch `p1c-batch`, 2026
     activity shown as one". One timeline row, one GPX track (the filtered points between the merged start and end), one
     "Go back this way" path. The upload (section 9) carries the merged trips. VIEWER: display the trips as received, show
     `parts` if you want a hint, never merge and never split.
+
+Written while building U3 (shared activity palette), branch `p1c-batch`, 2026-12-12:
+
+33. U3-3 ACTIVITY PALETTE (MUST for the phone and the viewer; source of truth on the phone: `days/ActivityStyle.kt`). Six
+    families on the Okabe-Ito colour-blind-safe palette. The colours are Okabe-Ito hues ADJUSTED in lightness so that every
+    one has at least 3:1 contrast against the backgrounds of its theme (the phone: screen, card and variant surface of the
+    "Pond" theme; the viewer must check its own backgrounds with the same rule) and so that the six stay apart under protanopia,
+    deuteranopia and tritanopia (Machado 2009 simulation, CIE76 colour difference at least 10 between any two; the phone's
+    tests check this). The Okabe-Ito base values are given for reference only.
+
+    | Slot | Family id | Title | Okabe-Ito base | Light theme | Dark theme | Activities (effective mode) |
+    |---|---|---|---|---|---|---|
+    | 0 | `walk` | Walk | bluish green #009E73 | #008662 | #08A177 | `walk` |
+    | 1 | `run` | Run | vermillion #D55E00 | #833A00 | #DD7C2F | `run` |
+    | 2 | `bike` | Bike | blue #0072B2 | #004C76 | #7FB8D8 | `bike` |
+    | 3 | `car` | Car | orange #E69F00 | #A97500 | #ECB73F | `car`, `vehicle` (the app's generic guess) |
+    | 4 | `public` | Public transport | reddish purple #CC79A7 | #915677 | #CF80AB | `train`, `bus`, `tram` |
+    | 5 | `other` | Other | grey | #4E4E4E | #BFBFBF | `other_vehicle`, `other`, `unknown`, anything not listed |
+
+    Rules. The slot is FIXED: a legend, a picker or a calendar cell always lists the families in slot order, so an activity
+    can be read by position and not only by colour. The text label always stays next to a colour (statistics keep the exact
+    names car, train, bus...; the family colour only groups them). The picker lists the nine activities in this order: walk,
+    run, bike, car, train, bus, tram, other vehicle, other. Dark theme = the viewer's dark mode (`prefers-color-scheme` or its
+    own switch). A value above this table is never invented by a reader: an unknown mode is `other`. On the phone it is used by
+    the trip card, the timeline rows, the Stats bars and the picker; the calendar (U2) will reuse it.

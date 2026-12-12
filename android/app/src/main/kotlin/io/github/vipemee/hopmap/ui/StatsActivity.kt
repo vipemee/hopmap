@@ -141,7 +141,7 @@ class StatsActivity : AppCompatActivity() {
             setBackgroundResource(selectableBackground())
         }
         val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        line.addView(TextView(this).apply { text = DayText.statsLabel(m); textSize = 17f; setTypeface(typeface, android.graphics.Typeface.BOLD) },
+        line.addView(TextView(this).apply { text = DayText.statsLabel(m); textSize = 17f; setTypeface(typeface, android.graphics.Typeface.BOLD); ActivityDots.mark(this, m.mode) },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         line.addView(TextView(this).apply { text = DayText.statsTotals(m, s.atLeast); textSize = 15f; gravity = Gravity.END },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -149,7 +149,7 @@ class StatsActivity : AppCompatActivity() {
         // One plain bar: the share of the moving time (a comparison at a glance, no axis, no number).
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val share = (m.seconds.toFloat() / totalS).coerceIn(0.02f, 1f)
-        bar.addView(View(this).apply { setBackgroundColor(attrColor(com.google.android.material.R.attr.colorPrimary)) }, LinearLayout.LayoutParams(0, dp(4), share))
+        bar.addView(View(this).apply { setBackgroundColor(ActivityDots.color(this@StatsActivity, m.mode)) }, LinearLayout.LayoutParams(0, dp(4), share))
         bar.addView(View(this), LinearLayout.LayoutParams(0, dp(4), 1f - share))
         box.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
         val detail = TextView(this).apply {
