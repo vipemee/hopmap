@@ -405,6 +405,36 @@ Owner request: instead of the 3-dot menu, TWO screens: (1) the conventional Map 
 - [ ] U6-2. Sequence: U3 (palette) and U1-1 (spec) first, then U1 and U2, then U4, then U5 on the viewer once the palette table is merged.
 
 ---
+# PRIORITY 3 (LATER, not started) - Use modes: battery, free fixes from other apps, data (owner idea 2026-12-12)
+
+Do not start before the Priority 0b bugs (battery proxies fixed and measured by the owner on a full day, checklist d3) and Priority 1b are done: the numbers of the day-long measurement decide the preset values below. Rule: the owner sees TWO simple choices; every underlying value stays an Advanced setting, and changing one of them marks the mode as "Custom".
+
+## M1. Battery modes (economical / accurate)
+- [ ] M1-1. Two presets that set the update frequency of every activity at once: PROPOSAL (values to confirm with the owner's measurements): ECONOMICAL = stopped every 15-30 min with night mode (after 60 min still, 15 min or longer), walking every 3-5 min, vehicle every 60 s with NO continuous GNSS (distance-based), upload slot 15 min, watch lease 20 s fixes kept; ACCURATE = stopped every 5-15 min, walking 1-2 min (today's defaults), vehicle 15-30 s with continuous GNSS 5-10 s (F3-2 relaxation kept), upload slot 5 min. The shipped default stays today's behaviour until the owner picks (PENDING decision: which preset is the default on a new install).
+- [ ] M1-2. One screen "Battery mode" (two radio choices plus a one-line estimate of the effect, measured from the hourly counters: expected GNSS minutes and wake-ups per hour); "Custom" appears by itself when an Advanced value differs from the chosen preset; "Reset advanced settings" returns to the chosen preset; the preset is stored and applied by the existing settings (no new code path in the recording loop).
+- [ ] M1-3. Tests: each preset sets exactly the documented values; Custom detection; migration of existing installs (their current values become Custom or the nearest preset, never silently changed).
+- [ ] M1-4. Measure each preset on a full day on the dev phone (batterystats commands of F1-4 and the F9-7 counters) and write the numbers in WHATSNEW; the day-long check on the beta phone stays an owner test.
+
+## M2. Free fixes while another app (navigation) uses the GPS
+- Facts (manager, 2026-12-12): Android delivers to a listener on the PASSIVE provider every location that another app obtains, at no extra GNSS cost to us (the app already uses borrowed fixes: FixReuse, the `borrowed` counter); the system also reports when the GNSS engine starts or stops (`GnssStatus.Callback` onStarted/onStopped, API 24+) without saying which app; no extra permission beyond the existing location permission; such fixes arrive about every second, so they must be thinned.
+- [ ] M2-1. Add a passive listener (minTime and minDistance chosen per movement state, thinned to the recording interval of the ACCURATE preset or better) while the GNSS engine is on; every fix goes through PositionAcceptance/PositionGate (F2) like any other; nothing is requested from the GNSS by HopMap itself.
+- [ ] M2-2. Behaviour: while another app holds the GNSS (detected by GnssStatus start/stop and by passive fixes arriving), HopMap may record at the higher rate (setting: "Use the GPS when another app already runs it", default on in ACCURATE, on in ECONOMICAL too since it is free); stop the extra recording when the GNSS stops.
+- [ ] M2-3. Cost check: the passive listener must not wake the CPU more than the borrowed fixes do today: measure the wake-ups per hour with and without it (UsageStats counters: passive fixes seen, kept, thinned) and keep the listener registered only when it brings benefit (for example registered only in WALKING/VEHICLE states or when a GNSS start was seen); document the result honestly (if the saving is small, say so).
+- [ ] M2-4. Privacy: HopMap knows that the GNSS is on, not which app uses it, and stores nothing about it; say it in the privacy notes.
+
+## M3. Data modes (minimum vs full)
+- [ ] M3-1. Two presets, independent of the battery mode: MINIMUM ("find my phone") = only the latest position, the status sentence and the watch request answer (pos.bin, status.sealed, watch check); no history files, no viewer copy, no day summaries, no parking file; the phone keeps its full local trace, Days and Stats on the phone are unaffected; the desktop viewer shows the last position and status only. FULL ("webapp with history") = history, viewer copy (base plus deltas), day summaries and parking if their own switches are on, as today. Estimated traffic (manager, from the counters of the exports, to be measured): MINIMUM about 1 MB a day or less (a 1.2 KB position every 5 minutes is about 0.35 MB a day plus checks), FULL a few MB a day with the small-files layout (owner target q2: under 5 MB a day); both numbers are measured and shown to the owner, not promised.
+- [ ] M3-2. One screen "Data mode" (two choices, the estimate in one line, what the viewer will show in each); in MINIMUM the existing switches for summaries and parking are shown disabled with the reason; the viewer shows a plain line explaining what it receives ("This phone shares only its last position").
+- [ ] M3-3. Both modes interact cleanly with the battery mode: fewer uploads also lengthen the radio-off time; the UI shows the two choices side by side on one screen "Modes" (battery and data), nothing else.
+- [ ] M3-4. Tests: nothing but the minimum files is written in MINIMUM (in-memory WebDAV); switching FULL to MINIMUM removes or stops updating the history and viewer copy files and says what happens to the old ones (the owner may delete them; best-effort removal is explained like the days upload switches); migration of existing installs (keep FULL).
+- [ ] M3-5. Viewer (V-M1): read the declared data mode when present (a small field in status.sealed, contract in docs/STATUS-REPORT.md) and show the right explanation; never show "no history" as an error.
+
+## Open decisions for the owner
+- q10. Default battery preset on a new install (accurate or economical), after the day-long measurement.
+- q11. Default data mode (full today; minimum for a user who only wants "find my phone").
+- q12. Whether the two modes are one combined choice (for example "Find my phone only") or two separate ones (proposed: two separate, shown on one screen).
+
+---
 # PART A — FindMe Android app
 
 ## A0. P0 fixes — stability ("App not responding"), data loss
