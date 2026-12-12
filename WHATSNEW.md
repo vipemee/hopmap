@@ -4,6 +4,14 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 
 ## Unreleased
 
+### Steps permission and "Where is my car" (D2-3, D5; dev build 0.1.0-beta30-dev2, branch d5-parking)
+
+Fixes
+- **Steps now have a chance to work (D2-3).** Checked on the dev phone: the app never declared the Android permission "Physical activity" (ACTIVITY_RECOGNITION), and since Android 10 the step counter delivers nothing without it (the system log said so). So steps per day, and the step hint of the movement state, had never worked. The permission is now declared, and asked only when you tap the "Count your steps?" line at the top of the Days screen or the Steps row of Settings, after a plain explanation (what it is used for: only the number of steps per day, kept encrypted on the phone, deleted with your trace, nothing sent, no Google service). Never asked at first launch; the Days line goes away for good after your first answer; the Settings row always asks again (or opens the system page if Android no longer shows its dialog). If you say no, everything else works and steps are simply not shown. Without the permission the app does not read the counter at all.
+- "Reset advanced settings" now also resets the Days settings (they were missing from the list).
+
+New features
+- **Car button (D5).** When a drive ends and you start walking (within 10 minutes of the car coming to rest), the phone keeps where the car stopped (a good fix only, no extra GPS, no notification). A "Car" button appears on the map only when a parking is known: tap it to centre the map on the car and read "Parked at 08:42 - 350 m from you", with "Open in another app" (a geo: link to the app you choose) and "Forget". A long press on the map offers "Mark parking here?" for the cases the detection misses. A stop in traffic, a drive followed by a gap (train underground, phone off), a very short drive and a position without a good fix give no record. One record kept (setting); stored encrypted in the phone, deleted with the trace retention and by "Delete all my trace" (the confirmation says so). Nothing is uploaded: the optional upload to the viewer copy is not built. The detection thresholds are Advanced settings.
 ### Days, trips, stays, steps and GPX (Priority 1: D1, D2, D3, D4; dev build 0.1.0-beta30-dev1, branch d1-days)
 
 New features

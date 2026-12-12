@@ -53,6 +53,19 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var binding: ActivitySettingsBinding
     private val dav = WebDavClient()
     private val uiScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private var stepsRowView: android.widget.TextView? = null
+    private val stepsLauncher = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+        StepsPermission.onResult(this, ok); refreshStepsRow()
+    }
+
+    /** D2-3: the Steps row: its text says the state, a tap explains and asks (always, also after a refusal). */
+    private fun refreshStepsRow() {
+        stepsRowView?.setText(when {
+            !io.github.vipemee.hopmap.location.StepCounter.present(this) -> R.string.set_steps_none
+            io.github.vipemee.hopmap.location.StepCounter.allowed(this) -> R.string.set_steps_allowed
+            else -> R.string.set_steps_off
+        })
+    }
 
     override fun onDestroy() {
         uiScope.cancel()
@@ -543,6 +556,11 @@ class SettingsActivity : AppCompatActivity() {
             .show()
     }
 
+    override fun onResume() {
+        super.onResume()
+        refreshStepsRow() // the owner may have changed it in the system settings page
+    }
+
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         if (item.itemId == android.R.id.home) {
             finish()
@@ -674,6 +692,16 @@ class SettingsActivity : AppCompatActivity() {
             isChecked = SecureStore.loadVehicleContinuousGps(this@SettingsActivity)
             setOnCheckedChangeListener { _, on -> SecureStore.saveVehicleContinuousGps(this@SettingsActivity, on) }
         })
+        // D2-3: steps permission row (visible, not hidden in Advanced: it is a permission the owner decides).
+        container.addView(android.widget.TextView(this).apply {
+            textSize = 14f; minimumHeight = (48 * resources.displayMetrics.density).toInt()
+            gravity = android.view.Gravity.CENTER_VERTICAL; isClickable = true; isFocusable = true
+            setOnClickListener {
+                if (io.github.vipemee.hopmap.location.StepCounter.present(this@SettingsActivity)) StepsPermission.explainThenAsk(this@SettingsActivity, stepsLauncher) { refreshStepsRow() }
+            }
+            stepsRowView = this
+        })
+        refreshStepsRow()
         // A4-10: the engineering values live in a collapsed "Advanced" block, with a reset.
         container.addView(com.google.android.material.button.MaterialButton(
             this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle,
@@ -874,6 +902,12 @@ class SettingsActivity : AppCompatActivity() {
         numRow(R.string.set_day_unlabeled_moving, dayParams.unlabeledMovingKmh) { SecureStore.saveDayUnlabeledMovingKmh(this, it.toFloat()) }
         numRow(R.string.set_day_mode_min, dayParams.modeMinS.toDouble()) { SecureStore.saveDayModeMinS(this, it.toLong()) }
         numRow(R.string.set_day_finalize, dayParams.finalizeAfterH.toDouble()) { SecureStore.saveDayFinalizeAfterH(this, it.toLong()) }
+        val parkParams = SecureStore.loadParkingParams(this)
+        numRow(R.string.set_parking_walk_within, parkParams.walkWithinS / 60.0) { SecureStore.saveParkingWalkWithinS(this, (it * 60).toLong()) }
+        numRow(R.string.set_parking_min_drive, parkParams.minDriveS.toDouble()) { SecureStore.saveParkingMinDriveS(this, it.toLong()) }
+        numRow(R.string.set_parking_min_dist, parkParams.minDriveM) { SecureStore.saveParkingMinDriveM(this, it.toFloat()) }
+        numRow(R.string.set_parking_rest, parkParams.restKmh) { SecureStore.saveParkingRestKmh(this, it.toFloat()) }
+        numRow(R.string.set_parking_keep, parkParams.keep.toDouble()) { SecureStore.saveParkingKeep(this, it.toLong()) }
         numRow(R.string.set_walking_speed, SecureStore.loadWalkingSpeedMps(this).toDouble()) {
             SecureStore.saveWalkingSpeedMps(this, it.toFloat())
         }

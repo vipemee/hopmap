@@ -146,6 +146,35 @@
     <string name="set_day_unlabeled_moving">Days: moving without a state, from (km/h)</string>
     <string name="set_day_mode_min">Days: shortest change of mode (seconds)</string>
     <string name="set_day_finalize">Days: day closed after (hours)</string>
+    <!-- D2-3: steps permission (Android calls it "Physical activity") -->
+    <string name="steps_row">Count your steps? Tap to see why and allow.</string>
+    <string name="steps_perm_title">Count your steps</string>
+    <string name="steps_perm_message">To show the steps of each day, HopMap reads your phone\'s step counter. Android calls this permission "Physical activity".\n\nWhat HopMap does with it: it keeps only the number of steps per day, on this phone, encrypted, and deletes it with your trace. It also helps tell walking from driving. Nothing is sent anywhere and no Google service is involved.\n\nIf you say no, everything else keeps working; steps are just not shown.</string>
+    <string name="steps_perm_continue">Continue</string>
+    <string name="steps_perm_not_now">No thanks</string>
+    <string name="steps_perm_granted">Steps will appear from now on.</string>
+    <string name="steps_perm_refused">Steps stay off. You can allow them later in Settings.</string>
+    <string name="steps_perm_open_settings">Android will not ask again: open Permissions, then Physical activity, and allow it.</string>
+    <string name="set_steps_allowed">Steps: counting (permission Physical activity allowed). Tap to review.</string>
+    <string name="set_steps_off">Steps: off. Tap to see why and allow Physical activity.</string>
+    <string name="set_steps_none">Steps: this phone has no step counter.</string>
+    <!-- D5: where is my car -->
+    <string name="car_button">Car</string>
+    <string name="car_card">Parked at %1$s - %2$s from you</string>
+    <string name="car_card_manual">Parked at %1$s (marked by you) - %2$s from you</string>
+    <string name="car_card_nofix">Parked at %1$s</string>
+    <string name="car_open_other">Open in another app</string>
+    <string name="car_forget">Forget</string>
+    <string name="car_mark_title">Mark parking here?</string>
+    <string name="car_mark_msg">The car button will point to this place. It stays on this phone and is deleted with your trace.</string>
+    <string name="car_mark_yes">Mark</string>
+    <string name="car_marked">Parking marked.</string>
+    <string name="car_forgotten">Parking forgotten.</string>
+    <string name="set_parking_walk_within">Parking: walking must start within (minutes)</string>
+    <string name="set_parking_min_drive">Parking: shortest drive (seconds)</string>
+    <string name="set_parking_min_dist">Parking: shortest drive (m)</string>
+    <string name="set_parking_keep">Parking: how many to keep</string>
+    <string name="set_parking_rest">Parking: the car is at rest below (km/h)</string>
     <string name="about_message">HopMap — end-to-end encrypted location sharing (MLS) on your Murena Workspace.\n\nVersion: %1$s (build %2$d)\nLicense: AGPLv3 — source: github.com/vipemee/hopmap</string>
     <string name="delete_all_trace">Delete all my trace</string>
     <string name="export_backup">Export diagnostic backup (share…)</string>
@@ -192,7 +221,7 @@
     <string name="invitee_not_shared">folder NOT shared yet (the share failed)</string>
     <string name="export_backup_in_progress">Preparing the backup…</string>
     <string name="export_backup_failed">Backup export failed, see the diagnostic log.</string>
-    <string name="delete_all_trace_confirm">Delete ALL your recorded positions, your day summaries (trips, stays, steps and the place names), and the GPX files you exported from the app — on this device AND in your Murena backup (HopMap/solo/)? This cannot be undone.\n\nNote: Murena (Nextcloud) keeps deleted files in its Trash and older copies in file Versions for a while. They stay encrypted, but to remove them now, empty the Trash and delete the versions of the HopMap folder on murena.io.</string>
+    <string name="delete_all_trace_confirm">Delete ALL your recorded positions, your day summaries (trips, stays, steps and the place names), the parked-car mark, and the GPX files you exported from the app — on this device AND in your Murena backup (HopMap/solo/)? This cannot be undone.\n\nNote: Murena (Nextcloud) keeps deleted files in its Trash and older copies in file Versions for a while. They stay encrypted, but to remove them now, empty the Trash and delete the versions of the HopMap folder on murena.io.</string>
     <string name="delete_all_trace_done">All trace and day summaries deleted (local + Murena backup). Remember to empty the Trash on murena.io to remove the encrypted copies Nextcloud keeps.</string>
     <string name="section_general">General</string>
     <string name="history_depth">Position history kept</string>
@@ -200,7 +229,7 @@
     <string name="logout">Log out</string>
     <string name="logout_done">Signed out: the app password was revoked on the server. Your local trace is kept on this phone.</string>
     <string name="logout_done_not_revoked">Signed out on this phone, but the server could not be reached to revoke the app password. Revoke it in your Murena account security settings. Your local trace is kept.</string>
-    <string name="logout_confirm">Recording stops, this phone forgets your Murena account and groups, and the app password is revoked on the server. Your local trace and your day summaries stay on this phone; use "Delete all my trace" in Settings to erase them.</string>
+    <string name="logout_confirm">Recording stops, this phone forgets your Murena account and groups, and the app password is revoked on the server. Your local trace, your day summaries and the parked-car mark stay on this phone; use "Delete all my trace" in Settings to erase them.</string>
     <string name="section_admin">Group administration</string>
     <string name="admin_only">Reserved for the group administrator</string>
     <string name="copy_invite">Copy invite link</string>

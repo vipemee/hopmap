@@ -1030,6 +1030,9 @@ object SecureStore {
                 "gnss_steady_bearing_deg", "gnss_stationary_speed_mps", "gnss_stationary_stop_ms",
                 "trace_thin_min_dist_m", "trace_thin_turn_deg", "trace_thin_min_segment_m", "trace_thin_max_hold_ms", "trace_simplify_m", "trace_max_points", "trace_detail_zoom", "trace_detail_max_points", "raw_retention_days", "raw_max_accuracy_m", "export_simplify_m", "export_keep_gap_ms",
                 "implied_good_acc_m", "implied_window", "implied_gap_ms", "implied_gap_max_ms", "implied_min_pairs",
+                "day_stay_min_s", "day_stay_radius_m", "day_trip_min_dist_m", "day_hard_gap_s", "day_moving_min_kmh",
+                "day_unlabeled_moving_kmh", "day_mode_min_s", "day_finalize_after_h",
+                "parking_walk_within_s", "parking_min_drive_s", "parking_min_drive_m", "parking_rest_kmh", "parking_keep", "parking_lookback_min",
             )) e.remove(k)
             e.commit()
         } catch (ex: Exception) {
@@ -1132,6 +1135,16 @@ object SecureStore {
     fun loadLastStepMs(context: Context): Long = getLongPref(context, "last_step_ms", 0L)
 
     /**
+     * D2-3: the owner has answered the steps question once ("No thanks" in our explanation, or any answer of the
+     * system dialog). The one-line row of the Days screen then disappears for good; the Settings row stays and
+     * a tap on it always asks again. Never set by itself, never asked at first launch.
+     */
+    fun saveStepsPromptDone(context: Context, v: Boolean) {
+        try { prefs(context).edit().putBoolean("steps_prompt_done", v).apply() } catch (e: Exception) { Log.e(TAG, "Failed to store steps_prompt_done", e) }
+    }
+    fun loadStepsPromptDone(context: Context): Boolean = getBoolPref(context, "steps_prompt_done", false)
+
+    /**
      * D2: adds daily steps (local date -> steps) to the encrypted day table. Always the REAL store: the
      * benchmark store of the debug build never receives step counts.
      */
@@ -1151,6 +1164,33 @@ object SecureStore {
     fun daysStore(context: Context): io.github.vipemee.hopmap.store.TraceStore =
         if (io.github.vipemee.hopmap.trace.TraceBench.useBench) io.github.vipemee.hopmap.store.TraceStore.bench(context) else store(context)
 
+    /** D5: the real store (never the synthetic benchmark store) holds the parking record. */
+    fun parkingStore(context: Context): io.github.vipemee.hopmap.store.TraceStore = store(context)
+
+    /** D5-1: the reference values of the parking detection (settings, Advanced; defaults in ParkingParams). */
+    fun loadParkingParams(context: Context): io.github.vipemee.hopmap.days.ParkingParams {
+        val d = io.github.vipemee.hopmap.days.ParkingParams()
+        return io.github.vipemee.hopmap.days.ParkingParams(
+            walkWithinS = getLongPref(context, "parking_walk_within_s", d.walkWithinS),
+            minDriveS = getLongPref(context, "parking_min_drive_s", d.minDriveS),
+            minDriveM = getFloatPref(context, "parking_min_drive_m", d.minDriveM.toFloat()).toDouble(),
+            restKmh = getFloatPref(context, "parking_rest_kmh", d.restKmh.toFloat()).toDouble(),
+            hardGapS = getLongPref(context, "day_hard_gap_s", d.hardGapS),
+            goodAccM = loadGoodAccuracyM(context).toDouble(),
+            keep = getLongPref(context, "parking_keep", d.keep.toLong()).toInt().coerceAtLeast(1),
+            lookbackMin = getLongPref(context, "parking_lookback_min", d.lookbackMin),
+        )
+    }
+    fun saveParkingWalkWithinS(context: Context, v: Long) = putLongPref(context, "parking_walk_within_s", v)
+    fun saveParkingMinDriveS(context: Context, v: Long) = putLongPref(context, "parking_min_drive_s", v)
+    fun saveParkingMinDriveM(context: Context, v: Float) = putFloatPref(context, "parking_min_drive_m", v)
+    fun saveParkingRestKmh(context: Context, v: Float) = putFloatPref(context, "parking_rest_kmh", v)
+    fun saveParkingKeep(context: Context, v: Long) = putLongPref(context, "parking_keep", v)
+    fun saveParkingLookbackMin(context: Context, v: Long) = putLongPref(context, "parking_lookback_min", v)
+
+    /** D5: time of the latest parking already recorded by the detection (a repeated detection is not written twice, and a forgotten one does not come back). */
+    fun loadParkingLastAt(context: Context): Long = getLongPref(context, "parking_last_at", 0L)
+    fun saveParkingLastAt(context: Context, v: Long) = putLongPref(context, "parking_last_at", v)
     /** D1-1: the reference values of the segmentation (settings, Advanced; defaults in DayParams). */
     fun loadDayParams(context: Context): io.github.vipemee.hopmap.days.DayParams {
         val d = io.github.vipemee.hopmap.days.DayParams()

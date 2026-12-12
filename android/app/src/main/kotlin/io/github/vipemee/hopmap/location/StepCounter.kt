@@ -28,7 +28,25 @@ object StepCounter {
      * (null on first read, when the sensor is absent, or after a counter reset/reboot),
      * and stores the new baseline.
      */
+    /**
+     * True when this phone lets us read the counter: below Android 10 always, from Android 10 only once the
+     * owner allowed "Physical activity" (ACTIVITY_RECOGNITION). Without it the sensor delivers nothing.
+     */
+    fun allowed(context: Context): Boolean =
+        android.os.Build.VERSION.SDK_INT < 29 ||
+            context.checkSelfPermission(android.Manifest.permission.ACTIVITY_RECOGNITION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    /** True when the phone has a hardware step counter at all (no permission needed to ask). */
+    fun present(context: Context): Boolean =
+        (context.getSystemService(Context.SENSOR_SERVICE) as SensorManager).getDefaultSensor(Sensor.TYPE_STEP_COUNTER, false) != null
+
     fun sampleDelta(context: Context, waitMs: Long = 2_000L): Long? {
+        if (!allowed(context)) {
+            // No permission: no read at all. Forget the baseline so that steps walked before a later "allow"
+            // (or while the permission was withdrawn) are never added to a day.
+            if (SecureStore.loadLastStepCount(context) >= 0) SecureStore.saveLastStepCount(context, -1L)
+            return null
+        }
         val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val sensor = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER, false) ?: return null
         val latch = CountDownLatch(1)

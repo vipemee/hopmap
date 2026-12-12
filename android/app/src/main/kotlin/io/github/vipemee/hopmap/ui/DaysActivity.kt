@@ -35,6 +35,10 @@ class DaysActivity : AppCompatActivity() {
     private val uiScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private lateinit var list: LinearLayout
     private lateinit var status: TextView
+    private lateinit var stepsRow: TextView
+    private val stepsLauncher = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+        StepsPermission.onResult(this, ok); updateStepsRow()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -45,14 +49,30 @@ class DaysActivity : AppCompatActivity() {
             setPadding(dp(16), dp(16), dp(16), dp(8)); textSize = 15f; visibility = View.GONE
             setTextColor(attrColor(com.google.android.material.R.attr.colorOnSurfaceVariant))
         }
+        // D2-3: one muted line where the steps would be; a tap explains, then asks. Gone for good after the first answer.
+        stepsRow = TextView(this).apply {
+            setPadding(dp(16), dp(12), dp(16), dp(12)); textSize = 15f; minimumHeight = dp(48); gravity = Gravity.CENTER_VERTICAL
+            setText(R.string.steps_row); visibility = View.GONE; isClickable = true; isFocusable = true
+            setBackgroundResource(selectableBackground())
+            setOnClickListener { StepsPermission.explainThenAsk(this@DaysActivity, stepsLauncher) { updateStepsRow() } }
+        }
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(stepsRow)
         root.addView(status)
         root.addView(ScrollView(this).apply { addView(list) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
     }
 
+    private fun updateStepsRow() {
+        uiScope.launch {
+            val show = withContext(Dispatchers.IO) { !SecureStore.loadStepsPromptDone(this@DaysActivity) } && StepsPermission.missing(this@DaysActivity)
+            stepsRow.visibility = if (show) View.VISIBLE else View.GONE
+        }
+    }
+
     override fun onResume() {
         super.onResume()
+        updateStepsRow()
         load()
     }
 

@@ -79,7 +79,9 @@ endpoint roots used for connectivity probing. All HopMap data lives under `HopMa
   < 2 min, otherwise `requestSingleUpdate` network + GPS, 15 s max).
 - **Continuous sharing**: foreground service `foregroundServiceType="location"` + persistent
   notification (mandatory), permissions `ACCESS_FINE_LOCATION`, `ACCESS_BACKGROUND_LOCATION`,
-  `FOREGROUND_SERVICE_LOCATION`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`.
+  `FOREGROUND_SERVICE_LOCATION`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, and, only if the owner allows it
+  from the Steps line (Days screen) or the Steps row (Settings), `ACTIVITY_RECOGNITION` ("Physical activity"): used for
+  nothing but the hardware step counter (daily step total stored encrypted on the phone, never sent) and the walking hint.
 - **Battery (ADR 10)**: **automatic adaptive interval** (stationary 5–15 min, walking 1–2 min,
   vehicle 15–30 s), distance filter, geofencing for zone alerts, motion detection via
   accelerometer, batched uploads via AlarmManager alarm, only the last location of each window is

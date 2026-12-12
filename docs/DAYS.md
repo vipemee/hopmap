@@ -118,7 +118,7 @@ uploaded). A viewer shows "Place 1" and finds it on the map from the trace point
 ## 5. Parking record (phone only unless the owner switches sharing on)
 
 Written when a vehicle trip ends and walking starts within a few minutes (setting); otherwise it was a stop in
-traffic. Kept: the latest one (setting: how many, default 1).
+traffic. Kept: the latest one (setting: how many, default 1). How the phone decides is in section 12, items 12 to 16.
 
 ```json
 { "v": 1, "kind": "parking", "at": 1796995000000, "lat": 0.0, "lon": 0.0, "accM": 8.0, "tripStart": 1796993000000, "manual": false }
@@ -301,3 +301,35 @@ Written while building D1 to D4 on branch `d1-days`. Anything a viewer reader mu
 11. GPX (D4): an exported trip uses the filtered points between `start` and `end`; the segment also breaks at any
     silence longer than the gap setting. The name is "<Mode> <local date> <local time>"; the mode word comes from the
     effective mode ("Vehicle" until the owner or D6 says Car, Train...).
+12. STEPS PERMISSION (D2-3). The hardware step counter is delivered to an app only if it holds the Android runtime
+    permission ACTIVITY_RECOGNITION (shown to the owner as "Physical activity"); the system log of the dev phone said
+    so ("Tried enabling a sensor (Step Counter) ... without holding android.permission.ACTIVITY_RECOGNITION"), so
+    before this change no day had steps. A reader MUST therefore expect days WITHOUT `steps` (field null or absent)
+    from phones where the owner did not allow it: show nothing, never "0 steps". The phone asks only when the owner
+    taps the Steps line of the Days screen or the Steps row of Settings, after an explanation; the permission is used
+    for nothing but the step count (stored as a daily total, on the phone) and the walking hint of the movement state.
+    Without the permission the phone does not read the counter at all and forgets its baseline, so steps walked
+    while it was off are never added to a day later.
+13. PARKING DETECTION (D5-1). The phone applies `ParkingRule` to the filtered trace of the last `parking_lookback_min`
+    minutes (default 120) at the moment the movement state becomes "walking"; it adds no GPS request and no notification.
+    A parking is the end of the latest drive (a run of consecutive "vehicle" points, no gap inside) that is followed by
+    a "walking" point with NO gap between them. The drive must last at least `parking_min_drive_s` (120 s) and cover
+    `parking_min_drive_m` (300 m). `at` is the moment the car came to rest: the first point of the trailing stretch of
+    the drive whose speed between points stays under `parking_rest_kmh` (5 km/h), because the stored "vehicle" label
+    lags by minutes behind the stop. Walking must be seen within `parking_walk_within_s` of `at` (default 600 s: the
+    state machine itself needs about 5 minutes to leave "vehicle"); otherwise it was a stop, not a parking. The position
+    is the first point from the rest point to the end of the drive whose accuracy is at most the good-fix setting
+    (20 m); with no such point nothing is recorded (the owner can mark by hand).
+14. A stop in traffic is a stop after which the drive goes on: no walking follows, so no record. A drive followed by a
+    gap (train underground, phone off) gives no record. A train or a bus with continuous GPS that is left on foot
+    looks like a car: it is recorded too (D6 will let the owner correct a trip; the record can be forgotten with the
+    "Forget" button of the Car card).
+15. Two parkings in a row: the later one replaces the earlier one when `parking_keep` is 1 (default). The records are
+    keyed by `at`; a record is written once (a repeated detection of the same parking is ignored, and a parking the
+    owner forgot does not come back).
+16. Storage: table `parking` of the encrypted store (database version 4), content encrypted with the F4 data key, one
+    JSON text per record exactly as in section 5 (`manual` true and `accM` 0 for a long-press mark, `tripStart` 0). It
+    is deleted by the purge that deletes the trace older than the recording period and by "Delete all my trace". The
+    upload (`parking_upload_enabled`, default OFF, section 9.3) is NOT built: the setting does not exist yet and
+    nothing is ever sent. The Car card can hand the coordinate to another app (a `geo:` link, the Android chooser),
+    only when the owner taps "Open in another app".
