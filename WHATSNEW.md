@@ -4,6 +4,22 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 
 ## Unreleased
 
+### Fixes after the first look at the screens (dev build 0.1.0-beta30-dev8, branch p1-fixes)
+
+Fixes
+- **Days list showed only two old days.** Cause: a phone that sits still indoors gets the same network position again and again, and the position filter (F2, "stale repeat") rightly keeps those out of the filtered trace, so after the last accepted point there was no point at all for days and the Days were built from nothing. The phone now also reads the raw fixes that were rejected as "same place again while stopped" and uses them to extend the stay (they are never drawn, exported or uploaded). A day inside a stay shows "Place 1 00:00 - 15:15" and "no trip". Seen on the dev phone: Today, Yesterday and the days back to Dec 7 are listed.
+- **"next check in about 0 min"** is now "next check any moment" (and "next position any moment" while moving).
+- **Tiny values read naturally:** "about 2 m", "under 1 min"; "at least" only appears before a real figure over a real gap. Movement of a few metres is no longer a trip, and a day with only noise says "no trip". The statistics skip such noise trips (also in days stored before).
+
+Improvements
+- **The map's parking button is an icon only** (a parking sign "P", content description "Parking"). The card says "Parked at HH:MM - N m from you" with "Open in another app" and "Forget"; the arrow screen now says "Walk back to the parking".
+
+New features
+- **Optional upload of day summaries to the desktop viewer (off by default).** Settings: "Send day summaries to the desktop viewer" (durations, distances, speeds, steps, activity; no positions; recording period only) and, separately, "Send the parking position to the desktop viewer" (a real position, stronger wording). Sealed like the desktop copy, at most one write per 60 minutes (Advanced setting), only when a day changed. Switching a switch off, "Forget", "Delete all my trace" and unpair remove the files from the server (best effort, retried at the next upload). Counted in the usage statistics as `days` and `parking`. Not tried against the real server: the switches are off on the dev phone.
+
+Tests
+- New JVM tests: `DaysUploadTest` (16: layout, sealing round trip, off, removed when turned off, only when changed, rate limit, no coordinates, parking), `StillDaysTest` (5), `DayTextTest` (5), one more in `DaysTest` and `StatusReportTest`.
+
 ### The way back: arrow screen, GPX and hand-off (D8; dev build 0.1.0-beta30-dev4, branch d8-return)
 
 New features

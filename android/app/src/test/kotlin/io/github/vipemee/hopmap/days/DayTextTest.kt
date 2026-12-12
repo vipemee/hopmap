@@ -53,4 +53,10 @@ class DayTextTest {
         val m = ModeStats("walk", 20, 2, 1, 1, 1.0, 1.0, 1.0, 1.0)
         assertEquals("under 1 min - about 2 m", DayText.statsTotals(m, atLeast = true))
     }
+
+    @Test fun `a noise trip is not in the statistics`() {
+        val (byMode, moving, dist) = DayBuilder.aggregate(listOf(trip(20, 2, gap = true), trip(900, 1200, gap = false)))
+        assertEquals(1, byMode["walk"]!!.trips)
+        assertEquals(900L, moving); assertEquals(1200L, dist)
+    }
 }

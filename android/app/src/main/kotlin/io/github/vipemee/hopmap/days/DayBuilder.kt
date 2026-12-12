@@ -140,7 +140,7 @@ object DayBuilder {
         var moving = 0L
         var dist = 0L
         for (t in trips) {
-            if (t.gapOnly) continue
+            if (t.gapOnly || t.isNoise) continue // a few metres in under a minute is drift, not a trip: not in the statistics
             val m = t.mode
             sec[m] = (sec[m] ?: 0) + t.movingS
             met[m] = (met[m] ?: 0) + t.distanceM
@@ -184,7 +184,10 @@ object DayBuilder {
     /** Recomputes the guess of every trip from its stored evidence (no trace needed); null when nothing changes. */
     fun reguessed(d: DaySummary, g: GuessParams): DaySummary? {
         val fp = g.fingerprint()
-        if (d.trips.none { !it.gapOnly && (it.guessFp != fp || it.confidence == null) }) return null
+        // A stored day that still counts a noise trip (built before the noise rule) is rewritten once, too.
+        val countedTrips = d.byMode.values.sumOf { it.trips }
+        val staleNoise = countedTrips != aggregate(d.trips).first.values.sumOf { it.trips }
+        if (!staleNoise && d.trips.none { !it.gapOnly && (it.guessFp != fp || it.confidence == null) }) return null
         return rebuilt(d, d.trips.map { if (it.gapOnly || (it.guessFp == fp && it.confidence != null)) it else ActivityGuess.reguess(it, g) })
     }
 

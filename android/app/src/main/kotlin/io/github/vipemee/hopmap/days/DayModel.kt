@@ -59,6 +59,9 @@ class Trip(
     /** True when the trip has a gap: distance and duration are then "at least". */
     val partial: Boolean get() = gaps.isNotEmpty()
 
+    /** Drift, not a trip: under 10 m in under a minute of moving time (the display says "about 2 m", the statistics skip it). */
+    val isNoise: Boolean get() = !gapOnly && distanceM < 10 && movingS < 60
+
     /** A trip made only of a gap (the phone moved between two places while nothing was recorded). */
     val gapOnly: Boolean get() = movingS == 0L && distanceM == 0L && gaps.isNotEmpty()
 
