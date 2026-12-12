@@ -105,6 +105,8 @@ class HopMapApp : Application() {
                 LogFile.setLineMaxChars(SecureStore.loadLogLineMaxChars(this))
                 io.github.vipemee.hopmap.util.UsageStats.global.intervalMs = SecureStore.loadStatsIntervalMs(this)
                 io.github.vipemee.hopmap.sync.StatusPublisher.installConnectivityEvidence(this)
+                io.github.vipemee.hopmap.sync.NetBackoff.installCallback(this)
+                if (SecureStore.migrateFixedUpload(this)) LogFile.log("HopMapApp", "fixed upload was OFF: switched to the paced schedule once (Settings, upload switch)")
                 // Preload MapLibre's 13 MB native lib OFF the main thread: once loaded,
                 // MapLibre.getInstance() in MapActivity (UI thread, required by MapLibre)
                 // is a cheap no-op instead of a multi-second APK read that triggered ANRs.

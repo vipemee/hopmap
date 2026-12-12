@@ -334,7 +334,7 @@ class LocationForegroundService : Service() {
                 // near real time. Only the latest position goes to the shared folder.
                 if (!accepted) {
                     LogFile.log(TAG, "cycle OK (fix not accepted: kept in the raw trace only, nothing recorded or uploaded)")
-                } else if (io.github.vipemee.hopmap.sync.UploadPacer.enabled(this)) {
+                } else if (io.github.vipemee.hopmap.sync.UploadPacer.enabled(this) || (account != null && io.github.vipemee.hopmap.sync.NetBackoff.waiting(this))) {
                     // A1-12 fixed schedule: no network in the movement-paced cycle; the point
                     // waits for the next upload slot (run by the sync alarm).
                     val tu = thinnedUpload
@@ -381,6 +381,7 @@ class LocationForegroundService : Service() {
             } catch (e: Exception) {
                 // Network unavailable: the position goes to the local queue, re-sent later.
                 LogFile.log(TAG, "cycle error (position queued): ${e.message}")
+                io.github.vipemee.hopmap.sync.NetBackoff.noteFailure(this, e)
                 if (geojson == null) io.github.vipemee.hopmap.sync.CycleNotes.skipped(this, io.github.vipemee.hopmap.sync.CycleNotes.reasonOf(e)) // F5-2
                 // No second getFreshLocation here (it cost another 15 s of GPS): if the fix
                 // itself failed there is nothing to queue, the next cycle retries.
@@ -422,8 +423,9 @@ class LocationForegroundService : Service() {
                 // cycle must not start another full GPS+network cycle immediately.
                 val minMotion = SecureStore.loadMotionCycleMinIntervalMs(this)
                 val elapsed = System.currentTimeMillis() - cycleStartTs
+                // B3-1: a plain wait (it used to wait for the NEXT trigger, which ended the wait at once in a storm).
                 if (elapsed < minMotion) {
-                    motionWatcher?.awaitTrigger(minMotion - elapsed)
+                    kotlinx.coroutines.delay(minMotion - elapsed)
                 }
             }
         }

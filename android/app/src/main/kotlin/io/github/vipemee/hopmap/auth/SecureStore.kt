@@ -714,6 +714,29 @@ object SecureStore {
 
     // ---- B1-4/B1-5: failing uploads --------------------------------------------------------------
     /** Waiting steps after consecutive deterministic upload failures, minutes CSV (default "5,10,20,60"). */
+    // --- B3-1 / B3-2 / B3-3 / B3-4 (battery proxies) ---
+
+    /** Network backoff steps (minutes) after a real connection error: 1, 2, 5, 15 by default. Empty = the defaults. */
+    fun loadNetBackoffCsv(context: Context): String = try { prefs(context).getString("net_backoff_min", "") ?: "" } catch (e: Exception) { "" }
+    fun saveNetBackoffCsv(context: Context, csv: String) { try { prefs(context).edit().putString("net_backoff_min", csv.trim()).apply() } catch (e: Exception) { Log.e(TAG, "net backoff", e) } }
+    fun loadNetFailures(context: Context): Int = getLongPref(context, "net_failures", 0L).toInt()
+    fun saveNetFailures(context: Context, n: Int) = putLongPref(context, "net_failures", n.toLong())
+    fun loadNetLastFailureTs(context: Context): Long = getLongPref(context, "net_last_failure_ts", 0L)
+    fun saveNetLastFailureTs(context: Context, v: Long) = putLongPref(context, "net_last_failure_ts", v)
+
+    /** Minimum time between two significant-motion triggers that may advance a cycle (ms). */
+    fun loadMotionCooldownMs(context: Context): Long = getLongPref(context, "motion_cooldown_ms", 180_000L)
+    fun saveMotionCooldownMs(context: Context, v: Long) = putLongPref(context, "motion_cooldown_ms", v)
+
+    /** One-time migration of the old "fixed upload OFF" to the paced schedule (B3-4). Returns true when it switched it on now. */
+    fun migrateFixedUpload(context: Context): Boolean {
+        if (getBoolPref(context, "fixed_upload_migrated", false)) return false
+        prefs(context).edit().putBoolean("fixed_upload_migrated", true).commit()
+        if (loadFixedUploadEnabled(context)) return false
+        saveFixedUploadEnabled(context, true)
+        return true
+    }
+
     fun loadUploadBackoffCsv(context: Context): String = try { prefs(context).getString("upload_backoff_min", "") ?: "" } catch (e: Exception) { "" }
     fun saveUploadBackoffCsv(context: Context, csv: String) { try { prefs(context).edit().putString("upload_backoff_min", csv.trim()).apply() } catch (e: Exception) { Log.e(TAG, "backoff", e) } }
     fun loadUploadFailures(context: Context): Int = getLongPref(context, "upload_failures", 0L).toInt()
@@ -1092,7 +1115,7 @@ object SecureStore {
                 "vehicle_gps_min_distance_m", KEY_VEHICLE_SPEED_MPS, KEY_WALKING_SPEED_MPS, "next_upload_slot_ts",
                 "non_gps_max_speed_mps", "gps_guard_ms", "stale_repeat_ms", "duplicate_window_ms", "duplicate_dist_m",
                 "out_of_order_tolerance_ms", "vehicle_hold_ms", "vehicle_evidence_max_acc_m", "vehicle_evidence_gps_only", "vehicle_confirm_fixes", "vehicle_confirm_window_ms", "vehicle_hold_override_ms", "vehicle_implied_min_span_ms", "group_vehicle_upload_interval_ms", "night_after_ms", "night_interval_ms",
-                "purge_interval_ms", "upload_backoff_min", "upload_queue_max", "days_upload_min_interval_ms", "viewer_base_interval_ms", "gnss_steady_interval_ms", "gnss_steady_window", "gnss_steady_band_mps",
+                "purge_interval_ms", "upload_backoff_min", "upload_queue_max", "net_backoff_min", "motion_cooldown_ms", "days_upload_min_interval_ms", "viewer_base_interval_ms", "gnss_steady_interval_ms", "gnss_steady_window", "gnss_steady_band_mps",
                 "gnss_steady_bearing_deg", "gnss_stationary_speed_mps", "gnss_stationary_stop_ms",
                 "trace_thin_min_dist_m", "trace_thin_turn_deg", "trace_thin_min_segment_m", "trace_thin_max_hold_ms", "trace_simplify_m", "trace_max_points", "trace_detail_zoom", "trace_detail_max_points", "raw_retention_days", "raw_max_accuracy_m", "export_simplify_m", "export_keep_gap_ms",
                 "implied_good_acc_m", "implied_window", "implied_gap_ms", "implied_gap_max_ms", "implied_min_pairs",

@@ -84,6 +84,8 @@
     <string name="set_vehicle_hold_override">Walking speed this long ends the vehicle hold (s, 0 = never)</string>
     <string name="set_vehicle_implied_span">Speed between fixes counts only over at least (s)</string>
     <string name="set_parking_median">Parking: drive median speed at least (km/h, 0 = off)</string>
+    <string name="set_net_backoff">Wait after connection errors, minutes (comma list, empty = 1,2,5,15)</string>
+    <string name="set_motion_cooldown">Motion trigger: at most one early cycle per (s)</string>
     <string name="set_vehicle_speed">Vehicle speed threshold (m/s)</string>
     <string name="set_walking_speed">Walking speed threshold (m/s)</string>
     <string name="set_still_threshold">Motion threshold (m/s²)</string>

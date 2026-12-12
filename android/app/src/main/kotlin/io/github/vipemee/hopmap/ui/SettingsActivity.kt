@@ -819,6 +819,22 @@ class SettingsActivity : AppCompatActivity() {
                 if (!hasFocus) SecureStore.saveUploadBackoffCsv(this@SettingsActivity, (v as android.widget.EditText).text?.toString() ?: "")
             }
         })
+        adv.addView(android.widget.TextView(this).apply {
+            text = getString(R.string.set_net_backoff)
+            textSize = 14f
+            setPadding(0, 12, 0, 2)
+        })
+        adv.addView(android.widget.EditText(this).apply {
+            setText(SecureStore.loadNetBackoffCsv(this@SettingsActivity))
+            setSingleLine(true)
+            hint = "1,2,5,15"
+            setOnFocusChangeListener { v, hasFocus ->
+                if (!hasFocus) SecureStore.saveNetBackoffCsv(this@SettingsActivity, (v as android.widget.EditText).text?.toString() ?: "")
+            }
+        })
+        numRow(R.string.set_motion_cooldown, SecureStore.loadMotionCooldownMs(this) / 1000.0) {
+            SecureStore.saveMotionCooldownMs(this, (it * 1000).toLong())
+        }
         numRow(R.string.set_pad_position,SecureStore.loadPadBucketPosition(this).toDouble()) {
             SecureStore.savePadBucketPosition(this, it.toInt())
         }

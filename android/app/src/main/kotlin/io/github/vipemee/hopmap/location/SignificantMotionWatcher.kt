@@ -8,7 +8,9 @@ import android.hardware.TriggerEventListener
 import android.os.HandlerThread
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeoutOrNull
+import io.github.vipemee.hopmap.auth.SecureStore
 import io.github.vipemee.hopmap.util.LogFile
+import io.github.vipemee.hopmap.util.UsageStats
 
 /**
  * TYPE_SIGNIFICANT_MOTION watcher: a one-shot hardware trigger that fires when the sensor hub
@@ -34,6 +36,10 @@ class SignificantMotionWatcher(context: Context) {
     private val sensor = sensorManager.getDefaultSensor(Sensor.TYPE_SIGNIFICANT_MOTION)
     private val triggerChannel = Channel<Unit>(Channel.CONFLATED)
 
+    private val gate = TriggerGate { SecureStore.loadMotionCooldownMs(appContext) }
+    private var handler: android.os.Handler? = null
+    @Volatile private var deliveryPosted = false
+
     private var thread: HandlerThread? = null
     private var listener: TriggerEventListener? = null
 
@@ -45,10 +51,30 @@ class SignificantMotionWatcher(context: Context) {
         }
         stop()
         thread = HandlerThread("significant-motion").apply { start() }
+        handler = android.os.Handler(thread!!.looper)
         val l = object : TriggerEventListener() {
             override fun onTrigger(event: TriggerEvent) {
-                LogFile.log(TAG, "significant motion trigger fired")
-                triggerChannel.trySend(Unit)
+                // B3-1: only one trigger per cooldown may advance a cycle; the others are counted, and one waiting trigger
+                // is delivered when the cooldown ends (a real start of movement still gets its cycle).
+                val now = System.currentTimeMillis()
+                if (gate.onTrigger(now) == TriggerGate.Verdict.ACCEPT) {
+                    LogFile.log(TAG, "significant motion trigger fired")
+                    UsageStats.global.motionTrigger(true)
+                    triggerChannel.trySend(Unit)
+                } else {
+                    UsageStats.global.motionTrigger(false)
+                    val due = gate.pendingDueAt()
+                    if (due != null && !deliveryPosted) {
+                        deliveryPosted = true
+                        handler?.postDelayed({
+                            deliveryPosted = false
+                            if (gate.takePending(System.currentTimeMillis())) {
+                                LogFile.log(TAG, "significant motion: a trigger from the cooldown is delivered now")
+                                triggerChannel.trySend(Unit)
+                            }
+                        }, (due - now).coerceAtLeast(1_000L))
+                    }
+                }
                 // one-shot sensor: re-arm for the next movement start
                 try {
                     sensorManager.requestTriggerSensor(this, sensor)
@@ -73,6 +99,9 @@ class SignificantMotionWatcher(context: Context) {
             LogFile.log(TAG, "cancelTriggerSensor failed: ${e.message}")
         }
         listener = null
+        handler?.removeCallbacksAndMessages(null)
+        handler = null
+        deliveryPosted = false
         thread?.quitSafely()
         thread = null
     }

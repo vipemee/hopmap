@@ -67,6 +67,14 @@ object UploadBackoff {
 
     val DEFAULT_STEPS_MIN: List<Long> = listOf(5L, 10L, 20L, 60L)
 
+    /** B3-2: the steps after a real connection error: short, a lost signal outdoors often comes back within minutes. */
+    val NET_DEFAULT_STEPS_MIN: List<Long> = listOf(1L, 2L, 5L, 15L)
+
+    fun parseNetSteps(csv: String?): List<Long> {
+        val v = csv?.split(",", ";", " ")?.mapNotNull { it.trim().toLongOrNull() }?.filter { it > 0 } ?: emptyList()
+        return if (v.isEmpty()) NET_DEFAULT_STEPS_MIN else v
+    }
+
     /** Parses the setting "5,10,20,60"; anything unreadable gives the defaults. */
     fun parseSteps(csv: String?): List<Long> {
         val v = csv?.split(',', ';', ' ')?.mapNotNull { it.trim().toLongOrNull() }?.filter { it > 0 } ?: emptyList()

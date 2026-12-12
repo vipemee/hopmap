@@ -392,7 +392,7 @@ class SyncReceiver : BroadcastReceiver() {
             }
             // D5: the movement just became walking (the walking point is stored above): was it a parking?
             if (machine.state == io.github.vipemee.hopmap.location.MovementState.WALKING && prevState != io.github.vipemee.hopmap.location.MovementState.WALKING) io.github.vipemee.hopmap.days.ParkingRecorder.onWalking(context)
-            if (defer) {
+            if (defer || (SecureStore.loadAccount(context) != null && NetBackoff.waiting(context))) {
                 val tu = thinnedUpload
                 if (tu != null) {
                     for (t in tu) UploadPacer.defer(context, t)
@@ -407,6 +407,7 @@ class SyncReceiver : BroadcastReceiver() {
             } catch (e: Exception) {
                 PositionOutbox.enqueue(context, geojson)
                 LogFile.log(TAG, "daemon solo queued: ${LogFile.brief(e)}")
+                NetBackoff.noteFailure(context, e)
             }
             try {
                 group?.publishPosition(context, geojson, currentGeojson = current)

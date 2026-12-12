@@ -23,6 +23,11 @@ class UsageStats(
     private var alarmWakes = 0
     private var rawCoarseNotStored = 0 // F4-4: coarse measurements counted but not stored in the raw trace
     private var thinnedOut = 0 // F4-3: vehicle points dropped by the thinning
+    private var motionAccepted = 0 // B3-1: significant-motion triggers that advanced a cycle
+    private var motionSuppressed = 0 // B3-1: triggers inside the cooldown (no cycle pulled forward)
+    private var coarseFixes = 0 // B3-3: cycles whose best fix was coarser than the maximum accuracy
+    private var wastedGnssMs = 0L // B3-3: GPS-on time of those cycles
+    private var backedOffSlots = 0 // B3-2: upload slots skipped by the network backoff
     private val http = LinkedHashMap<String, LongArray>() // kind -> [count, bytesOut, bytesIn]
     private val stateMs = LinkedHashMap<String, Long>()
     private var currentState: String? = null
@@ -67,6 +72,25 @@ class UsageStats(
     @Synchronized fun rawCoarseNotStored() {
         maybeFlush()
         rawCoarseNotStored++
+    }
+
+    /** B3-1: a significant-motion trigger, [accepted] = it may advance a cycle. */
+    @Synchronized fun motionTrigger(accepted: Boolean) {
+        maybeFlush()
+        if (accepted) motionAccepted++ else motionSuppressed++
+    }
+
+    /** B3-3: a cycle ended with no fix better than the maximum accuracy after [ms] of GPS time (wasted). */
+    @Synchronized fun coarseCycle(ms: Long) {
+        maybeFlush()
+        coarseFixes++
+        wastedGnssMs += ms.coerceAtLeast(0L)
+    }
+
+    /** B3-2: an upload slot did nothing because of the network backoff. */
+    @Synchronized fun backedOffSlot() {
+        maybeFlush()
+        backedOffSlots++
     }
 
     /** F4-3: [n] vehicle points were dropped by the thinning (not stored, not queued). */
@@ -161,6 +185,7 @@ class UsageStats(
         alarmWakes = 0
         rawCoarseNotStored = 0
         thinnedOut = 0
+        motionAccepted = 0; motionSuppressed = 0; coarseFixes = 0; wastedGnssMs = 0L; backedOffSlots = 0
         http.clear()
         stateMs.clear()
         if (currentState != null) stateSinceMs = now
@@ -178,6 +203,11 @@ class UsageStats(
         sb.append(" alarm_wakes=$alarmWakes")
         if (rawCoarseNotStored > 0) sb.append(" raw_coarse_not_stored=$rawCoarseNotStored")
         if (thinnedOut > 0) sb.append(" vehicle_points_thinned=$thinnedOut")
+        if (motionAccepted + motionSuppressed > 0) sb.append(" motion_triggers=$motionAccepted motion_suppressed=$motionSuppressed")
+        if (coarseFixes > 0) sb.append(" coarse_fix_cycles=$coarseFixes wasted_gnss_s=${wastedGnssMs / 1000}")
+        if (backedOffSlots > 0) sb.append(" slots_backed_off=$backedOffSlots")
+        val failed = http.entries.filter { it.key.endsWith("(failed)") }.sumOf { it.value[0] }
+        if (failed > 0) sb.append(" http_failed=$failed")
         var n = 0L; var out = 0L; var inn = 0L
         for (a in http.values) { n += a[0]; out += a[1]; inn += a[2] }
         sb.append(" http=$n out=${out}B in=${inn}B")
@@ -197,6 +227,9 @@ class UsageStats(
             put("alarmWakes", alarmWakes)
             put("rawCoarseNotStored", rawCoarseNotStored)
             put("vehiclePointsThinned", thinnedOut)
+            put("motionTriggers", motionAccepted); put("motionSuppressed", motionSuppressed)
+            put("coarseFixCycles", coarseFixes); put("wastedGnssSeconds", wastedGnssMs / 1000)
+            put("slotsBackedOff", backedOffSlots)
             put("http", JSONObject().also { h ->
                 for ((k, a) in http) h.put(k, JSONObject().put("count", a[0]).put("bytesOut", a[1]).put("bytesIn", a[2]))
             })

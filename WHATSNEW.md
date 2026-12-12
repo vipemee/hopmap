@@ -4,6 +4,12 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 
 ## Unreleased
 
+### Battery: motion triggers, connection errors, fix wait, old switch (B3; dev build 0.1.0-beta30-dev11, branch b1-b2-fixes)
+- The "significant motion" sensor could fire about 100 times an hour and each firing pulled a recording cycle forward. Now only one firing per 3 minutes (Settings, Advanced) may do that; the others are counted, and one that came during the wait is delivered when it ends, so a real start of movement still gets its cycle.
+- After a real connection error the app waits 1, 2, 5, then 15 minutes (Advanced) before the next upload slot, instead of trying every slot: no request, no radio. It ends at the first answer from a server or when Android reports a network again.
+- A lone coarse fix no longer keeps the GPS on until the 15 s timeout: the wait ends after the maximum wait (default 5 s) counted from the start when the best fix is coarser than the maximum accuracy.
+- Phones that had "fixed upload" switched OFF are moved once to the paced schedule on update (it is logged; the switch is still in Settings).
+- The hourly counters line now also shows motion triggers and suppressed ones, coarse-fix cycles with the GPS seconds they cost, skipped slots and failed requests.
 ### Movement: no false vehicle, no false parking (B2; dev build 0.1.0-beta30-dev10, branch b1-b2-fixes)
 - A vehicle speed now counts only from a GPS fix accurate to 30 m, and only when a second reading follows within 3 minutes (or the speed between good fixes agrees). One coarse fused or network reading (the cause of the false 30-minute car rides on the dev phone) no longer starts a ride or the 15-minute hold.
 - Walking speed between good fixes for 2 minutes ends the vehicle hold at once. Default vehicle speed is 4 m/s (was 3). All of this is in Settings, Advanced (with Reset).

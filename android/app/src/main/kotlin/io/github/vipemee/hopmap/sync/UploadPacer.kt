@@ -87,6 +87,11 @@ object UploadPacer {
         val now = System.currentTimeMillis()
         // Next slot stored FIRST: a double alarm delivery or a crash cannot replay this slot.
         SecureStore.saveNextUploadSlotTs(context, nextSlotAfter(now, intervalMs(context, now)))
+        if (NetBackoff.waiting(context, now)) {
+            LogFile.log(TAG, "upload slot skipped: waiting after a connection error (${SecureStore.loadNetFailures(context)} in a row), no network use")
+            NetBackoff.noteSkippedSlot()
+            return
+        }
         try {
             // F6 hook: the conditional watch-request check (If-None-Match) rides here. Nothing yet.
             WatchCheck.run(context)
@@ -105,6 +110,7 @@ object UploadPacer {
                     if (doPurge) sync.purgeRetention()
                 } catch (e: Exception) {
                     LogFile.log(TAG, "group slot error: ${LogFile.brief(e)}")
+                    NetBackoff.noteFailure(context, e, now)
                 }
             }
             if (account != null && UploadSchedule.soloDue(now, SecureStore.loadLastSoloUploadTs(context), soloIntervalMs(context, now))) {
@@ -173,6 +179,7 @@ object UploadPacer {
         if (SecureStore.loadUploadFailures(context) > 0 || SecureStore.loadUploadFailingSince(context) > 0L) {
             LogFile.log(TAG, "uploads work again (failing since ${SecureStore.loadUploadFailingSince(context)}, ${SecureStore.loadUploadFailures(context)} failure(s))")
         }
+        NetBackoff.reset(context, "upload worked")
         SecureStore.saveUploadFailures(context, 0)
         SecureStore.saveUploadFailingSince(context, 0L)
         SecureStore.saveUploadFailingDetail(context, "")
@@ -189,6 +196,7 @@ object UploadPacer {
         LogFile.log(TAG, "solo slot error (queue kept, class=${kind.code}): ${LogFile.brief(e)}")
         if (UploadFailure.meansOffline(kind)) {
             StatusPublisher.noteNetwork(context, false)
+            NetBackoff.noteFailure(context, e, nowMs)
             return
         }
         StatusPublisher.noteNetwork(context, true) // the server answered

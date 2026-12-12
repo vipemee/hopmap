@@ -171,10 +171,10 @@ object LocationProvider {
         }
         val t0 = System.currentTimeMillis()
         val box = arrayOfNulls<Location>(1)
-        val firstFixAt = longArrayOf(0L)
+        val firstFixAt = java.util.concurrent.atomic.AtomicLong(0L)
         val latch = CountDownLatch(1)
         val listener = LocationListener { loc ->
-            if (firstFixAt[0] == 0L) firstFixAt[0] = System.currentTimeMillis()
+            firstFixAt.compareAndSet(0L, System.currentTimeMillis())
             // Don't stop at the first (often coarse network) fix: report it as provisional,
             // keep the best one, and finish early only on a qualified fix or at the max-wait ceiling.
             if (!isQualified(loc, goodAccuracyM, requireSpeed)) {
@@ -186,7 +186,7 @@ object LocationProvider {
                     }
                 }
             }
-            if (keepBest(box, loc, goodAccuracyM, requireSpeed, maxWaitMs, firstFixAt[0])) latch.countDown()
+            if (keepBest(box, loc, goodAccuracyM, requireSpeed, maxWaitMs, firstFixAt.get())) latch.countDown()
         }
         val providers = activeProviders(lm)
         if (providers.isEmpty()) {
@@ -203,11 +203,21 @@ object LocationProvider {
             }
         }
         try {
-            latch.await(timeoutS, TimeUnit.SECONDS)
+            // B3-3: the cap is enforced by the clock, not only when another fix happens to arrive (a lone coarse fix used
+            // to leave the wait open until the 15 s timeout).
+            val maxAccM = SecureStore.loadMaxAccuracyM(context)
+            while (true) {
+                val left = FixWait.remainingMs(System.currentTimeMillis(), t0, firstFixAt.get(), box[0]?.takeIf { it.hasAccuracy() }?.accuracy, maxWaitMs, timeoutS * 1000L, maxAccM)
+                if (left <= 0L || latch.await(minOf(left, 250L), TimeUnit.MILLISECONDS)) break
+            }
         } finally {
             lm.removeUpdates(listener)
             UsageStats.global.gnssWindow(System.currentTimeMillis() - t0)
             UsageStats.global.locationCycle("fresh")
+            val best = box[0]
+            if (best == null || !best.hasAccuracy() || best.accuracy > SecureStore.loadMaxAccuracyM(context)) {
+                UsageStats.global.coarseCycle(System.currentTimeMillis() - t0)
+            }
         }
         box[0]?.let {
             LogFile.log(TAG, "position: fresh fix in ${System.currentTimeMillis() - t0} ms, provider=${it.provider}, accuracy=${if (it.hasAccuracy()) it.accuracy else -1f} m (providers=${providers.joinToString()})")

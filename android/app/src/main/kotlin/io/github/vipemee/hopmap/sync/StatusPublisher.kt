@@ -230,6 +230,7 @@ object StatusPublisher {
     fun installConnectivityEvidence(app: Context) {
         offlineMirror = SecureStore.loadOfflineSince(app) > 0L
         io.github.vipemee.hopmap.util.ConnectivityEvidence.onResponse = {
+            NetBackoff.reset(app, "the server answered")
             if (offlineMirror) {
                 offlineMirror = false
                 SecureStore.saveOfflineSince(app, 0L)
