@@ -796,6 +796,23 @@ class SettingsActivity : AppCompatActivity() {
         numRow(R.string.set_hist_layout, SecureStore.loadHistLayout(this).toDouble()) {
             SecureStore.saveHistLayout(this, it.toInt())
         }
+        numRow(R.string.set_upload_queue_max, SecureStore.loadUploadQueueMax(this).toDouble()) {
+            SecureStore.saveUploadQueueMax(this, it.toInt())
+        }
+        adv.addView(android.widget.TextView(this).apply {
+            text = getString(R.string.set_upload_backoff)
+            textSize = 14f
+            setPadding(0, 12, 0, 2)
+        })
+        adv.addView(android.widget.EditText(this).apply {
+            setText(SecureStore.loadUploadBackoffCsv(this@SettingsActivity))
+            setSingleLine(true)
+            hint = "5,10,20,60"
+            // Saved when committed (focus leaves the field), like the login hosts.
+            setOnFocusChangeListener { v, hasFocus ->
+                if (!hasFocus) SecureStore.saveUploadBackoffCsv(this@SettingsActivity, (v as android.widget.EditText).text?.toString() ?: "")
+            }
+        })
         numRow(R.string.set_pad_position,SecureStore.loadPadBucketPosition(this).toDouble()) {
             SecureStore.savePadBucketPosition(this, it.toInt())
         }

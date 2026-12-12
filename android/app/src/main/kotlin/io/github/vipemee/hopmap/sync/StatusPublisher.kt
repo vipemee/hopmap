@@ -29,6 +29,7 @@ object StatusPublisher {
     class Facts(
         val permissionMissing: Boolean, val locationOff: Boolean, val recordingDisabled: Boolean,
         val batterySaver: Boolean, val offlineSince: Long, val gasp: String?,
+        val uploadFailingSince: Long = 0L, val uploadFailingDetail: String = "",
     )
 
     fun facts(context: Context): Facts {
@@ -36,7 +37,8 @@ object StatusPublisher {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val locOff = try { !lm.isLocationEnabled } catch (e: Exception) { false }
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-        return Facts(perm, locOff, !SecureStore.loadSharingActive(context), pm.isPowerSaveMode, SecureStore.loadOfflineSince(context), SecureStore.loadGasp(context))
+        return Facts(perm, locOff, !SecureStore.loadSharingActive(context), pm.isPowerSaveMode, SecureStore.loadOfflineSince(context), SecureStore.loadGasp(context),
+            SecureStore.loadUploadFailingSince(context), SecureStore.loadUploadFailingDetail(context))
     }
 
     /** Builds the status now. [fix] is attached only for a watch answer. */
@@ -51,13 +53,13 @@ object StatusPublisher {
         val reason = StatusReport.reasonOf(
             StatusReport.ReasonInput(
                 lastGasp = f.gasp != null, permissionMissing = f.permissionMissing, locationOff = f.locationOff,
-                recordingDisabled = f.recordingDisabled, batterySaver = f.batterySaver, noNetwork = f.offlineSince > 0L,
+                recordingDisabled = f.recordingDisabled, batterySaver = f.batterySaver, noNetwork = f.offlineSince > 0L, uploadFailing = f.uploadFailingSince > 0L,
                 nightMode = night, still = state == "still",
             ),
         )
         if (reason != SecureStore.loadReasonCode(context)) {
             SecureStore.saveReasonCode(context, reason)
-            SecureStore.saveReasonSince(context, if (reason == StatusReport.NO_NETWORK) f.offlineSince else if (reason == StatusReport.STILL || reason == StatusReport.NIGHT_QUIET) stillSince.takeIf { it > 0L } ?: nowMs else nowMs)
+            SecureStore.saveReasonSince(context, if (reason == StatusReport.NO_NETWORK) f.offlineSince else if (reason == StatusReport.UPLOAD_FAILING) f.uploadFailingSince else if (reason == StatusReport.STILL || reason == StatusReport.NIGHT_QUIET) stillSince.takeIf { it > 0L } ?: nowMs else nowMs)
         }
         val declared = when {
             watched -> SecureStore.loadWatchFixIntervalMs(context)
@@ -81,6 +83,7 @@ object StatusPublisher {
             mode = if (watched) StatusReport.WATCHED else if (night) StatusReport.NIGHT else StatusReport.NORMAL,
             reason = reason, reasonSince = SecureStore.loadReasonSince(context), gasp = f.gasp,
             watch = w, fix = fix, battery = if (SecureStore.loadStatusBattery(context)) battery(context) else null,
+            detail = if (reason == StatusReport.UPLOAD_FAILING) f.uploadFailingDetail.ifEmpty { null } else null,
         )
     }
 
@@ -214,6 +217,25 @@ object StatusPublisher {
         val since = SecureStore.loadOfflineSince(context)
         if (ok && since > 0L) SecureStore.saveOfflineSince(context, 0L)
         if (!ok && since == 0L) SecureStore.saveOfflineSince(context, System.currentTimeMillis())
+        offlineMirror = !ok
+    }
+
+    /** In-memory copy of "offline since is set", so the per-request hook below costs nothing while online. */
+    @Volatile private var offlineMirror = false
+
+    /**
+     * B1-1: ANY answer from the server (even an error status or a 304) proves the connection works: it ends the "no
+     * network" state at once, whatever the upload that follows does. Installed once by the application (off the main thread).
+     */
+    fun installConnectivityEvidence(app: Context) {
+        offlineMirror = SecureStore.loadOfflineSince(app) > 0L
+        io.github.vipemee.hopmap.util.ConnectivityEvidence.onResponse = {
+            if (offlineMirror) {
+                offlineMirror = false
+                SecureStore.saveOfflineSince(app, 0L)
+                LogFile.log(TAG, "network seen again: the server answered, the offline state ends")
+            }
+        }
     }
 
 

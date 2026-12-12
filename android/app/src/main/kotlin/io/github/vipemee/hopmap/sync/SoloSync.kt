@@ -210,7 +210,8 @@ class SoloSync private constructor(
         }
 
         // hist/ directly contains a <day>.bin file (no day subfolder in solo mode); conflict-tolerant append.
-        writeHist(context, listOf(Base64.encodeToString(histBlob, Base64.NO_WRAP)))
+        ensureLegacyChecked(context)
+        writeHist(context, listOf(Base64.encodeToString(histBlob, Base64.NO_WRAP)), dayStamp(), setOf(io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(geojson)))
 
         LogFile.log(TAG, "solo position published (pos.bin + hist, layout ${SecureStore.loadHistLayout(context)})")
         } finally {
@@ -223,27 +224,97 @@ class SoloSync private constructor(
      * day file (A0-9 safe: only a real 404 means empty, If-Match). Layout 2: ONE small create-only
      * batch file per call. The caller holds [PublishSerializer.lock].
      */
-    private fun writeHist(context: Context, blobs: List<String>) {
+    private fun writeHist(context: Context, blobs: List<String>, day: String = dayStamp(), excludeTs: Set<Long> = emptySet()) {
         if (blobs.isEmpty()) return
         if (SecureStore.loadHistLayout(context) == 2) {
             val rel = putHistBatch(dav, "$root/hist", creds, blobs, System.currentTimeMillis(), TAG)
             LogFile.log(TAG, "hist batch written ($rel, ${blobs.size} point(s))")
         } else {
-            appendHistPoints(dav, "$root/hist/${dayStamp()}.bin", creds, blobs, TAG, SecureStore.loadHistAppendMaxAttempts(context))
+            appendHistPoints(dav, "$root/hist/$day.bin", creds, blobs, TAG, SecureStore.loadHistAppendMaxAttempts(context), repairFor(context, day, excludeTs))
         }
     }
 
     /** Points grouped by their own UTC day: one append per day file (layout 1), or batches of at most the batch cap (layout 2). */
-    private fun writeHistByDay(context: Context, byDay: Map<String, List<String>>) {
+    private fun writeHistByDay(context: Context, byDay: Map<String, List<String>>, excludeTs: Set<Long> = emptySet()) {
         if (SecureStore.loadHistLayout(context) == 2) {
             val cap = SecureStore.loadFixedUploadBatchMax(context).coerceAtLeast(1)
             byDay.values.flatten().chunked(cap).forEach { writeHist(context, it) }
         } else {
-            for ((day, blobs) in byDay) {
-                appendHistPoints(dav, "$root/hist/$day.bin", creds, blobs, TAG, SecureStore.loadHistAppendMaxAttempts(context))
-            }
+            for ((day, blobs) in byDay) writeHist(context, blobs, day, excludeTs)
         }
     }
+
+    // ---- B1-2 / B1-3: damaged day file, rebuild from the local trace ---------------------------------
+
+    private fun repairFor(context: Context, day: String, excludeTs: Set<Long>) = DayRepair(
+        nowMs = System.currentTimeMillis(),
+        rebuild = { localDayBlobs(context, day, excludeTs) },
+        isPending = { day in SecureStore.loadHistRebuildPending(context) },
+        setPending = { SecureStore.setHistRebuildPending(context, day, it) },
+    )
+
+    /**
+     * The phone is the source of truth: the filtered local trace points of the UTC [day], as encrypted blobs, without
+     * the points in [excludeTs] (the ones the current upload carries anyway). Never uploads a rejected or coarse point (F9-3).
+     */
+    private fun localDayBlobs(context: Context, day: String, excludeTs: Set<Long>): List<String> {
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
+        val bucket = SecureStore.loadPadBucketPosition(context)
+        val maxAcc = SecureStore.loadMaxAccuracyM(context).toDouble()
+        val local = SecureStore.loadOwnTrace(context)
+        val out = ArrayList<String>()
+        for (i in 0 until local.length()) {
+            val f = local.optJSONObject(i) ?: continue
+            if (f.isNull("geometry") || !UploadEnvelope.uploadable(f, maxAcc)) continue
+            val s = f.toString()
+            val ts = io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(s)
+            if (ts <= 0L || sdf.format(Date(ts)) != day || ts in excludeTs) continue
+            val blob = engine.encryptApplicationMessage(io.github.vipemee.hopmap.util.Padding.padJson(s, bucket).toByteArray(Charsets.UTF_8))
+            out.add(Base64.encodeToString(blob, Base64.NO_WRAP))
+        }
+        return out
+    }
+
+    /**
+     * B1-3: after the move to layout 2 the legacy day files of today and yesterday (UTC) are checked ONCE: a damaged one is
+     * moved aside and its day rebuilt from the local trace. One listing of hist/ (no download); a file is read only when it
+     * exists. A failure leaves the check to be repeated at the next upload (the caller handles the error class).
+     */
+    private fun ensureLegacyChecked(context: Context) {
+        if (SecureStore.loadHistLayout(context) != 2 || SecureStore.loadHistLegacyChecked(context)) return
+        val now = System.currentTimeMillis()
+        val days = listOf(utcDay(now - 86_400_000L), utcDay(now))
+        val pendingDays = SecureStore.loadHistRebuildPending(context)
+        val names = try {
+            dav.list("$root/hist", creds).filter { !it.isCollection }.map { it.href.substringAfterLast('/') }.toSet()
+        } catch (e: java.io.IOException) {
+            if (e.message?.contains("404") == true) { // no hist/ folder yet: recreate it, nothing to check
+                dav.mkcol("$root/hist", creds)
+                emptySet()
+            } else throw e
+        }
+        var repaired = 0
+        for (day in (days + pendingDays).toSortedSet()) {
+            val name = "$day.bin"
+            if (name !in names && day !in pendingDays) continue
+            val state = checkLegacyDay(
+                dav, "$root/hist/$name", creds, TAG, now,
+                isPending = { day in SecureStore.loadHistRebuildPending(context) },
+                setPending = { SecureStore.setHistRebuildPending(context, day, it) },
+                rebuild = { localDayBlobs(context, day, emptySet()) },
+                writeRebuilt = { blobs ->
+                    val cap = SecureStore.loadFixedUploadBatchMax(context).coerceAtLeast(1)
+                    blobs.chunked(cap).forEach { putHistBatch(dav, "$root/hist", creds, it, System.currentTimeMillis(), TAG) }
+                },
+            )
+            if (state == LegacyDayState.REPAIRED) repaired++
+        }
+        SecureStore.saveHistLegacyChecked(context, true)
+        LogFile.log(TAG, "legacy day files checked once (layout 2): ${days.size} day(s), $repaired repaired")
+    }
+
+    private fun utcDay(ms: Long): String =
+        SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(ms))
 
     /**
      * A1-12 fixed-schedule slot: the queued points go to their day files in ONE append per day,
@@ -251,7 +322,7 @@ class SoloSync private constructor(
      * server whether the user moved or not.
      */
     @Throws(Exception::class)
-    fun publishSlot(context: Context, pending: List<String>, current: String?) {
+    fun publishSlot(context: Context, pending: List<String>, current: String?, historyBackedOff: Boolean = false): Boolean {
         val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
         val bucket = SecureStore.loadPadBucketPosition(context)
         PublishSerializer.lock.lock()
@@ -263,7 +334,8 @@ class SoloSync private constructor(
                 val blob = engine.encryptApplicationMessage(io.github.vipemee.hopmap.util.Padding.padJson(g, bucket).toByteArray(Charsets.UTF_8))
                 byDay.getOrPut(day) { mutableListOf() }.add(Base64.encodeToString(blob, Base64.NO_WRAP))
             }
-            writeHistByDay(context, byDay)
+            // B1-4: the current position does not depend on the history file: it goes FIRST, so a history problem
+            // never keeps pos.bin (and the status that rides with it) from being updated.
             // F9-1 + F9-5: pos.bin = the latest definitive position, written only when it is newer than
             // the last published one (an unchanged position is not re-uploaded).
             if (current != null) {
@@ -276,7 +348,15 @@ class SoloSync private constructor(
                     LogFile.log(TAG, "pos.bin not re-published: point not newer than the last published one")
                 }
             }
-            LogFile.log(TAG, "solo slot published (${pending.size} queued point(s))")
+            if (!historyBackedOff) {
+                ensureLegacyChecked(context)
+                val pendingTs = pending.map { io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(it) }.toSet()
+                writeHistByDay(context, byDay, pendingTs)
+                LogFile.log(TAG, "solo slot published (${pending.size} queued point(s))")
+                return true
+            }
+            LogFile.log(TAG, "solo slot: history upload is waiting for its backoff, pos.bin only (${pending.size} point(s) stay queued)")
+            return false
         } finally {
             PublishSerializer.lock.unlock()
         }
@@ -406,7 +486,7 @@ class SoloSync private constructor(
                     }
                 }
             } catch (ex: Exception) {
-                LogFile.log(TAG, "hist/$day unreadable: ${LogFile.brief(ex)}")
+                LogFile.log(TAG, "hist/$day unreadable (class=${UploadFailure.classify(ex).code}): ${LogFile.brief(ex)}")
             }
         }
         readCurrentPosition(context)?.let { add(it) }
@@ -535,7 +615,7 @@ class SoloSync private constructor(
         // Both layouts: a legacy day file, or a layout-2 day folder (one DELETE removes its batches).
         for (e in dav.list("$root/hist", creds)) {
             val name = e.href.trimEnd('/').substringAfterLast('/')
-            val dayStart = histDayOf(name) ?: continue
+            val dayStart = histPurgeDayOf(name) ?: continue // also a damaged file put aside (B1-2)
             if (dayStart < cutoff) {
                 dav.delete(e.href, creds)
                 LogFile.log(TAG, "hist/$name purged (retention ${retentionDays} d)")

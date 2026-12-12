@@ -15,6 +15,7 @@ class UsageInterceptor : Interceptor {
         val out = try { req.body?.contentLength() ?: 0L } catch (_: Exception) { 0L }
         return try {
             val resp = chain.proceed(req)
+            ConnectivityEvidence.onResponse?.invoke()
             UsageStats.global.httpRequest(kind, out, resp.body?.contentLength() ?: 0L)
             resp
         } catch (e: java.io.IOException) {
@@ -22,4 +23,9 @@ class UsageInterceptor : Interceptor {
             throw e
         }
     }
+}
+
+/** B1-1: a hook called for every HTTP answer received (any status). Set by the application; null in unit tests. */
+object ConnectivityEvidence {
+    @Volatile var onResponse: (() -> Unit)? = null
 }

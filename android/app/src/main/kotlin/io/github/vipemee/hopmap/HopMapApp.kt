@@ -104,6 +104,7 @@ class HopMapApp : Application() {
                 // F1: log line cap and counter interval come from the settings (off the main thread).
                 LogFile.setLineMaxChars(SecureStore.loadLogLineMaxChars(this))
                 io.github.vipemee.hopmap.util.UsageStats.global.intervalMs = SecureStore.loadStatsIntervalMs(this)
+                io.github.vipemee.hopmap.sync.StatusPublisher.installConnectivityEvidence(this)
                 // Preload MapLibre's 13 MB native lib OFF the main thread: once loaded,
                 // MapLibre.getInstance() in MapActivity (UI thread, required by MapLibre)
                 // is a cheap no-op instead of a multi-second APK read that triggered ANRs.

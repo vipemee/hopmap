@@ -398,6 +398,34 @@ class WebDavClient(private val http: OkHttpClient = defaultHttp()) {
         }
     }
 
+    /**
+     * MOVE — renames a file on the server WITHOUT overwriting anything (`Overwrite: F`): a taken destination is a
+     * [PreconditionFailedException] (412). Used to put a damaged history file aside (B1-2); nothing is deleted.
+     */
+    @Throws(IOException::class)
+    fun move(fromUrl: String, toUrl: String, creds: DavCredentials) {
+        guardPath(fromUrl)
+        guardPath(toUrl)
+        val req = Request.Builder()
+            .url(fromUrl)
+            .method("MOVE", null)
+            .header("Destination", toUrl)
+            .header("Overwrite", "F")
+            .header("Authorization", creds.authHeader)
+            .header("User-Agent", USER_AGENT)
+            .build()
+        http.newCall(req).execute().use { resp ->
+            resp.body?.string()
+            val code = resp.code
+            LogFile.log(TAG, "MOVE $fromUrl -> $code")
+            if (code in 200..299) return
+            if (code == 401 || code == 403) throw AuthException("HTTP $code: WebDAV credentials rejected.")
+            if (code == 404) throw NotFoundException("MOVE HTTP 404")
+            if (code == 412) throw PreconditionFailedException("MOVE HTTP 412")
+            throw IOException("MOVE HTTP $code")
+        }
+    }
+
     /** DELETE — deletes a file/folder. 404 = already gone, acceptable. */
     @Throws(IOException::class)
     fun delete(url: String, creds: DavCredentials) {

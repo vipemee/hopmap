@@ -20,9 +20,10 @@ object PublishSerializer {
 
 /**
  * Conflict-tolerant history append: GET the day's blob array, append, PUT it back.
- * On a write conflict (another writer got there first) the array is re-read and the
- * append retried, up to [maxAttempts] (user setting). The caller must hold
- * [PublishSerializer.lock] so same-process writers cannot interleave.
+ * On a write conflict (another writer got there first: 412 or 409) the array is re-read and the
+ * append retried, up to [maxAttempts] (user setting). Any other failure is NOT retried at once (B1-4):
+ * a deterministic failure goes through the backoff of the caller, a network failure waits for the next slot.
+ * The caller must hold [PublishSerializer.lock] so same-process writers cannot interleave.
  */
 internal fun appendHistPoint(
     dav: WebDavClient,
@@ -33,12 +34,101 @@ internal fun appendHistPoint(
     maxAttempts: Int,
 ) = appendHistPoints(dav, histUrl, creds, listOf(blobB64), tag, maxAttempts)
 
+/** B1-2: what a repair of a damaged day file needs from the caller (the phone is the source of truth). */
+internal class DayRepair(
+    val nowMs: Long,
+    /** Blobs of the day rebuilt from the local filtered trace (base64 MLS blobs), without the points of this append. */
+    val rebuild: () -> List<String>,
+    /** A day file was moved aside but its rebuilt copy was not written yet (survives a crash or a network loss in between). */
+    val isPending: () -> Boolean,
+    val setPending: (Boolean) -> Unit,
+)
+
+/** A day file as read from the server. */
+internal class DayFile(val points: JSONArray, val etag: String?, val size: Int)
+
+private const val DAY_FILE_START = "{\"v\":1,\"points\":["
+
+/** True when [text] starts like a history file of ours and stops short: the signature of an interrupted write. */
+internal fun looksTruncated(text: String): Boolean = text.startsWith(DAY_FILE_START) && !text.trimEnd().endsWith("}")
+
+/**
+ * Reads a day file. 404 is [WebDavClient.NotFoundException]; a body that is not valid JSON is a
+ * [UploadFailure.RemoteCorruptException] (never an empty file, never "no network").
+ */
+internal fun readDayFile(dav: WebDavClient, url: String, creds: DavCredentials): DayFile {
+    val (bytes, etag) = dav.getWithEtag(url, creds)
+    val text = String(bytes, Charsets.UTF_8)
+    return try {
+        DayFile(JSONObject(text).optJSONArray("points") ?: JSONArray(), etag, bytes.size)
+    } catch (e: org.json.JSONException) {
+        throw UploadFailure.RemoteCorruptException(bytes.size, looksTruncated(text), e)
+    }
+}
+
+/** `2026-12-12.bin` -> `2026-12-12.corrupt-134502.bin` (UTC time of the move; a counter if that name is taken). Nothing is overwritten. */
+internal fun moveCorruptAside(dav: WebDavClient, url: String, creds: DavCredentials, nowMs: Long): String {
+    val stamp = utc("HHmmss", nowMs)
+    var n = 0
+    while (true) {
+        val target = url.removeSuffix(".bin") + ".corrupt-" + stamp + (if (n == 0) "" else "-$n") + ".bin"
+        try {
+            dav.move(url, target, creds)
+            return target.substringAfterLast('/')
+        } catch (e: WebDavClient.PreconditionFailedException) {
+            if (++n >= 20) throw e
+        }
+    }
+}
+
+private fun nameOf(url: String) = url.substringAfterLast('/')
+
+private class Loaded(val points: JSONArray, val etag: String?, val exists: Boolean, val rebuilt: Boolean)
+
+/** Reads the day file for an append; a confirmed damaged one is moved aside and rebuilt when [repair] is given. */
+private fun loadDayForAppend(dav: WebDavClient, url: String, creds: DavCredentials, tag: String, repair: DayRepair?): Loaded {
+    var rereads = 0
+    while (true) {
+        try {
+            val d = readDayFile(dav, url, creds)
+            return Loaded(d.points, d.etag, true, false)
+        } catch (e: WebDavClient.NotFoundException) {
+            // Real 404 = the first position of the day, or a file we moved aside whose rebuilt copy is still to write.
+            if (repair != null && repair.isPending()) {
+                val pts = JSONArray(); for (b in repair.rebuild()) pts.put(b)
+                LogFile.log(tag, "hist ${nameOf(url)} missing after a repair: rebuilding from the local trace (${pts.length()} point(s))")
+                return Loaded(pts, null, false, true)
+            }
+            return Loaded(JSONArray(), null, false, false)
+        } catch (first: UploadFailure.RemoteCorruptException) {
+            LogFile.log(tag, "hist ${nameOf(url)} unreadable: class=remote_corrupt size=${first.size} truncated=${first.truncated}")
+            if (repair == null || !first.truncated) throw first // an error page or a foreign file: never touched
+            val second = try { readDayFile(dav, url, creds); null } catch (c: UploadFailure.RemoteCorruptException) { c }
+            if (second == null) { // it reads fine now (a short transfer): use it
+                if (++rereads > 2) throw first
+                continue
+            }
+            if (second.size != first.size) throw first // not stable: do not touch it
+            repair.setPending(true) // BEFORE the move: a crash in between must not lose the rebuild
+            val aside = moveCorruptAside(dav, url, creds, repair.nowMs)
+            val pts = JSONArray(); for (b in repair.rebuild()) pts.put(b)
+            LogFile.log(tag, "hist ${nameOf(url)} damaged (class=remote_corrupt, size=${first.size}): moved aside to $aside, rebuilding from the local trace (${pts.length()} point(s))")
+            return Loaded(pts, null, false, true)
+        }
+    }
+}
+
 /**
  * Appends several blobs in ONE read-modify-write (batch backup: one GET+PUT per day file instead
- * of one per point). Only a real 404 means "no file yet" — any other read error aborts instead of
+ * of one per point). Only a real 404 means "no file yet" - any other read error aborts instead of
  * overwriting the day file with just the new points (A0-9). The write is conditional on the ETag
  * read (If-Match), or If-None-Match: * when creating, so a concurrent writer (other device,
- * viewer) causes a 412 → re-read and retry instead of a lost update.
+ * viewer) causes a 412 -> re-read and retry instead of a lost update.
+ *
+ * B1-2: a day file that is unreadable twice with the same size and is the cut-off start of one of ours is a damaged
+ * file (an interrupted write): with [repair] it is MOVED aside (never deleted, never overwritten) and the day is rebuilt
+ * from the local trace. Without [repair], or for a body that does not look like ours, the append stops with a
+ * [UploadFailure.RemoteCorruptException] at once (no retries): the server data is never touched.
  */
 internal fun appendHistPoints(
     dav: WebDavClient,
@@ -47,39 +137,34 @@ internal fun appendHistPoints(
     blobsB64: List<String>,
     tag: String,
     maxAttempts: Int,
+    repair: DayRepair? = null,
 ) {
     if (blobsB64.isEmpty()) return
     var attempt = 0
     while (true) {
         attempt++
         try {
-            var etag: String? = null
-            var exists = true
-            val points = try {
-                val (existing, et) = dav.getWithEtag(histUrl, creds)
-                etag = et
-                JSONObject(String(existing, Charsets.UTF_8)).optJSONArray("points") ?: JSONArray()
-            } catch (e: WebDavClient.NotFoundException) {
-                exists = false
-                JSONArray() // real 404 = first position of the day
-            }
-            for (b in blobsB64) points.put(b)
-            val body = JSONObject().put("v", 1).put("points", points).toString().toByteArray(Charsets.UTF_8)
-            if (exists && etag == null) {
+            val loaded = loadDayForAppend(dav, histUrl, creds, tag, repair)
+            val before = loaded.points.length()
+            for (b in blobsB64) loaded.points.put(b)
+            val body = JSONObject().put("v", 1).put("points", loaded.points).toString().toByteArray(Charsets.UTF_8)
+            if (loaded.exists && loaded.etag == null) {
                 // Server sent no ETag: conditional write impossible, plain PUT (same-process
                 // writers are still serialised by PublishSerializer.lock).
                 dav.put(histUrl, body, creds)
             } else {
-                dav.putConditional(histUrl, body, creds, ifMatch = etag)
+                dav.putConditional(histUrl, body, creds, ifMatch = loaded.etag)
             }
+            if (loaded.rebuilt && repair != null) repair.setPending(false)
+            LogFile.log(tag, "hist append ${nameOf(histUrl)}: $before + ${blobsB64.size} point(s), file now ${body.size} bytes${if (loaded.rebuilt) " (rebuilt)" else ""}")
             return
         } catch (e: Exception) {
-            if (attempt >= maxAttempts.coerceAtLeast(1)) throw e
+            val conflict = e is WebDavClient.PreconditionFailedException || e is WebDavClient.ConflictException
+            if (!conflict || attempt >= maxAttempts.coerceAtLeast(1)) throw e
             LogFile.log(tag, "hist append conflict (attempt $attempt/$maxAttempts), re-reading and retrying: ${LogFile.brief(e)}")
         }
     }
 }
-
 // ---------------------------------------------------------------------------------------------
 // F9-2: history layout 2 (docs/UPLOAD-LAYOUT.md): one small create-only file per upload batch,
 // hist/<UTC day>/<HHMM>-<n>.bin. Never read back, never rewritten.
@@ -138,6 +223,51 @@ internal fun histDayOf(name: String): Long? {
     } catch (_: Exception) { null }
 }
 
+/** Day named by a purge candidate: a day file, a day folder, or a damaged file put aside (`YYYY-MM-DD.corrupt-HHMMSS.bin`). */
+internal fun histPurgeDayOf(name: String): Long? {
+    histDayOf(name)?.let { return it }
+    val m = Regex("^(\\d{4}-\\d{2}-\\d{2})\\.corrupt-.*\\.bin$").matchEntire(name) ?: return null
+    return histDayOf(m.groupValues[1])
+}
+
+internal enum class LegacyDayState { ABSENT, HEALTHY, REPAIRED, UNREADABLE }
+
+/**
+ * B1-3 + B1-2: when the phone moves to layout 2 it never reads or writes the legacy day file again, so a damaged one
+ * would stay where it is. Once, for each day that could hold one, this checks it: damaged (cut off twice with the same
+ * size) -> moved aside, then [writeRebuilt] puts the local trace of that day on the server (layout 2 batches).
+ * A healthy file, a missing file and a file that is not ours (an error page) are left alone.
+ */
+internal fun checkLegacyDay(
+    dav: WebDavClient, url: String, creds: DavCredentials, tag: String, nowMs: Long,
+    isPending: () -> Boolean, setPending: (Boolean) -> Unit,
+    rebuild: () -> List<String>, writeRebuilt: (List<String>) -> Unit,
+): LegacyDayState {
+    fun finishRebuild(): LegacyDayState {
+        val blobs = rebuild()
+        if (blobs.isNotEmpty()) writeRebuilt(blobs)
+        setPending(false)
+        LogFile.log(tag, "hist ${nameOf(url)} rebuilt from the local trace: ${blobs.size} point(s) in layout 2")
+        return LegacyDayState.REPAIRED
+    }
+    try {
+        readDayFile(dav, url, creds)
+        setPending(false)
+        return LegacyDayState.HEALTHY
+    } catch (e: WebDavClient.NotFoundException) {
+        return if (isPending()) finishRebuild() else LegacyDayState.ABSENT
+    } catch (first: UploadFailure.RemoteCorruptException) {
+        LogFile.log(tag, "hist ${nameOf(url)} unreadable: class=remote_corrupt size=${first.size} truncated=${first.truncated}")
+        if (!first.truncated) return LegacyDayState.UNREADABLE
+        val second = try { readDayFile(dav, url, creds); null } catch (c: UploadFailure.RemoteCorruptException) { c }
+        if (second == null) return LegacyDayState.HEALTHY
+        if (second.size != first.size) return LegacyDayState.UNREADABLE
+        setPending(true)
+        val aside = moveCorruptAside(dav, url, creds, nowMs)
+        LogFile.log(tag, "hist ${nameOf(url)} damaged (class=remote_corrupt, size=${first.size}): moved aside to $aside")
+        return finishRebuild()
+    }
+}
 /**
  * Every history file to read, both layouts: legacy day files and the `*.bin` of each day folder,
  * restricted to days at or after [cutoffMs] (0 = all). A listing error is an error (never "empty").

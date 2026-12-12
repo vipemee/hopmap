@@ -18,13 +18,14 @@ object StatusReport {
     const val NIGHT_QUIET = "night_quiet"
     const val LOCATION_OFF = "location_off"
     const val NO_NETWORK = "no_network"
+    const val UPLOAD_FAILING = "upload_failing"
     const val BATTERY_SAVER = "battery_saver"
     const val PERMISSION_MISSING = "permission_missing"
     const val RECORDING_DISABLED = "recording_disabled"
     const val LAST_GASP = "last_gasp"
 
     /** Reporting priority, most informative first. */
-    val PRIORITY = listOf(LAST_GASP, PERMISSION_MISSING, LOCATION_OFF, RECORDING_DISABLED, BATTERY_SAVER, NO_NETWORK, NIGHT_QUIET, STILL, NONE)
+    val PRIORITY = listOf(LAST_GASP, PERMISSION_MISSING, LOCATION_OFF, RECORDING_DISABLED, BATTERY_SAVER, NO_NETWORK, UPLOAD_FAILING, NIGHT_QUIET, STILL, NONE)
 
     // modes
     const val NORMAL = "normal"
@@ -53,6 +54,8 @@ object StatusReport {
         val watch: Watch?,
         val fix: Fix?,
         val battery: Battery?,
+        /** Optional word that refines the reason: with `upload_failing`, `corrupt` or `refused` (docs/STATUS-REPORT.md section 4). */
+        val detail: String? = null,
     )
 
     /** `slack = max(minSlackMs, percent of declaredMs)`; nextNewsBy = at + declaredMs + slack (STATUS-REPORT.md section 3). */
@@ -73,6 +76,8 @@ object StatusReport {
         val recordingDisabled: Boolean = false,
         val batterySaver: Boolean = false,
         val noNetwork: Boolean = false,
+        /** Uploads fail although the server answers (a damaged file on the server, a refusal): never "no network". */
+        val uploadFailing: Boolean = false,
         val nightMode: Boolean = false,
         val still: Boolean = false,
     )
@@ -85,6 +90,7 @@ object StatusReport {
         i.recordingDisabled -> RECORDING_DISABLED
         i.batterySaver -> BATTERY_SAVER
         i.noNetwork -> NO_NETWORK
+        i.uploadFailing -> UPLOAD_FAILING
         i.nightMode && i.still -> NIGHT_QUIET
         i.still -> STILL
         else -> NONE
@@ -99,6 +105,7 @@ object StatusReport {
         if (s.lastFixAt > 0L) { o.put("lastFixAt", s.lastFixAt); if (!s.lastFixAccM.isNaN()) o.put("lastFixAccM", s.lastFixAccM) }
         if (s.reasonSince > 0L) o.put("reasonSince", s.reasonSince)
         if (s.gasp != null) o.put("gasp", s.gasp)
+        if (!s.detail.isNullOrEmpty()) o.put("detail", s.detail)
         s.watch?.let { o.put("watch", JSONObject().put("req", it.req).put("state", it.state).put("until", it.until).apply { if (it.answeredAt > 0L) put("answeredAt", it.answeredAt) }) }
         s.fix?.let { o.put("fix", JSONObject().put("t", it.t).put("lat", it.lat).put("lon", it.lon).put("accM", it.accM)) }
         s.battery?.let { o.put("battery", JSONObject().put("pct", it.pct).put("charging", it.charging)) }
@@ -118,6 +125,7 @@ object StatusReport {
             watch = o.optJSONObject("watch")?.let { Watch(it.optString("req"), it.optString("state"), it.optLong("until"), it.optLong("answeredAt", 0L)) },
             fix = o.optJSONObject("fix")?.let { Fix(it.optLong("t"), it.optDouble("lat"), it.optDouble("lon"), it.optDouble("accM")) },
             battery = o.optJSONObject("battery")?.let { Battery(it.optInt("pct"), it.optBoolean("charging")) },
+            detail = o.optString("detail", "").ifEmpty { null },
         )
     } catch (e: Exception) {
         null
@@ -128,7 +136,7 @@ object StatusReport {
         if (previous == null) return true
         if (nowMs >= previous.at + previous.declaredMs) return true // the declared promise (without its slack) runs out
         return previous.state != next.state || previous.reason != next.reason || previous.mode != next.mode ||
-            previous.gasp != next.gasp || previous.watch?.state != next.watch?.state || previous.watch?.req != next.watch?.req ||
+            previous.gasp != next.gasp || previous.detail != next.detail || previous.watch?.state != next.watch?.state || previous.watch?.req != next.watch?.req ||
             previous.declaredMs != next.declaredMs || next.fix != null
     }
 }

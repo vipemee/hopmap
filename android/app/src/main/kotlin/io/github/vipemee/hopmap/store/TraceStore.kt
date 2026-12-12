@@ -675,6 +675,26 @@ class TraceStore private constructor(context: Context, dbName: String = DB_NAME)
         writableDatabase.delete("pending", null, null)
     }
 
+    /** Row ids of the queue, oldest first (B1-4: the cap thins the oldest ones). */
+    fun pendingIds(): List<Long> {
+        val out = ArrayList<Long>()
+        readableDatabase.rawQuery("SELECT id FROM pending ORDER BY id", null).use { c -> while (c.moveToNext()) out.add(c.getLong(0)) }
+        return out
+    }
+
+    /** Removes the given rows in one transaction; returns how many went. */
+    fun removePendingMany(ids: List<Long>): Int {
+        if (ids.isEmpty()) return 0
+        val db = writableDatabase
+        var n = 0
+        db.beginTransaction()
+        try {
+            for (id in ids) n += db.delete("pending", "id = ?", arrayOf(id.toString()))
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+        return n
+    }
+
     // ------------------------------------------------------------------ migration
 
     /**

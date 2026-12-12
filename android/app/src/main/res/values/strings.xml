@@ -337,6 +337,8 @@
     <string name="set_gnss_stop">Close the vehicle GPS after this many seconds without movement</string>
     <string name="set_gnss_band">Steady speed band (m/s)</string>
     <string name="set_gnss_bearing">Steady heading band (degrees)</string>
+    <string name="set_upload_queue_max">Most positions waiting for upload (the oldest are thinned above it)</string>
+    <string name="set_upload_backoff">Wait after repeated upload failures (minutes, comma separated; empty = 5,10,20,60)</string>
     <string name="set_hist_layout">History file layout: 1 = one file per day (legacy), 2 = small files per batch</string>
     <string name="set_days_upload">Send day summaries to the desktop viewer</string>
     <string name="set_days_upload_interval">Day summaries: at most one upload per (minutes, default 60)</string>
@@ -405,6 +407,9 @@
     <string name="status_recording_disabled">Recording is switched off on this phone since %1$s.</string>
     <string name="status_battery_saver">Battery saver is on since %1$s: updates may be late.</string>
     <string name="status_no_network">The phone had no network from %1$s; positions are kept on the phone and sent when it reconnects.</string>
+    <string name="status_upload_failing">Uploads have been failing since %1$s; positions are kept on the phone and sent when it works again.</string>
+    <string name="status_upload_failing_corrupt">Uploads have been failing since %1$s: a history file on the server is damaged; the phone is repairing it. Positions are kept on the phone.</string>
+    <string name="status_upload_failing_refused">Uploads have been failing since %1$s: the server refused them. Positions are kept on the phone and sent when it works again.</string>
     <string name="status_last_gasp_battery_low">Last message at %1$s: battery low (about %2$d %%). The phone may have switched off.</string>
     <string name="status_last_gasp_battery_low_nopct">Last message at %1$s: battery low. The phone may have switched off.</string>
     <string name="status_last_gasp_shutdown">Last message at %1$s: the phone was shutting down.</string>

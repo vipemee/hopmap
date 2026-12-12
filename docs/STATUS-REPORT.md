@@ -95,13 +95,15 @@ status with `v` above 1.
 | `night_quiet` | still and night mode is shortening the schedule | `status_night_quiet` |
 | `location_off` | the system location switch is off | `status_location_off` |
 | `no_network` | the last upload attempt failed for lack of network (written on reconnect: "offline from .. to ..", `reasonSince` = start) | `status_no_network` |
+| `upload_failing` | uploads fail although the server answers (a damaged file on the server, an error status, a refusal): NOT a lack of network. Optional `detail` = `corrupt` (a history file on the server is damaged, the phone moves it aside and rebuilds it) or `refused` (the server answered with an error or refused the login); no `detail` = some other failure. `reasonSince` = start of the failures. Ends with the first slot that writes its history. | `status_upload_failing`, `status_upload_failing_corrupt`, `status_upload_failing_refused` |
 | `battery_saver` | the system battery saver is on (updates may be late) | `status_battery_saver` |
 | `permission_missing` | the location permission is missing or was revoked | `status_permission_missing` |
 | `recording_disabled` | the user switched recording off | `status_recording_disabled` |
 | `last_gasp` | the last message before an expected silence; `gasp` says why | `status_last_gasp_<gasp>` |
 
 When several apply, the phone reports the most informative one in this order: `last_gasp`, `permission_missing`,
-`location_off`, `recording_disabled`, `battery_saver`, `no_network`, `night_quiet`, `still`, `none`.
+`location_off`, `recording_disabled`, `battery_saver`, `no_network`, `upload_failing`, `night_quiet`, `still`, `none`.
+`no_network` is set only after a real connection error (no route, DNS, timeout, reset) and ends at the first answer of the server of any kind (even an error status or a 304). A reader that does not know `upload_failing` or `detail` MUST treat the reason as an unknown problem and show the plain sentence (it must not say "no network").
 
 Last-gasp and recovery: the phone writes a status with `reason = last_gasp` and `gasp` = `battery_low` or `shutdown` when it receives low battery
 (the system low-battery broadcast, about 15 percent on most phones; setting `battery_low_pct` is the level shown), shutdown (best effort, a second or two); location switched off and a revoked permission are NOT gasps: they are the reasons `location_off` and `permission_missing` of every later status. (Previously planned: gasp values `location_off`, `permission_revoked`; readers still accept them.) The old sentence continues: location permission
@@ -126,6 +128,9 @@ formatted by the reader (for example `02:10`, `~15 min`). Keys are the names the
 | `status_recording_disabled` | Recording is switched off on this phone since {since}. |
 | `status_battery_saver` | Battery saver is on since {since}: updates may be late. |
 | `status_no_network` | The phone had no network from {since}; positions are kept on the phone and sent when it reconnects. |
+| `status_upload_failing` | Uploads have been failing since {since}; positions are kept on the phone and sent when it works again. |
+| `status_upload_failing_corrupt` | Uploads have been failing since {since}: a history file on the server is damaged; the phone is repairing it. Positions are kept on the phone. |
+| `status_upload_failing_refused` | Uploads have been failing since {since}: the server refused them. Positions are kept on the phone and sent when it works again. |
 | `status_last_gasp_battery_low` | Last message at {at}: battery low (about {pct} %). The phone may have switched off. |
 | `status_last_gasp_battery_low_nopct` | Last message at {at}: battery low. The phone may have switched off. (used when the status carries no battery level) |
 | `status_own_still` | Probably here, still since {since}; next check in about {minutes} min. (the phone's own screen only) |

@@ -78,6 +78,19 @@ class FakeDav(val base: String = "https://dav.test/remote.php/dav/files/u/HopMap
                 }
             }
         }
+        "MOVE" -> {
+            val dest = java.net.URI(req.header("Destination") ?: "").path
+            when {
+                !files.containsKey(p) -> resp(req, 404)
+                files.containsKey(dest) && req.header("Overwrite") == "F" -> resp(req, 412)
+                dest.substringBeforeLast('/') !in folders -> resp(req, 409)
+                else -> {
+                    files[dest] = files.remove(p)!!
+                    etags[dest] = etags.remove(p) ?: "\"e${++etagCounter}\""
+                    resp(req, 201)
+                }
+            }
+        }
         "MKCOL" -> if (p.trimEnd('/') in folders) resp(req, 405) else { folders += p.trimEnd('/'); resp(req, 201) }
         "DELETE" -> {
             val q = p.trimEnd('/')

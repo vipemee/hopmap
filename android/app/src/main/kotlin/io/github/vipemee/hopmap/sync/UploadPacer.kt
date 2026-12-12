@@ -125,24 +125,80 @@ object UploadPacer {
                         val base = dav.findAccountBase(account.server, DavCredentials.Account(account.loginName, account.appPassword))
                         val solo = SoloSync.prepare(context, dav, account, base, SecureStore.getOrCreateMemberId(context))
                         val batch = SecureStore.pendingPositionBatch(context, SecureStore.loadFixedUploadBatchMax(context))
-                        solo.publishSlot(context, batch.map { it.second }, current)
-                        batch.forEach { SecureStore.removePendingPosition(context, it.first) }
-                        SecureStore.saveLastSoloUploadTs(context, now)
-                        StatusPublisher.noteNetwork(context, true)
-                        if (doPurge) solo.purgeRetention(SecureStore.loadUserRetentionDays(context))
-                        io.github.vipemee.hopmap.pairing.Pairing.resealViewerIfDue(context, solo)
-                        io.github.vipemee.hopmap.util.UsageStats.global.uploadSlot()
-                        uploaded = true
+                        // B1-4: after a deterministic failure the history waits for its backoff (5, 10, 20, 60 min);
+                        // the position, the viewer copy and the purge below do not depend on it.
+                        val failures = SecureStore.loadUploadFailures(context)
+                        val steps = UploadBackoff.parseSteps(SecureStore.loadUploadBackoffCsv(context))
+                        val backedOff = UploadBackoff.waiting(failures, SecureStore.loadUploadLastFailureTs(context), now, steps)
+                        var historyError: Exception? = null
+                        var wrote = false
+                        try {
+                            wrote = solo.publishSlot(context, batch.map { it.second }, current, historyBackedOff = backedOff)
+                            if (wrote) batch.forEach { SecureStore.removePendingPosition(context, it.first) }
+                        } catch (e: Exception) {
+                            historyError = e
+                        }
+                        // The server answered (any status) unless the history error is a network one: independent work goes on.
+                        val reached = historyError == null || !UploadFailure.meansOffline(UploadFailure.classify(historyError))
+                        if (reached) {
+                            StatusPublisher.noteNetwork(context, true)
+                            try {
+                                if (doPurge) solo.purgeRetention(SecureStore.loadUserRetentionDays(context))
+                                io.github.vipemee.hopmap.pairing.Pairing.resealViewerIfDue(context, solo)
+                            } catch (e: Exception) {
+                                LogFile.log(TAG, "viewer copy or purge skipped (class=${UploadFailure.classify(e).code}): ${LogFile.brief(e)}")
+                            }
+                        }
+                        if (historyError != null) throw historyError
+                        if (wrote) {
+                            SecureStore.saveLastSoloUploadTs(context, now)
+                            noteSuccess(context)
+                            io.github.vipemee.hopmap.util.UsageStats.global.uploadSlot()
+                            uploaded = true
+                        }
                     }
                 } catch (e: Exception) {
-                    LogFile.log(TAG, "solo slot error (queue kept): ${LogFile.brief(e)}")
-                    if (e is java.net.UnknownHostException || e is java.net.SocketTimeoutException || e is java.net.ConnectException) StatusPublisher.noteNetwork(context, false)
+                    noteFailure(context, e, now)
                 }
             }
+            StatusPublisher.publishSolo(context) // B1-5: the reason is recomputed after the slot (a write only when it changed)
             LogFile.log(TAG, "upload slot done (uploaded=$uploaded, next slot in ${intervalMs(context, now) / 1000} s)")
         } catch (e: Exception) {
             LogFile.log(TAG, "upload slot skipped: ${LogFile.brief(e)}")
         }
+    }
+
+    /** A slot that wrote its history: the failure counters and the "uploads failing" state end (B1-4, B1-5). */
+    internal fun noteSuccess(context: Context) {
+        if (SecureStore.loadUploadFailures(context) > 0 || SecureStore.loadUploadFailingSince(context) > 0L) {
+            LogFile.log(TAG, "uploads work again (failing since ${SecureStore.loadUploadFailingSince(context)}, ${SecureStore.loadUploadFailures(context)} failure(s))")
+        }
+        SecureStore.saveUploadFailures(context, 0)
+        SecureStore.saveUploadFailingSince(context, 0L)
+        SecureStore.saveUploadFailingDetail(context, "")
+        StatusPublisher.noteNetwork(context, true)
+    }
+
+    /**
+     * B1-1, B1-4, B1-5, B1-6: a slot failed. Only a network error means "no network"; a damaged remote file or a refusal
+     * proves the server answered, starts the backoff, and sets the "uploads failing" state with its reason. One log line
+     * with the class, so the log tells the three apart.
+     */
+    internal fun noteFailure(context: Context, e: Exception, nowMs: Long) {
+        val kind = UploadFailure.classify(e)
+        LogFile.log(TAG, "solo slot error (queue kept, class=${kind.code}): ${LogFile.brief(e)}")
+        if (UploadFailure.meansOffline(kind)) {
+            StatusPublisher.noteNetwork(context, false)
+            return
+        }
+        StatusPublisher.noteNetwork(context, true) // the server answered
+        val n = SecureStore.loadUploadFailures(context) + 1
+        SecureStore.saveUploadFailures(context, n)
+        SecureStore.saveUploadLastFailureTs(context, nowMs)
+        if (SecureStore.loadUploadFailingSince(context) == 0L) SecureStore.saveUploadFailingSince(context, nowMs)
+        SecureStore.saveUploadFailingDetail(context, UploadFailure.statusDetail(kind))
+        val wait = UploadBackoff.delayMs(n, UploadBackoff.parseSteps(SecureStore.loadUploadBackoffCsv(context)))
+        LogFile.log(TAG, "upload backoff: failure $n, the history waits ${wait / 60_000} min")
     }
 
     /** The cooperative retention purge lists the folders: once per purge interval (default 6 h), not per slot. */

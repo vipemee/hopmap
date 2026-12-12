@@ -34,7 +34,7 @@ object PositionOutbox {
                 try {
                     publish(geojson)
                 } catch (e: Exception) {
-                    LogFile.log(TAG, "flush stopped (network still unavailable?): ${LogFile.brief(e)}")
+                    LogFile.log(TAG, "flush stopped (class=${UploadFailure.classify(e).code}): ${LogFile.brief(e)}")
                     break
                 }
                 SecureStore.removePendingPosition(context, id)
@@ -53,6 +53,8 @@ object PositionOutbox {
     /** Adds a position to the queue (network unavailable). */
     fun enqueue(context: Context, geojson: String) {
         SecureStore.enqueuePendingPosition(context, geojson)
+        val capped = SecureStore.capPendingQueue(context)
+        if (capped != null) LogFile.log(TAG, "queue above its cap: the oldest points were thinned (${capped.first} -> ${capped.second}); the local trace keeps them all")
         LogFile.log(TAG, "position queued (total: ${pendingCount(context)})")
     }
 }

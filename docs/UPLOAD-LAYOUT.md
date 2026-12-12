@@ -88,8 +88,17 @@ overwrite a day file after a GET error.
 
 ### Rollout
 
-The phone setting `hist_layout` (1 or 2) defaults to 1 until the viewer reads layout 2. Phones
-write ONE layout at a time; readers always handle both.
+The phone setting `hist_layout` (1 or 2) defaults to 2 (B1-3, from beta30-dev9): a phone that had the old default 1 is moved
+to 2 once on update, after that the Advanced setting is the owner's choice. Phones write ONE layout at a time; readers always handle both.
+
+### Damaged day file (B1-2)
+
+A legacy day file that cannot be parsed twice with the same size and is the cut-off start of one of ours (an interrupted write, for example
+exactly 98,304 bytes) is MOVED aside to `hist/<YYYY-MM-DD>.corrupt-<HHMMSS>.bin` (MOVE with `Overwrite: F`; nothing is deleted or overwritten) and
+the day is rebuilt from the phone's local filtered trace (the phone is the source of truth). A body that does not look like ours (an error
+page) is never touched. Readers MUST ignore any name other than `YYYY-MM-DD.bin`, `YYYY-MM-DD/` and `*.bin` inside it; the retention purge also
+deletes a `.corrupt-` file with its day. The check runs once after the move to layout 2 (one PROPFIND of `hist/`, a read only when a legacy file of today or
+yesterday exists) and in layout 1 when an append meets a damaged file. A parse error of a remote file is never retried in a loop and never reported as "no network".
 Note: today the viewer does not download `hist/` at all (it reads `keystore.sealed.viewer` and
 `pos.bin`); layout 2 matters to the phone's own readers (restore, second phone) and to a
 future viewer. The viewer MUST NOT assume the file names beyond "ends with .bin".

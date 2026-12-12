@@ -614,6 +614,22 @@ object SecureStore {
         catch (e: Exception) { Log.e(TAG, "Failed to enqueue positions", e) }
     }
 
+    /**
+     * B1-4: keeps the upload queue within [loadUploadQueueMax]: above it the oldest points are thinned (the local trace
+     * still has them). Returns "before->after" counts when something was dropped, else null; the caller logs it.
+     */
+    fun capPendingQueue(context: Context): Pair<Int, Int>? = try {
+        val st = store(context)
+        val cap = loadUploadQueueMax(context)
+        if (st.pendingCount() <= cap) null
+        else {
+            val ids = st.pendingIds()
+            val drop = io.github.vipemee.hopmap.sync.QueueCap.dropPlan(ids, cap)
+            val gone = st.removePendingMany(drop)
+            if (gone > 0) ids.size to (ids.size - gone) else null
+        }
+    } catch (e: Exception) { null }
+
     /** Oldest queued position (row id, GeoJSON) or null. Remove it with [removePendingPosition] once sent. */
     fun oldestPendingPosition(context: Context): Pair<Long, String>? =
         try { store(context).oldestPending() } catch (e: Exception) { null }
@@ -660,9 +676,58 @@ object SecureStore {
     /** F9-1: SoloSync.prepare probes config.bin (a GET) at most this often per process and folder (default 6 h). */
     fun loadConfigCheckIntervalMs(context: Context): Long = getLongPref(context, "config_check_interval_ms", 6 * 3_600_000L)
 
-    /** F9-2: history layout written by this phone, 1 = one file per day (legacy), 2 = small per-batch files. Default 1. */
-    fun loadHistLayout(context: Context): Int = getLongPref(context, "hist_layout", 1L).toInt().let { if (it == 2) 2 else 1 }
-    fun saveHistLayout(context: Context, layout: Int) = putLongPref(context, "hist_layout", if (layout == 2) 2L else 1L)
+    /**
+     * F9-2 + B1-3: history layout written by this phone, 1 = one file per day (legacy), 2 = small per-batch files.
+     * Default 2; a phone that stored the old default 1 is moved to 2 once (the owner can set 1 again afterwards).
+     */
+    fun loadHistLayout(context: Context): Int = try {
+        val p = prefs(context)
+        val stored = if (p.contains("hist_layout")) p.getLong("hist_layout", 1L) else null
+        val r = io.github.vipemee.hopmap.sync.HistLayoutPolicy.resolve(stored, p.getBoolean("hist_layout_migrated", false))
+        if (r.storeLayout || r.storeMigratedFlag) {
+            val e = p.edit()
+            if (r.storeLayout) e.putLong("hist_layout", r.layout.toLong())
+            if (r.storeMigratedFlag) e.putBoolean("hist_layout_migrated", true)
+            e.apply()
+        }
+        r.layout
+    } catch (e: Exception) { 2 }
+    fun saveHistLayout(context: Context, layout: Int) {
+        putBoolPref(context, "hist_layout_migrated", true)
+        putLongPref(context, "hist_layout", if (layout == 2) 2L else 1L)
+    }
+
+    /** B1-2/B1-3: UTC days (CSV) whose damaged day file was moved aside and whose rebuilt copy is not written yet. */
+    fun loadHistRebuildPending(context: Context): Set<String> = try {
+        (prefs(context).getString("hist_rebuild_pending", "") ?: "").split(',').filter { it.isNotBlank() }.toSet()
+    } catch (e: Exception) { emptySet() }
+    fun setHistRebuildPending(context: Context, day: String, pending: Boolean) {
+        try {
+            val s = loadHistRebuildPending(context).toMutableSet()
+            if (pending) s.add(day) else s.remove(day)
+            prefs(context).edit().putString("hist_rebuild_pending", s.sorted().joinToString(",")).apply()
+        } catch (e: Exception) { Log.e(TAG, "hist rebuild pending", e) }
+    }
+    /** B1-3: the one-time check of the legacy day files of the last days (done after the move to layout 2). */
+    fun loadHistLegacyChecked(context: Context): Boolean = getBoolPref(context, "hist_legacy_checked", false)
+    fun saveHistLegacyChecked(context: Context, v: Boolean) = putBoolPref(context, "hist_legacy_checked", v)
+
+    // ---- B1-4/B1-5: failing uploads --------------------------------------------------------------
+    /** Waiting steps after consecutive deterministic upload failures, minutes CSV (default "5,10,20,60"). */
+    fun loadUploadBackoffCsv(context: Context): String = try { prefs(context).getString("upload_backoff_min", "") ?: "" } catch (e: Exception) { "" }
+    fun saveUploadBackoffCsv(context: Context, csv: String) { try { prefs(context).edit().putString("upload_backoff_min", csv.trim()).apply() } catch (e: Exception) { Log.e(TAG, "backoff", e) } }
+    fun loadUploadFailures(context: Context): Int = getLongPref(context, "upload_failures", 0L).toInt()
+    fun saveUploadFailures(context: Context, n: Int) = putLongPref(context, "upload_failures", n.toLong())
+    fun loadUploadLastFailureTs(context: Context): Long = getLongPref(context, "upload_last_failure_ts", 0L)
+    fun saveUploadLastFailureTs(context: Context, ts: Long) = putLongPref(context, "upload_last_failure_ts", ts)
+    /** Since when uploads fail for a reason other than the network (0 = they do not) and why ("corrupt" or "refused"). */
+    fun loadUploadFailingSince(context: Context): Long = getLongPref(context, "upload_failing_since", 0L)
+    fun saveUploadFailingSince(context: Context, ts: Long) = putLongPref(context, "upload_failing_since", ts)
+    fun loadUploadFailingDetail(context: Context): String = try { prefs(context).getString("upload_failing_detail", "") ?: "" } catch (e: Exception) { "" }
+    fun saveUploadFailingDetail(context: Context, v: String) { try { prefs(context).edit().putString("upload_failing_detail", v).apply() } catch (e: Exception) { Log.e(TAG, "failing", e) } }
+    /** B1-4: most positions kept in the upload queue; above it the oldest are thinned (default 2000). */
+    fun loadUploadQueueMax(context: Context): Int = getLongPref(context, "upload_queue_max", 2000L).toInt()
+    fun saveUploadQueueMax(context: Context, v: Int) = putLongPref(context, "upload_queue_max", v.toLong())
 
     /** F9-4: viewer copy as base + delta files (default OFF until the viewer reads deltas). */
     fun loadViewerDeltaEnabled(context: Context): Boolean = getBoolPref(context, "viewer_delta_enabled", false)
@@ -1027,7 +1092,7 @@ object SecureStore {
                 "vehicle_gps_min_distance_m", KEY_VEHICLE_SPEED_MPS, KEY_WALKING_SPEED_MPS, "next_upload_slot_ts",
                 "non_gps_max_speed_mps", "gps_guard_ms", "stale_repeat_ms", "duplicate_window_ms", "duplicate_dist_m",
                 "out_of_order_tolerance_ms", "vehicle_hold_ms", "group_vehicle_upload_interval_ms", "night_after_ms", "night_interval_ms",
-                "purge_interval_ms", "days_upload_min_interval_ms", "viewer_base_interval_ms", "gnss_steady_interval_ms", "gnss_steady_window", "gnss_steady_band_mps",
+                "purge_interval_ms", "upload_backoff_min", "upload_queue_max", "days_upload_min_interval_ms", "viewer_base_interval_ms", "gnss_steady_interval_ms", "gnss_steady_window", "gnss_steady_band_mps",
                 "gnss_steady_bearing_deg", "gnss_stationary_speed_mps", "gnss_stationary_stop_ms",
                 "trace_thin_min_dist_m", "trace_thin_turn_deg", "trace_thin_min_segment_m", "trace_thin_max_hold_ms", "trace_simplify_m", "trace_max_points", "trace_detail_zoom", "trace_detail_max_points", "raw_retention_days", "raw_max_accuracy_m", "export_simplify_m", "export_keep_gap_ms",
                 "implied_good_acc_m", "implied_window", "implied_gap_ms", "implied_gap_max_ms", "implied_min_pairs",
