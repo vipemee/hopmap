@@ -131,3 +131,47 @@ class ParkingTest {
         assertTrue(ParkingRecord.fromJson(m.toJson())!!.manual)
     }
 }
+
+/** B2-4: a walk labelled "vehicle" is no drive. */
+class ParkingMedianSpeedTest {
+    @Test
+    fun `a walk wrongly labelled vehicle leaves no parking`() {
+        val s = Sim("2026-12-10T07:00:00Z")
+        s.still(30)
+        s.move(30, 6.0, "vehicle")     // 6 km/h for half an hour, state says vehicle
+        s.move(3, 0.0, "vehicle")
+        s.move(1, 0.0, "stopped")
+        s.move(3, 4.5, "walking")
+        assertNull(ParkingRule.find(s.fixes, ParkingParams()))
+        // the older rule (no median check) did take it
+        assertNotNull(ParkingRule.find(s.fixes, ParkingParams(minMedianKmh = 0.0)))
+    }
+
+    @Test
+    fun `a real drive still leaves a parking with the median check on`() {
+        val s = Sim("2026-12-10T07:00:00Z")
+        s.still(30)
+        s.move(20, 50.0, "vehicle")
+        s.move(3, 0.0, "vehicle")
+        s.move(1, 0.0, "stopped")
+        s.move(3, 4.5, "walking")
+        assertNotNull(ParkingRule.find(s.fixes, ParkingParams()))
+    }
+}
+
+class ParkingCorrectionTest {
+    private fun rec(at: Long, ts: Long, manual: Boolean = false) = ParkingRecord(at, 10.0, -30.0, 8.0, ts, manual)
+
+    @Test
+    fun `a trip corrected to walk drops the record made from it, never a manual mark`() {
+        val recs = listOf(rec(2_000, 1_000), rec(9_000, 8_000), rec(2_500, 0, manual = true))
+        assertEquals(listOf(2_000L), ParkingRule.recordsToDropForCorrection(recs, 1_000, 2_100, "walk"))
+    }
+
+    @Test
+    fun `a correction to vehicle or the removal of the correction drops nothing`() {
+        val recs = listOf(rec(2_000, 1_000))
+        assertTrue(ParkingRule.recordsToDropForCorrection(recs, 1_000, 2_100, "vehicle").isEmpty())
+        assertTrue(ParkingRule.recordsToDropForCorrection(recs, 1_000, 2_100, null).isEmpty())
+    }
+}

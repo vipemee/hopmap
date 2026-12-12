@@ -310,7 +310,7 @@ class SyncReceiver : BroadcastReceiver() {
                 candidate = SecureStore.loadMovementCandidate(context)?.let { io.github.vipemee.hopmap.location.MovementState.fromLabel(it) },
                 candidateSinceMs = SecureStore.loadMovementCandidateSince(context),
                 lastVehicleSpeedAtMs = SecureStore.loadLastVehicleSpeedAtMs(context),
-            )
+            ).also { m -> SecureStore.loadMovementAux(context).let { a -> m.vehicleHits = a[0].toInt(); m.lastHitAtMs = a[1]; m.walkEvidenceSinceMs = a[2]; m.walkEvidenceAtMs = a[3] } }
             // Age of the fix carrying the speed (a last-known fallback can be minutes old).
             val speedAgeMs = if (loc.hasSpeed()) (System.currentTimeMillis() - loc.time).coerceAtLeast(0L) else Long.MAX_VALUE
             // F11: speed between successive good fixes + average speed over a gap.
@@ -334,11 +334,16 @@ class SyncReceiver : BroadcastReceiver() {
                 impliedPairs = evidence.pairs,
                 gapSpeedMps = evidence.gapSpeedMps,
                 impliedMinPairs = SecureStore.loadImpliedMinPairs(context),
+                speedAccM = if (loc.hasAccuracy()) loc.accuracy else null,
+                speedProvider = loc.provider,
+                impliedSpanMs = evidence.spanMs,
+                gate = SecureStore.loadVehicleGate(context),
             )
+            SecureStore.saveMovementAux(context, machine)
             SecureStore.saveMovementClass(context, machine.state.label, machine.candidate?.label, machine.candidateSinceMs)
             SecureStore.saveLastVehicleSpeedAtMs(context, machine.lastVehicleSpeedAtMs)
             if (machine.state != prevState) {
-                val detail = "${prevState.label}->${machine.state.label}"
+                val detail = "${prevState.label}->${machine.state.label} | ${machine.lastDecision?.describe() ?: ""}"
                 LogFile.log(TAG, "daemon movement state change: $detail")
                 SecureStore.logEvent(context, "movement_state", detail)
                 SecureStore.saveOwnTraceEvent(context, "movement_state", detail, retention)

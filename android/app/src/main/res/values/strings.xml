@@ -77,6 +77,13 @@
     <string name="map_refreshing">Refreshing...</string>
     <string name="map_no_precise_position">No precise position yet, last known: %1$s</string>
     <string name="map_no_precise_position_none">No precise position yet.</string>
+    <string name="set_vehicle_evidence_acc">Vehicle speed counts only from a fix at least this accurate (m)</string>
+    <string name="set_vehicle_gps_only">Vehicle speed only from GPS fixes (1 = yes, 0 = any provider)</string>
+    <string name="set_vehicle_confirm_fixes">Vehicle speed readings needed in a row</string>
+    <string name="set_vehicle_confirm_window">Those readings must come within (s)</string>
+    <string name="set_vehicle_hold_override">Walking speed this long ends the vehicle hold (s, 0 = never)</string>
+    <string name="set_vehicle_implied_span">Speed between fixes counts only over at least (s)</string>
+    <string name="set_parking_median">Parking: drive median speed at least (km/h, 0 = off)</string>
     <string name="set_vehicle_speed">Vehicle speed threshold (m/s)</string>
     <string name="set_walking_speed">Walking speed threshold (m/s)</string>
     <string name="set_still_threshold">Motion threshold (m/s²)</string>

@@ -220,7 +220,7 @@ class LocationForegroundService : Service() {
                     candidate = SecureStore.loadMovementCandidate(this)?.let { MovementState.fromLabel(it) },
                     candidateSinceMs = SecureStore.loadMovementCandidateSince(this),
                     lastVehicleSpeedAtMs = SecureStore.loadLastVehicleSpeedAtMs(this),
-                )
+                ).also { m -> SecureStore.loadMovementAux(this).let { a -> m.vehicleHits = a[0].toInt(); m.lastHitAtMs = a[1]; m.walkEvidenceSinceMs = a[2]; m.walkEvidenceAtMs = a[3] } }
                 // Age of the speed = age of the fix that carries it (the stored "last speed at"
                 // was just rewritten by saveMovementState above, so it was always ~0).
                 val speedAgeMs = if (lastSpeed != null) {
@@ -247,7 +247,12 @@ class LocationForegroundService : Service() {
                     impliedPairs = evidence.pairs,
                     gapSpeedMps = evidence.gapSpeedMps,
                     impliedMinPairs = SecureStore.loadImpliedMinPairs(this),
+                    speedAccM = if (loc.hasAccuracy()) loc.accuracy else null,
+                    speedProvider = loc.provider,
+                    impliedSpanMs = evidence.spanMs,
+                    gate = SecureStore.loadVehicleGate(this),
                 )
+                SecureStore.saveMovementAux(this, machine)
                 SecureStore.saveMovementClass(this, machine.state.label, machine.candidate?.label, machine.candidateSinceMs)
                 SecureStore.saveLastVehicleSpeedAtMs(this, machine.lastVehicleSpeedAtMs)
                 // A2-3: continuous GNSS while in a vehicle (setting), off otherwise.
@@ -277,7 +282,8 @@ class LocationForegroundService : Service() {
                     }
                 }
                 if (machine.state != prevState) {
-                    val detail = "${prevState.label}->${machine.state.label}"
+                    // B2-1: the evidence behind the change (no coordinates) goes to the log and to the event detail.
+                    val detail = "${prevState.label}->${machine.state.label} | ${machine.lastDecision?.describe() ?: ""}"
                     LogFile.log(TAG, "movement state change: $detail")
                     SecureStore.logEvent(this, "movement_state", detail)
                     SecureStore.saveOwnTraceEvent(this, "movement_state", detail, retention)

@@ -545,6 +545,11 @@ class TraceStore private constructor(context: Context, dbName: String = DB_NAME)
         return rows.mapNotNull { swDecrypt(it) }
     }
 
+    /** B2-4: removes one parking record by its time. */
+    fun deleteParking(at: Long) {
+        writableDatabase.delete("parking", "at = ?", arrayOf(at.toString()))
+    }
+
     fun clearParking() {
         writableDatabase.delete("parking", null, null)
     }

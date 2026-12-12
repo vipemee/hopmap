@@ -47,6 +47,14 @@ object DaysRepository {
         if (day.trips.none { it.id == tripId }) return null
         val n = DayBuilder.withTripMode(day, tripId, mode)
         store.saveDays(listOf(TraceStore.StoredDay(LocalDate.parse(n.date).toEpochDay(), n.rev, n.final, n.toJson().toString())), emptyList())
+        // B2-4: a drive the owner says was no drive leaves no parked car behind (detection will not bring it back: parkingLastAt stays).
+        try {
+            val trip = day.trips.first { it.id == tripId }
+            val ps = SecureStore.parkingStore(context)
+            val recs = ps.loadParking().mapNotNull { ParkingRecord.fromJson(it) }
+            val drop = ParkingRule.recordsToDropForCorrection(recs, trip.start, trip.end, mode)
+            if (drop.isNotEmpty()) { drop.forEach { ps.deleteParking(it) }; LogFile.log(TAG, "parking removed after a trip correction: ${drop.size}") }
+        } catch (e: Exception) { LogFile.log(TAG, "parking cleanup failed: ${e.message}") }
         io.github.vipemee.hopmap.sync.DaysUploadRunner.markDirty(context)
         return n
     }

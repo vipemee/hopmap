@@ -1091,7 +1091,7 @@ object SecureStore {
                 KEY_STILL_AFTER_MS, KEY_STILL_THRESHOLD_MPS2, KEY_TRACE_MIN_WIDTH_M, "vehicle_gps_interval_ms",
                 "vehicle_gps_min_distance_m", KEY_VEHICLE_SPEED_MPS, KEY_WALKING_SPEED_MPS, "next_upload_slot_ts",
                 "non_gps_max_speed_mps", "gps_guard_ms", "stale_repeat_ms", "duplicate_window_ms", "duplicate_dist_m",
-                "out_of_order_tolerance_ms", "vehicle_hold_ms", "group_vehicle_upload_interval_ms", "night_after_ms", "night_interval_ms",
+                "out_of_order_tolerance_ms", "vehicle_hold_ms", "vehicle_evidence_max_acc_m", "vehicle_evidence_gps_only", "vehicle_confirm_fixes", "vehicle_confirm_window_ms", "vehicle_hold_override_ms", "vehicle_implied_min_span_ms", "group_vehicle_upload_interval_ms", "night_after_ms", "night_interval_ms",
                 "purge_interval_ms", "upload_backoff_min", "upload_queue_max", "days_upload_min_interval_ms", "viewer_base_interval_ms", "gnss_steady_interval_ms", "gnss_steady_window", "gnss_steady_band_mps",
                 "gnss_steady_bearing_deg", "gnss_stationary_speed_mps", "gnss_stationary_stop_ms",
                 "trace_thin_min_dist_m", "trace_thin_turn_deg", "trace_thin_min_segment_m", "trace_thin_max_hold_ms", "trace_simplify_m", "trace_max_points", "trace_detail_zoom", "trace_detail_max_points", "raw_retention_days", "raw_max_accuracy_m", "export_simplify_m", "export_keep_gap_ms",
@@ -1101,7 +1101,7 @@ object SecureStore {
                 "guess_walk_max_kmh", "guess_run_max_kmh", "guess_foot_max_kmh", "guess_bike_max_kmh", "guess_vehicle_fast_kmh",
                 "guess_steps_foot", "guess_steps_none", "guess_steps_run", "guess_steps_min_s", "guess_min_moving_s",
                 "stats_fast_percentile", "stats_slow_percentile",
-                "parking_walk_within_s", "parking_min_drive_s", "parking_min_drive_m", "parking_rest_kmh", "parking_keep", "parking_lookback_min", "return_advance_m", "return_simplify_m", "return_fix_interval_ms", "return_off_path_m", "return_max_waypoints", "return_lookahead",
+                "parking_walk_within_s", "parking_min_drive_s", "parking_min_drive_m", "parking_rest_kmh", "parking_keep", "parking_lookback_min", "parking_min_median_kmh", "return_advance_m", "return_simplify_m", "return_fix_interval_ms", "return_off_path_m", "return_max_waypoints", "return_lookahead",
             )) e.remove(k)
             e.commit()
         } catch (ex: Exception) {
@@ -1263,8 +1263,10 @@ object SecureStore {
             goodAccM = loadGoodAccuracyM(context).toDouble(),
             keep = getLongPref(context, "parking_keep", d.keep.toLong()).toInt().coerceAtLeast(1),
             lookbackMin = getLongPref(context, "parking_lookback_min", d.lookbackMin),
+            minMedianKmh = getFloatPref(context, "parking_min_median_kmh", d.minMedianKmh.toFloat()).toDouble(),
         )
     }
+    fun saveParkingMinMedianKmh(context: Context, v: Float) = putFloatPref(context, "parking_min_median_kmh", v)
     fun saveParkingWalkWithinS(context: Context, v: Long) = putLongPref(context, "parking_walk_within_s", v)
     fun saveParkingMinDriveS(context: Context, v: Long) = putLongPref(context, "parking_min_drive_s", v)
     fun saveParkingMinDriveM(context: Context, v: Float) = putFloatPref(context, "parking_min_drive_m", v)
@@ -1424,7 +1426,7 @@ object SecureStore {
 
     /** GPS speed (m/s) at/above which the device is considered in a vehicle. */
     fun saveVehicleSpeedMps(context: Context, v: Float) = putFloatPref(context, KEY_VEHICLE_SPEED_MPS, v)
-    fun loadVehicleSpeedMps(context: Context): Float = getFloatPref(context, KEY_VEHICLE_SPEED_MPS, 3.0f)
+    fun loadVehicleSpeedMps(context: Context): Float = getFloatPref(context, KEY_VEHICLE_SPEED_MPS, 4.0f) // B2-3: 4 m/s (14.4 km/h), a brisk jog or a GPS jump stays below
 
     /** GPS speed (m/s) at/above which the device is considered walking. */
     fun saveWalkingSpeedMps(context: Context, v: Float) = putFloatPref(context, KEY_WALKING_SPEED_MPS, v)
@@ -1532,6 +1534,35 @@ object SecureStore {
     /** After the last vehicle-speed fix, a missing GPS speed keeps the vehicle state this long (ms, default 15 min). */
     fun saveVehicleHoldMs(context: Context, v: Long) = putLongPref(context, "vehicle_hold_ms", v)
     fun loadVehicleHoldMs(context: Context): Long = getLongPref(context, "vehicle_hold_ms", 900_000L)
+
+    // --- B2-2 / B2-3: how much a vehicle-speed reading must prove (all Advanced settings, with Reset) ---
+
+    fun loadVehicleGate(context: Context): io.github.vipemee.hopmap.location.VehicleGate = io.github.vipemee.hopmap.location.VehicleGate(
+        maxAccM = getFloatPref(context, "vehicle_evidence_max_acc_m", 30f),
+        gpsOnly = getLongPref(context, "vehicle_evidence_gps_only", 1L) != 0L,
+        confirmFixes = getLongPref(context, "vehicle_confirm_fixes", 2L).toInt().coerceAtLeast(1),
+        confirmWindowMs = getLongPref(context, "vehicle_confirm_window_ms", 180_000L),
+        holdOverrideMs = getLongPref(context, "vehicle_hold_override_ms", 120_000L),
+        impliedMinSpanMs = getLongPref(context, "vehicle_implied_min_span_ms", 15_000L),
+    )
+    fun saveVehicleEvidenceMaxAccM(context: Context, v: Float) = putFloatPref(context, "vehicle_evidence_max_acc_m", v)
+    fun saveVehicleEvidenceGpsOnly(context: Context, v: Long) = putLongPref(context, "vehicle_evidence_gps_only", v)
+    fun saveVehicleConfirmFixes(context: Context, v: Long) = putLongPref(context, "vehicle_confirm_fixes", v)
+    fun saveVehicleConfirmWindowMs(context: Context, v: Long) = putLongPref(context, "vehicle_confirm_window_ms", v)
+    fun saveVehicleHoldOverrideMs(context: Context, v: Long) = putLongPref(context, "vehicle_hold_override_ms", v)
+    fun saveVehicleImpliedMinSpanMs(context: Context, v: Long) = putLongPref(context, "vehicle_implied_min_span_ms", v)
+
+    /** The state kept between two evaluations besides class, candidate and hold time (B2-2, B2-3). */
+    fun loadMovementAux(context: Context): LongArray = longArrayOf(
+        getLongPref(context, "vehicle_hits", 0L), getLongPref(context, "vehicle_last_hit_at", 0L),
+        getLongPref(context, "walk_evidence_since", 0L), getLongPref(context, "walk_evidence_at", 0L),
+    )
+    fun saveMovementAux(context: Context, m: io.github.vipemee.hopmap.location.MovementStateMachine) {
+        try {
+            prefs(context).edit().putLong("vehicle_hits", m.vehicleHits.toLong()).putLong("vehicle_last_hit_at", m.lastHitAtMs)
+                .putLong("walk_evidence_since", m.walkEvidenceSinceMs).putLong("walk_evidence_at", m.walkEvidenceAtMs).apply()
+        } catch (e: Exception) { Log.e(TAG, "movement aux", e) }
+    }
 
     /** Time of the last fix at vehicle speed (persisted with the movement state; 0 = never). */
     fun loadLastVehicleSpeedAtMs(context: Context): Long = getLongPref(context, "last_vehicle_speed_at_ms", 0L)

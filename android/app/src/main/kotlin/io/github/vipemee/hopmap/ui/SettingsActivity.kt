@@ -467,6 +467,12 @@ class SettingsActivity : AppCompatActivity() {
                 put("diagnosticLog", logText)
                 // F1-3: counters of the current (not yet logged) hour; earlier hours are log lines.
                 put("usageCountersCurrentHour", io.github.vipemee.hopmap.util.UsageStats.global.snapshotJson())
+                // B2-6: the day list as the app shows it (no coordinates), to read a wrong guess against the raw trace.
+                try {
+                    val st = SecureStore.parkingStore(this@SettingsActivity)
+                    val days = st.loadDays().mapNotNull { runCatching { io.github.vipemee.hopmap.days.DaySummary.fromJson(JSONObject(it.json)) }.getOrNull() }
+                    put("days", io.github.vipemee.hopmap.days.DaysExport.summary(days))
+                } catch (e: Exception) { /* the export goes on without it */ }
             }
             // F4-5: the traces are NOT part of this object: they are streamed compactly by writeBackupFile.
             put("traceFormat", JSONObject()
@@ -884,6 +890,13 @@ class SettingsActivity : AppCompatActivity() {
         numRow(R.string.set_vehicle_hold, SecureStore.loadVehicleHoldMs(this) / 60_000.0) {
             SecureStore.saveVehicleHoldMs(this, (it * 60_000).toLong())
         }
+        val gate = SecureStore.loadVehicleGate(this)
+        numRow(R.string.set_vehicle_evidence_acc, gate.maxAccM.toDouble()) { SecureStore.saveVehicleEvidenceMaxAccM(this, it.toFloat()) }
+        numRow(R.string.set_vehicle_gps_only, if (gate.gpsOnly) 1.0 else 0.0) { SecureStore.saveVehicleEvidenceGpsOnly(this, if (it != 0.0) 1L else 0L) }
+        numRow(R.string.set_vehicle_confirm_fixes, gate.confirmFixes.toDouble()) { SecureStore.saveVehicleConfirmFixes(this, it.toLong()) }
+        numRow(R.string.set_vehicle_confirm_window, gate.confirmWindowMs / 1000.0) { SecureStore.saveVehicleConfirmWindowMs(this, (it * 1000).toLong()) }
+        numRow(R.string.set_vehicle_hold_override, gate.holdOverrideMs / 1000.0) { SecureStore.saveVehicleHoldOverrideMs(this, (it * 1000).toLong()) }
+        numRow(R.string.set_vehicle_implied_span, gate.impliedMinSpanMs / 1000.0) { SecureStore.saveVehicleImpliedMinSpanMs(this, (it * 1000).toLong()) }
         numRow(R.string.set_thin_dist, SecureStore.loadTraceThinMinDistM(this).toDouble()) {
             SecureStore.saveTraceThinMinDistM(this, it.toFloat())
         }
@@ -952,6 +965,7 @@ class SettingsActivity : AppCompatActivity() {
         numRow(R.string.set_parking_min_drive, parkParams.minDriveS.toDouble()) { SecureStore.saveParkingMinDriveS(this, it.toLong()) }
         numRow(R.string.set_parking_min_dist, parkParams.minDriveM) { SecureStore.saveParkingMinDriveM(this, it.toFloat()) }
         numRow(R.string.set_parking_rest, parkParams.restKmh) { SecureStore.saveParkingRestKmh(this, it.toFloat()) }
+        numRow(R.string.set_parking_median, parkParams.minMedianKmh) { SecureStore.saveParkingMinMedianKmh(this, it.toFloat()) }
         numRow(R.string.set_parking_keep, parkParams.keep.toDouble()) { SecureStore.saveParkingKeep(this, it.toLong()) }
         val retParams = SecureStore.loadReturnParams(this)
         numRow(R.string.set_return_advance, retParams.advanceM) { SecureStore.saveReturnFloat(this, "return_advance_m", it.toFloat()) }

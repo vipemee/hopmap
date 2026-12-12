@@ -4,6 +4,12 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 
 ## Unreleased
 
+### Movement: no false vehicle, no false parking (B2; dev build 0.1.0-beta30-dev10, branch b1-b2-fixes)
+- A vehicle speed now counts only from a GPS fix accurate to 30 m, and only when a second reading follows within 3 minutes (or the speed between good fixes agrees). One coarse fused or network reading (the cause of the false 30-minute car rides on the dev phone) no longer starts a ride or the 15-minute hold.
+- Walking speed between good fixes for 2 minutes ends the vehicle hold at once. Default vehicle speed is 4 m/s (was 3). All of this is in Settings, Advanced (with Reset).
+- The movement-change log line and the movement_state event now say why (speeds, accuracy, provider, hold age; no coordinates).
+- Parking needs a real drive: the median speed while moving must be at least 10 km/h (setting). Correcting a trip to walk, run or bike removes the parking made from it.
+- The diagnostic export has a days block (dates, trips, guessed and corrected mode, distances, durations; no coordinates).
 ### A damaged history file no longer blocks uploads (B1; dev build 0.1.0-beta30-dev9, branch b1-b2-fixes)
 Found in the beta phone's export: the server copy of the day history file was cut at exactly 98,304 bytes, every upload slot failed on it, the log said "network still unavailable?", the status said "no network" for hours, the queue grew to 300+ points, and each slot downloaded the 98 KB file three times (about 12 MB per hour).
 - **Fixes.** A parse error of a server file is its own failure class (`remote_corrupt`), read once and not retried; only real connection errors mean "no network", and any answer of the server (even an error status or a 304) ends the "no network" state. A damaged day file (unreadable twice with the same size, the cut-off start of one of ours) is MOVED aside to `hist/<day>.corrupt-<time>.bin` (nothing deleted), and the day is rebuilt from the phone's own trace; a file that does not look like ours (an error page) is never touched. After repeated failures the history waits 5, 10, 20, then 60 minutes (setting, back to 5 after a success); the current position, the viewer copy and the purge do not wait for the history file; the position queue is capped (setting, default 2000, the oldest thinned with a log line, the local trace keeps everything). The log lines now say the failure class and the size of the day file.

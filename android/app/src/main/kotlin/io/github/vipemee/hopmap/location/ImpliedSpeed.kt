@@ -40,6 +40,8 @@ object ImpliedSpeed {
         val gapSpeedMps: Float? = null,
         /** Length of that gap (ms). */
         val gapDurationMs: Long = 0L,
+        /** B2-2: time covered by the window behind [speedMps] (first to last good fix, ms); 0 when there is no window speed. */
+        val spanMs: Long = 0L,
     )
 
     /** True when [fix] may enter the window (accuracy only; the caller checks GPS and acceptance). */
@@ -75,7 +77,7 @@ object ImpliedSpeed {
         speeds.sort()
         val median = if (speeds.size % 2 == 1) speeds[speeds.size / 2] else (speeds[speeds.size / 2 - 1] + speeds[speeds.size / 2]) / 2f
         val span = if (w.size >= 3) pairSpeed(w.first(), w.last(), p) ?: 0f else 0f
-        return Pair(w, Evidence(speedMps = max(median, span), pairs = speeds.size))
+        return Pair(w, Evidence(speedMps = max(median, span), pairs = speeds.size, spanMs = w.last().timeMs - w.first().timeMs))
     }
 
     /** Class of a gap from its average speed, or null (not stored). Never used to downgrade. */

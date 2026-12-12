@@ -55,6 +55,11 @@ class ParkingParams(
     val keep: Int = 1,
     /** How far back the detection reads the filtered trace when walking starts (minutes). */
     val lookbackMin: Long = 120,
+    /**
+     * B2-4: a drive is real only when the MEDIAN of its speeds while moving (the speeds above [restKmh]) is at least
+     * this (km/h): a state label that said "vehicle" for a walk (about 3 to 5 km/h) is not a drive. 0 = no check.
+     */
+    val minMedianKmh: Double = 10.0,
 )
 
 object ParkingRule {
@@ -67,7 +72,8 @@ object ParkingRule {
      *    a "walking" point W. No gap (F5 reason, or a silence over [ParkingParams.hardGapS]) may lie between L and W
      *    (a train that went underground, a phone that was off: nothing proves where the walk began), and none inside
      *    the run (the run starts after the last gap).
-     * 2. The drive is real: at least [ParkingParams.minDriveS] and [ParkingParams.minDriveM] along its points.
+     * 2. The drive is real: at least [ParkingParams.minDriveS] and [ParkingParams.minDriveM] along its points, and its
+     *    median speed while moving at least [ParkingParams.minMedianKmh] (B2-4: a walk labelled "vehicle" is no drive).
      * 3. The car came to REST at the first point of the trailing stretch of the run whose speeds between points are
      *    all below [ParkingParams.restKmh] (labels lag: "vehicle" is still stored for minutes after the stop).
      *    A stop in traffic is a stop that the drive resumes from: then the run goes on and L is later.
@@ -101,6 +107,18 @@ object ParkingRule {
         var dist = 0.0
         for (k in start + 1..l) dist += Geo.distanceM(fixes[k - 1].lat, fixes[k - 1].lon, fixes[k].lat, fixes[k].lon)
         if ((fixes[l].t - fixes[start].t) / 1000 < p.minDriveS || dist < p.minDriveM) return null
+        // B2-4: the drive moved at vehicle level, not at a walking pace behind a wrong label.
+        if (p.minMedianKmh > 0.0) {
+            val moving = ArrayList<Double>()
+            for (k in start + 1..l) {
+                val dt = (fixes[k].t - fixes[k - 1].t) / 1000.0
+                if (dt <= 0) continue
+                val kmh = Geo.distanceM(fixes[k - 1].lat, fixes[k - 1].lon, fixes[k].lat, fixes[k].lon) / dt * 3.6
+                if (kmh >= p.restKmh) moving.add(kmh)
+            }
+            moving.sort()
+            if (moving.isEmpty() || moving[moving.size / 2] < p.minMedianKmh) return null
+        }
         // Rest point.
         var rest = l
         while (rest > start) {
@@ -124,5 +142,14 @@ object ParkingRule {
     }
 
     /** The record of a manual mark: the place the owner chose, the time of the mark. */
+    /**
+     * B2-4: the owner says the trip [tripStart]..[tripEnd] was not a drive ([mode] other than "vehicle"): the records the
+     * detection made from that trip (never a manual mark) are wrong. Returns the `at` of each record to delete.
+     */
+    fun recordsToDropForCorrection(records: List<ParkingRecord>, tripStart: Long, tripEnd: Long, mode: String?): List<Long> {
+        if (mode == null || mode == "vehicle") return emptyList()
+        return records.filter { !it.manual && (it.tripStart in tripStart..tripEnd || it.at in tripStart..tripEnd) }.map { it.at }
+    }
+
     fun manual(lat: Double, lon: Double, nowMs: Long) = ParkingRecord(nowMs, lat, lon, 0.0, 0L, true)
 }
