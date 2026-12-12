@@ -152,7 +152,8 @@ class TimelineRow(
 /** D3: the rows of a day, cut at local midnight for display (the summary keeps items whole). */
 object DayTimeline {
 
-    fun rows(day: DaySummary, previous: DaySummary?, zone: ZoneId, names: Map<Int, String>): List<TimelineRow> {
+    /** [today]: the date of today when the timeline is today's, whose "Not recorded" rows are not listed (owner request 2026-12-12: the day is still being recorded). */
+    fun rows(day: DaySummary, previous: DaySummary?, zone: ZoneId, names: Map<Int, String>, today: LocalDate? = null): List<TimelineRow> {
         val ld = LocalDate.parse(day.date)
         val dayStart = DayBuilder.dayStartMs(ld, zone)
         val dayEnd = DayBuilder.dayStartMs(ld.plusDays(1), zone)
@@ -185,6 +186,6 @@ object DayTimeline {
             ))
             for (g in t.gaps) if (g.start < dayEnd) rows.add(g.start to gapRow(g))
         }
-        return rows.sortedBy { it.first }.map { it.second }
+        return rows.sortedBy { it.first }.map { it.second }.filter { !(today != null && today == ld && it.kind == TimelineRow.Kind.GAP) }
     }
 }

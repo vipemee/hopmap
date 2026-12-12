@@ -21,6 +21,16 @@ object TraceFields {
         return if (e < 0) null else json.substring(s, e)
     }
 
+    /** The `replaced_timestamp` property text (the end of the still period a kept point stands for), or null. */
+    fun replacedTimestamp(json: String): String? {
+        val k = "\"replaced_timestamp\":\""
+        val i = json.indexOf(k)
+        if (i < 0) return null
+        val st = i + k.length
+        val e = json.indexOf('"', st)
+        return if (e < 0) null else json.substring(st, e)
+    }
+
     /** Position and accuracy of a point feature; null for events (null geometry) and unreadable text. */
     fun position(json: String): TraceGeometry.P? {
         if (json.contains("\"geometry\":null")) return null

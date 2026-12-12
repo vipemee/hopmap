@@ -145,7 +145,7 @@ class DayActivity : AppCompatActivity() {
         title = DayText.dayTitle(d.date, LocalDate.now())
         // The day before is only used for the stay that carries over midnight (a day without summary: none).
         val before = days.firstOrNull { it.date == LocalDate.parse(d.date).minusDays(1).toString() }
-        val tl = DayTimeline.rows(d, before, zone, names)
+        val tl = DayTimeline.rows(d, before, zone, names, LocalDate.now(zone))
         if (tl.isEmpty()) rows.addView(note(getString(R.string.day_nothing)))
         for (r in tl) rows.addView(rowView(r))
         d.steps?.takeIf { it > 0 }?.let { rows.addView(note(DayText.steps(it))) }

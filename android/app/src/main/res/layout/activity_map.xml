@@ -192,13 +192,28 @@
         android:background="#E6F5F9F2"
         android:padding="10dp"
         android:visibility="gone">
-        <TextView
-            android:id="@+id/tvTraceTime"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textSize="13sp"
-            android:textStyle="bold"
-            android:textColor="#FF1A1A1A" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <TextView
+                android:id="@+id/tvTraceTime"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:textColor="#FF1A1A1A" />
+            <ImageButton
+                android:id="@+id/btnFindMoment"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/find_moment"
+                android:src="@drawable/ic_find_moment"
+                app:tint="@color/ic_launcher_background" />
+        </LinearLayout>
         <SeekBar
             android:id="@+id/seekTrace"
             android:layout_width="match_parent"

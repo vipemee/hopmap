@@ -200,6 +200,7 @@ class MapActivity : AppCompatActivity() {
         binding.fabFocus.setOnClickListener { showLive() }
         binding.fabPhones.setOnClickListener { showPhonesPanel() }
         binding.fabTrace.setOnClickListener { showTrace() }
+        binding.btnFindMoment.setOnClickListener { findMoment() }
         setupCar()
         updateFabUi()
         updateShareUi()
@@ -1157,6 +1158,8 @@ class MapActivity : AppCompatActivity() {
         highlightPolygon?.let { map?.removePolygon(it) }
         highlightMarker = null
         highlightPolygon = null
+        neighbourMarker?.let { map?.removeMarker(it) }
+        neighbourMarker = null
         userMovedCamera = false
         updateFabUi()
         refreshPositions() // updates the data AND focuses on the current position
@@ -1276,6 +1279,8 @@ class MapActivity : AppCompatActivity() {
         highlightPolygon?.let { m.removePolygon(it) }
         highlightMarker = null
         highlightPolygon = null
+        neighbourMarker?.let { map?.removeMarker(it) }
+        neighbourMarker = null
         if (geom == null) return
         val style = m.style ?: return
         // ONE source + ONE layer for all segments (data-driven opacity), instead of one
@@ -1353,13 +1358,138 @@ class MapActivity : AppCompatActivity() {
             ),
         )
 
+    // ------------------------------------------------------------------ U8: find a moment in My trace
+
+    /** The position points of the displayed trace in time order: index into the rows, time, and the end of the still period each stands for. */
+    private class MomentIndex(val source: io.github.vipemee.hopmap.trace.TraceData, val rowIdx: IntArray, val times: LongArray, val stayUntil: LongArray)
+
+    private var momentIndex: MomentIndex? = null
+    private var neighbourMarker: Marker? = null
+
+    private suspend fun momentIndexFor(td: io.github.vipemee.hopmap.trace.TraceData): MomentIndex {
+        momentIndex?.takeIf { it.source === td }?.let { return it }
+        val built = withContext(Dispatchers.Default) {
+            class Pt(val row: Int, val t: Long, val until: Long)
+            val pts = ArrayList<Pt>(td.rows.size)
+            for ((i, r) in td.rows.withIndex()) {
+                if (io.github.vipemee.hopmap.trace.TraceFields.position(r) == null) continue // an event, not a point
+                val t = io.github.vipemee.hopmap.trace.TraceFields.timestamp(r)?.let { io.github.vipemee.hopmap.days.FixParser.parseTime(it) } ?: continue
+                val u = io.github.vipemee.hopmap.trace.TraceFields.replacedTimestamp(r)?.let { io.github.vipemee.hopmap.days.FixParser.parseTime(it) } ?: t
+                pts.add(Pt(i, t, Math.max(t, u)))
+            }
+            pts.sortBy { it.t } // stable: equal times keep the order they are drawn in
+            MomentIndex(td, IntArray(pts.size) { pts[it].row }, LongArray(pts.size) { pts[it].t }, LongArray(pts.size) { pts[it].until })
+        }
+        momentIndex = built
+        return built
+    }
+
+    /** The "Find a moment" action: date picker, then time picker, both limited to the period shown. */
+    private fun findMoment() {
+        if (!traceMode) return
+        uiScope.launch {
+            val idx = momentIndexFor(traceData)
+            if (idx.times.isEmpty()) { Toast.makeText(this@MapActivity, R.string.find_moment_empty, Toast.LENGTH_LONG).show(); return@launch }
+            val b = io.github.vipemee.hopmap.trace.MomentFinder.Bounds(idx.times.first(), Math.max(idx.times.last(), idx.stayUntil.max()), java.time.ZoneId.systemDefault()) // a still period reaches to its replaced time
+            val constraints = com.google.android.material.datepicker.CalendarConstraints.Builder()
+                .setStart(b.firstUtcDayMs).setEnd(b.lastUtcDayMs).setOpenAt(b.lastUtcDayMs)
+                .setValidator(com.google.android.material.datepicker.CompositeDateValidator.allOf(listOf(
+                    com.google.android.material.datepicker.DateValidatorPointForward.from(b.firstUtcDayMs),
+                    com.google.android.material.datepicker.DateValidatorPointBackward.before(b.lastUtcDayMs + 1),
+                ))).build()
+            val picker = com.google.android.material.datepicker.MaterialDatePicker.Builder.datePicker()
+                .setTitleText(R.string.find_moment_pick_date).setSelection(b.lastUtcDayMs).setCalendarConstraints(constraints).build()
+            picker.addOnPositiveButtonClickListener { sel -> pickMomentTime(b, idx, b.dateOfPicker(sel)) }
+            picker.show(supportFragmentManager, "find_moment_date")
+        }
+    }
+
+    private fun pickMomentTime(b: io.github.vipemee.hopmap.trace.MomentFinder.Bounds, idx: MomentIndex, date: java.time.LocalDate) {
+        val proposal = when (date) { b.lastDate -> b.latestTime(date); b.firstDate -> b.earliestTime(date); else -> java.time.LocalTime.NOON }
+        val is24 = android.text.format.DateFormat.is24HourFormat(this)
+        val tp = com.google.android.material.timepicker.MaterialTimePicker.Builder()
+            .setTimeFormat(if (is24) com.google.android.material.timepicker.TimeFormat.CLOCK_24H else com.google.android.material.timepicker.TimeFormat.CLOCK_12H)
+            .setHour(proposal.hour).setMinute(proposal.minute).setTitleText(R.string.find_moment_pick_time).build()
+        tp.addOnPositiveButtonClickListener {
+            val ms = b.instant(date, java.time.LocalTime.of(tp.hour, tp.minute))
+            if (!b.containsMinute(ms)) {
+                // Refused with a plain message, and the picker comes back.
+                val from = b.earliestTime(date).withSecond(0).withNano(0); val to = b.latestTime(date).withSecond(0).withNano(0)
+                Toast.makeText(this, getString(R.string.find_moment_outside, from.toString(), to.toString()), Toast.LENGTH_LONG).show()
+                pickMomentTime(b, idx, date)
+            } else showMoment(idx, ms, date, b.zone)
+        }
+        tp.show(supportFragmentManager, "find_moment_time")
+    }
+
+    /** Centres on the closest recorded point, opens its popup and says how far it is from what was asked; in a gap shows both sides. */
+    private fun showMoment(idx: MomentIndex, requestedMs: Long, date: java.time.LocalDate, zone: java.time.ZoneId) {
+        val m = map ?: return
+        uiScope.launch {
+            val gapMs = withContext(Dispatchers.IO) { SecureStore.loadTraceStayMinMs(this@MapActivity) }
+            val r = io.github.vipemee.hopmap.trace.MomentFinder.find(idx.times, requestedMs, gapMs,
+                flaggedGapBefore = { k -> traceData.rows[idx.rowIdx[k]].contains("\"gap_reason\":\"") },
+                stayUntil = { k -> idx.stayUntil[k] }) ?: return@launch
+            val row = idx.rowIdx[r.index]
+            binding.seekTrace.progress = row
+            highlightTracePoint(row)
+            val ll = traceData.feature(row)?.optJSONObject("geometry")?.optJSONArray("coordinates")?.let { LatLng(it.getDouble(1), it.getDouble(0)) }
+            if (ll != null) m.animateCamera(CameraUpdateFactory.newLatLngZoom(ll, Math.max(m.cameraPosition.zoom, 15.0)))
+            highlightMarker?.let { m.selectMarker(it) }
+            fun clock(ms: Long) = io.github.vipemee.hopmap.days.DayText.time(ms, zone)
+            fun dayOf(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
+            val lines = ArrayList<String>()
+            // In a still period the point stands for the whole span: the stay line says it, a distance in time would mislead.
+            if (!r.inStay) lines += when {
+                r.exact -> getString(R.string.find_moment_exact)
+                r.offsetMs < 0 -> getString(R.string.find_moment_before, io.github.vipemee.hopmap.days.DayText.duration(-r.offsetMs / 1000))
+                else -> getString(R.string.find_moment_after, io.github.vipemee.hopmap.days.DayText.duration(r.offsetMs / 1000))
+            }
+            val props = traceData.feature(row)?.optJSONObject("properties")
+            when (props?.optString("movement", "")) {
+                "walking" -> R.string.find_moment_act_walking
+                "vehicle" -> R.string.find_moment_act_vehicle
+                "stopped" -> R.string.find_moment_act_stopped
+                else -> null
+            }?.let { lines += getString(R.string.find_moment_activity, getString(it)) }
+            if (r.inStay) lines += getString(R.string.find_moment_still, clock(idx.times[r.index]), clock(idx.stayUntil[r.index]))
+            if (r.inGap && r.before != null && r.after != null) {
+                lines += getString(R.string.find_moment_gap, clock(idx.times[r.before]), r.before + 1, clock(idx.times[r.after]), r.after + 1)
+                val afterProps = traceData.feature(idx.rowIdx[r.after])?.optJSONObject("properties")
+                io.github.vipemee.hopmap.trace.TraceNotes.gapReason(afterProps)?.let { code ->
+                    val id = resources.getIdentifier(io.github.vipemee.hopmap.trace.TraceNotes.gapReasonKey(code), "string", packageName)
+                    if (id != 0) lines += getString(R.string.trace_gap_reason, getString(id))
+                }
+                // The other neighbour is drawn too, so both sides of the silence can be seen.
+                val other = if (r.index == r.before) r.after else r.before
+                traceData.feature(idx.rowIdx[other])?.optJSONObject("geometry")?.optJSONArray("coordinates")?.let { c ->
+                    neighbourMarker = m.addMarker(MarkerOptions().position(LatLng(c.getDouble(1), c.getDouble(0)))
+                        .title(getString(R.string.find_moment_other_side, other + 1, clock(idx.times[other]))))
+                }
+            }
+            val firstOnDay = r.before?.let { dayOf(idx.times[it]) == date } == true || r.after?.let { dayOf(idx.times[it]) == date } == true
+            if (!firstOnDay && !r.inStay) lines += getString(R.string.find_moment_no_day)
+            binding.tvTraceTime.append("\n" + lines.joinToString("\n"))
+        }
+    }
+
     /** Timeline: a SeekBar sweeps the trace; the nearest position is highlighted. */
     private fun setupTraceTimeline(points: io.github.vipemee.hopmap.trace.TraceData) {
         // The timeline belongs to trace mode only — never leave it visible in live mode.
-        if (!traceMode || points.size == 0) {
+        if (!traceMode) {
             binding.llTracePanel.visibility = android.view.View.GONE
             return
         }
+        if (points.size == 0) {
+            // U8-4: an empty period keeps the panel, with the action disabled and the reason.
+            binding.llTracePanel.visibility = android.view.View.VISIBLE
+            binding.seekTrace.visibility = android.view.View.GONE
+            binding.btnFindMoment.isEnabled = false
+            binding.tvTraceTime.text = getString(R.string.find_moment_empty)
+            return
+        }
+        binding.seekTrace.visibility = android.view.View.VISIBLE
+        binding.btnFindMoment.isEnabled = true
         binding.llTracePanel.visibility = android.view.View.VISIBLE
         binding.seekTrace.max = points.size - 1
         if (!seekListenerRegistered) {
@@ -1396,6 +1526,8 @@ class MapActivity : AppCompatActivity() {
         val accLabel = if (acc != null) String.format(Locale.US, "±%.0f m", acc) else null
         highlightMarker?.let { m.removeMarker(it) }
         highlightPolygon?.let { m.removePolygon(it) }
+        neighbourMarker?.let { m.removeMarker(it) }
+        neighbourMarker = null
         highlightMarker = m.addMarker(
             MarkerOptions()
                 .position(ll)
