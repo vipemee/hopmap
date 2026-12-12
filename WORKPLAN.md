@@ -241,6 +241,51 @@ Source: the owner used beta29 for 3 days (Dec 9 to 11, Fairphone 6) and exported
 
 ---
 
+# PRIORITY 0b - Bugs found in the beta30 / dev8 logs (owner exports 2026-12-12, analysed by the manager)
+
+Evidence (counts, times and sizes only; no coordinates; local times, UTC+1).
+
+## B1. A damaged history day file on the server blocks all uploads for hours, and the app calls it "no network" (BETA PHONE, beta30)
+- **Symptom (owner):** the status says "the phone had no network from 12:26"; the owner lost network at most 15-30 min; the message is still there hours later.
+- **Findings:**
+  - The server copy of `hist/2026-12-12.bin` is exactly 98,304 bytes (96 KiB) and is cut in the middle of its JSON: all 312 GETs of it in the log return `200 (98304 bytes)`; the hourly counters show 121 GETs = 11.9 MB in one hour, 98,304 bytes each. Parsing fails at character 98,304 ("Unterminated string").
+  - Every upload slot fails (`SoloSync: hist/2026-12-12 unreadable`, `hist append conflict (attempt 1/3, 2/3)`, `UploadPacer: solo slot error (queue kept)`). The parse error is treated as a CONFLICT and retried 3 times per slot, each time downloading the whole 98 KB file: about 12 MB per hour wasted, for hours.
+  - The position queue grows without limit: 91 queued positions at 13:53, 305 at 18:27, never flushed. `PositionOutbox` logs "flush stopped (network still unavailable?)" for what is a JSON error, so the log lies.
+  - The F10 status `no_network` comes from `offlineSince`, set at the first failed slot (about 12:26, during the vehicle period 12:20-12:55, when the owner did lose network) and cleared only by a slot that completes. Because the slots then fail for another reason (damaged file), it is never cleared, although `PUT pos.bin` succeeds (204) every few minutes.
+  - How the file got cut is NOT proven: the most likely story is a whole-day-file PUT interrupted by the network loss at 12:26 and left truncated by the server. The A0-9 rule "never overwrite a day file after a GET error" is correct for a network error but leaves no way out for a corrupt file.
+- **Tasks**
+  - [ ] B1-1. Classify failures: only real connection errors (IOException: no route, timeout, reset, DNS) set `offlineSince`; any successful request to the server (including PUT pos.bin or a 304 check) clears it; a parse error of a remote file is its own class `remote_corrupt`, never "no network" and never retried 3 times.
+  - [ ] B1-2. Repair a corrupt day file without losing data: when a day file fails to parse twice with the same size (or is a strict prefix of valid JSON cut mid-string), MOVE it to `hist/<day>.corrupt-<time>.bin` (nothing destroyed), then rebuild the day file from the local filtered trace plus the queued points (the phone is the source of truth) and continue; log one clear line (class, size, action); a unit test with a truncated file at 98,304 bytes and with an interrupted PUT.
+  - [ ] B1-3. Make the small-files layout 2 (`hist/<day>/<HHMM>-<n>.bin`, create-only, no GET, never rewrites a growing file; docs/UPLOAD-LAYOUT.md) the DEFAULT for new installs and migrate the current day on update (the viewer does not read hist/, so nothing breaks; readers on the phone handle both layouts). This removes the class of problem (a whole-day file rewritten over a flaky network) and the 258 KB per-cycle rewrite seen on the dev phone (21 MB in 3 hours with the schedule off).
+  - [ ] B1-4. Backoff after a deterministic failure: 5, 10, 20, 60 minutes, reset on success; never more than one retry per slot; the position queue is flushed independently of the history append (positions and the viewer copy do not depend on the day file); a hard cap on the queue size with oldest points thinned (never silently dropped without a log line).
+  - [ ] B1-5. Honest status: a new reason code `upload_failing` ("Uploads failing since 12:26: the history file on the server is damaged; repairing" / "...: the server refused") distinct from `no_network`, in docs/STATUS-REPORT.md and the viewer wording; `no_network` only while there really is no connection; the status is recomputed after each slot.
+  - [ ] B1-6. Fix the misleading log lines (log the exception class: network vs parse vs HTTP status) and add the day-file size to the "hist append" log line.
+  - [ ] B1-7. Immediate workaround for the owner (no release needed): in the Murena Files web page, delete (or rename) `HopMap/solo/<id>/hist/2026-12-12.bin`; the next slot treats it as missing and writes the queued positions. Tomorrow's file starts clean.
+
+## B2. "Vehicle" detected while walking, hour-long, and a false parking (DEV PHONE, dev8)
+- **Symptom (owner):** vehicle detected instead of walk; the owner corrected the trip to walk.
+- **Findings (dev phone, 15:34-17:29, owner walking):**
+  - States: walking from 15:34, walking->vehicle 16:03:43, vehicle->walking 16:35:15, walking->vehicle 16:38:11, vehicle->walking 17:15:51 with a `parking_recorded` event (a false parking: the state label changed, there was no drive).
+  - The measured speed between consecutive GPS fixes in the "vehicle" hour: median 0.2-1.3 m/s per 10 minutes (walking), 145 of 160 GPS fixes within 30 m accuracy; only 4 consecutive-GPS pairs implied 3 m/s or more in the whole hour (16:05, and three within 12 s at 16:20, all with 12-24 m reported accuracy: GPS jumps, not movement).
+  - The upgrade at 16:03:43 follows a minute of poor fixes (accuracy 57-100 m, GPS and fused positions interleaved about 60 m apart, implied speeds 0 to 27 m/s).
+  - The return to walking at 16:35:15 is exactly 15 minutes after the last of those spikes (16:20:14): the F2-4 vehicle hold (15 min after the last vehicle-speed reading, applied when a cycle has no GPS speed, which is the case for every fused/network fix) keeps "vehicle" although the speed between good fixes says walking. The same hold explains the long second period (16:38-17:15), re-armed by readings the export cannot show (the phone's own `loc.speed` is not in the trace and the log does not print it).
+  - The vehicle threshold is 3 m/s (10.8 km/h), which a GPS jump or a brisk jog exceeds; `loc.speed` is used whatever the fix accuracy or provider.
+  - The correction the owner made (mode_user) is stored in the day summaries, which are not part of the diagnostic export: it cannot be seen in the files.
+- **Tasks**
+  - [ ] B2-1. Log the evidence at every movement state change and in the `movement_state` event detail: GPS speed with accuracy and provider, implied speed with the number of pairs, gap speed, hold age, candidate, steps (no coordinates). Without this the next case cannot be diagnosed.
+  - [ ] B2-2. A GPS speed counts as vehicle evidence only from a fix with accuracy at most 30 m and only when confirmed (two consecutive qualifying fixes, or the implied speed between good fixes agrees); never from fused/network fixes; a single spike never sets the hold.
+  - [ ] B2-3. The speed between good fixes overrides the hold: when at least 3 good pairs say walking speed for about 2 minutes, the hold ends at once (the hold is for GPS loss, not for contradicted evidence). Review the 15 min default with the owner's data; raise the default vehicle speed threshold (3 m/s today; proposal 4 m/s, a setting) and check the walk/jog/bike separation with the tests of D6.
+  - [ ] B2-4. Parking needs a real drive, not a state label: the drive's median moving speed at vehicle level (setting), the distance covered, and the trip guess `vehicle` (D6); a trip the owner corrects to a non-vehicle activity REMOVES the parking record derived from it, and a parking is not recorded for a trip whose guess is walk/run/bike.
+  - [ ] B2-5. Replay on the dev8 export LOCALLY (counts only): the false vehicle periods 16:03-16:35 and 16:38-17:15 and the false parking must disappear; the real vehicle periods of the beta export (12:20-12:55, 13:01-13:11, 13:17-13:33) must still be detected (check the speed between good fixes for them first; report the numbers).
+  - [ ] B2-6. Include the day summaries in the diagnostic export (a `days` block: dates, trips with mode_guess, confidence, mode_user, distances, durations; no coordinates) so that corrections can be seen in the next export; update the export format note.
+  - [ ] B2-7. D6-5 (merge walk/vehicle/walk after the owner corrects the middle trip to walk) stays as planned.
+
+## B3. Smaller observations (no task unless noted)
+- Beta phone hour: 28 location cycles, 46 alarm wakes in 59 minutes (stopped 43 min, walking 16 min): the wakes include upload slots and the exact alarms while walking; to review with the F3 numbers once B1 is fixed (retries were part of the load).
+- Dev phone with the schedule switch OFF: 153 history requests and 21 MB uploaded in 3 hours (a whole-day file rewritten each cycle): another reason for B1-3 (layout 2) and for making the paced schedule the default for every install, including phones that stored the old switch as OFF (checklist d0b).
+- The beta phone's tags `exempted`/`ignored`: battery optimisation is off for HopMap there, good.
+
+---
 # PRIORITY 1 - Days, activities, parking, return route, statistics (agreed with the owner 2026-12-12)
 
 Rule for every item below: SIMPLE AND CLEAR UX. One level of information per screen, the next level only on tap; at most about 4 things visible at once; no new icon on the map except one "Car" button; no information shown without being asked for when it is not useful; plain words. Everything is computed on the phone from the filtered trace; nothing new leaves the phone except what the owner decides in D0.
