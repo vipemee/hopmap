@@ -83,6 +83,37 @@ object DayText {
         return prefix + distance(t.distanceM) + " - " + duration(t.movingS) + mean
     }
 
+    // ---- D7: Stats screen words
+
+    /** "last 30 days" (the number of days is the real one), "today" for a single day. */
+    fun statsPeriod(spanDays: Int): String = if (spanDays <= 1) "today" else "last $spanDays days"
+
+    /** Whole km/h in lists (docs/DAYS.md section 6.1: a merged percentile is exact to one bin only). */
+    fun kmh(v: Double): String = String.format(Locale.US, "%.0f km/h", v)
+
+    /** The activity of a Stats row: "Vehicle?" while every trip of it is only guessed. */
+    fun statsLabel(m: ModeStats): String = modeLabel(m.mode) + if (m.trips > 0 && m.guessedTrips >= m.trips) "?" else ""
+
+    /** Second part of a Stats row: "at least 4 h 10 - 18 km". */
+    fun statsTotals(m: ModeStats, atLeast: Boolean): String =
+        (if (atLeast) "at least " else "") + duration(m.seconds) + " - " + distance(m.metres)
+
+    /** One tap deeper: trips, mean speed while moving, typical, fast, slow. Never a maximum. */
+    fun statsDetail(m: ModeStats): String = String.format(
+        Locale.US, "Trips %d - Mean speed %.1f km/h\nTypical %s - Fast %s - Slow %s",
+        m.trips, m.meanKmh, kmh(m.typicalKmh), kmh(m.fastKmh), kmh(m.slowKmh),
+    )
+
+    fun statsSteps(mean: Long, best: Long): String = String.format(Locale.US, "mean %,d a day - best %,d", mean, best)
+
+    /** The honest-limits line: shown only when something applies. */
+    fun statsLimits(s: PeriodStats): String? {
+        val parts = ArrayList<String>()
+        if (s.gapDays > 0) parts.add((if (s.gapDays == 1) "1 day had gaps" else "${s.gapDays} days had gaps") + ", so totals are \"at least\".")
+        if (s.guessedTrips > 0) parts.add((if (s.guessedTrips == 1) "1 trip is" else "${s.guessedTrips} trips are") + " guessed: tap a trip in Days to correct it.")
+        return if (parts.isEmpty()) null else parts.joinToString(" ")
+    }
+
     fun tripSpeeds(t: Trip): String =
         String.format(Locale.US, "Typical %.0f km/h - Fast %.0f km/h - Slow %.0f km/h", t.p50Kmh, t.p95Kmh, t.p5Kmh)
 }

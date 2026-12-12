@@ -333,3 +333,45 @@ Written while building D1 to D4 on branch `d1-days`. Anything a viewer reader mu
     upload (`parking_upload_enabled`, default OFF, section 9.3) is NOT built: the setting does not exist yet and
     nothing is ever sent. The Car card can hand the coordinate to another app (a `geo:` link, the Android chooser),
     only when the owner taps "Open in another app".
+
+Written while building D6 (activity guess and correction) and D7 (Stats), branch `d6-d7`, 2026-12-12:
+
+17. ACTIVITY GUESS (D6-1). `mode_guess` is now one of `walk`, `run`, `bike`, `vehicle` (and `unknown` for a gap-only
+    trip, item 1). `confidence` (0 to 1, two decimals) is filled for every trip that has moving time and stays `null` for
+    a gap-only trip; item 2 is superseded. A trip is guessed from the TYPICAL speed (p50) and the FAST speed (p95) of its
+    histogram, the share of its moving time whose stored movement state was "vehicle", and, only when the phone has at
+    least 60 s of step data inside the trip, the step rate. Without steps the guess still works from speed alone:
+    typical speed up to 6.5 km/h is a walk; 6.5 to 11 km/h without steps is a run at confidence 0.45 (it can be a slow
+    bike: speed alone cannot tell); 11 to 30 km/h is a bike (0.55 to 0.8, lower toward the car border); a typical speed
+    of 30 km/h or more, or a fast speed (p95) of 40 km/h or more, is a vehicle (0.8 to 0.9). With steps: a step rate of
+    0.8 per second or more at a speed under 16 km/h is on foot (walk below about 6.5 km/h, run above; 0.7 to 0.9), a rate
+    under 0.3 per second means no steps (a bike at a bike pace, a crawl in a jam stays vehicle). A gap in the trip lowers
+    the confidence by 0.1, fewer than 60 s of moving time caps it at 0.4. "vehicle" stays one class: train, bus, tram and
+    car are told apart only by the owner (item 19). Every threshold is an Advanced setting (`guess_*`, with the reset
+    of the Advanced settings), none is a contract value: a viewer MUST NOT recompute the guess, it reads `mode_guess`
+    and `confidence`.
+18. NEW OPTIONAL TRIP FIELDS (D6-1), all ignorable by a reader: `steps` (steps counted inside the trip, absent without
+    step data), `step_rate` (steps per second of moving time, absent without step data), `vehicle_share` (0 to 1),
+    and `guess_fp` (a number, PHONE ONLY: it says which guess settings made the guess, so the phone can recompute a
+    stale guess from the stored evidence; it MUST NOT be uploaded). A trip stored before D6 has none of them: the phone
+    re-guesses it once from its stored speeds with `vehicle_share` taken from its old label (walk 0, vehicle 1); a day
+    that was final stays final, `rev` increases, distance and time are unchanged, only the per-mode lines can move.
+19. CORRECTION (D6-2). The owner taps the activity label of a trip (trip card or timeline row) and picks one of `walk`,
+    `run`, `bike`, `car`, `train`, `bus`, `tram`, `other_vehicle`, `other`, or "Use the app's guess" (back to
+    `mode_user` null). The change is stored in the day summary at once (`rev` + 1) and `byMode` is recomputed by
+    EFFECTIVE mode (a corrected trip leaves its guessed mode and joins the chosen one, with its histogram). The
+    original guess and its confidence stay in the trip. The phone shows "Vehicle?" for a guess and "Car" for a choice.
+    A final day is never rebuilt, so a correction on it cannot be lost; when today or yesterday is rebuilt the
+    correction is carried to the new trip with the same `start`, else to the previous trip it overlaps most (at least
+    half of the shorter one), each previous trip used once. A trip split in two keeps the correction on its first part.
+20. SPEED SAMPLES AT A CHANGE OF MODE (refines section 6.1). The interval that ends on the first point of the next mode
+    (a walk followed by a drive) counts in `moving_s` and `distance_m` of the earlier trip but is not a speed sample of
+    its histogram: it is mostly the change itself, and it would make a walk look fast.
+21. STATS (D7). Computed on the phone from the day summaries only: per effective mode the sum of `s` and `m`, the sum of
+    `trips`, the merged `hist` (section 6.1) for the typical (p50), fast and slow speeds, and `m / s` for the mean speed
+    while moving. Fast and slow are Advanced settings (`stats_fast_percentile` default 95, `stats_slow_percentile`
+    default 5); no maximum anywhere. Periods: week = the last 7 days, month = the last 30 days, all = every day of the
+    recording period; each is cut to the days since the first summary and labelled with that real number ("last 12
+    days", "today"). A period containing a day with `atLeast` shows "at least" before its times and distances and a
+    count of such days. "Guessed" = trips with `mode_user` null. Steps: mean over the days that have a value and the
+    best day; shown only if some day has steps, never "0". A viewer applies the same rules (V-D4).

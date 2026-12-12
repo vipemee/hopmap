@@ -4,6 +4,22 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 
 ## Unreleased
 
+### Activity guess, correction and Stats (D6, D7; dev build 0.1.0-beta30-dev3, branch d6-d7)
+
+New features
+- **Activity guess (D6-1).** Each trip is now guessed as walk, run, bike or vehicle (a train, bus, tram or car stay "vehicle" until you say which), from its typical and fast speed, the movement states, and, only if the phone gives steps, the step rate. It works without steps (permission not granted): speed alone says walk, fast pace, bike or vehicle, and says so with a low confidence when it cannot tell a jog from a slow bike. Steps only add evidence: steps at a foot pace mean walk or run, no steps at a bike pace mean bike. A trip with a gap or a few seconds of movement gets a lower confidence. Every threshold is an Advanced setting ("Activity guess: ...") and the existing "Reset advanced settings" resets them. Days built before this update are re-guessed once, from what is stored (no trace read; time and distance unchanged); changing a threshold re-guesses the days at the next opening of Days or Stats.
+- **One-tap correction (D6-2).** Tap the activity label of a trip (on the trip card, where it is underlined, or in the day timeline) and choose Walk, Run, Bike, Car, Train, Bus, Tram, Other vehicle or Other ("Use the app's guess" takes it back). The card and the rows then say "Car" instead of "Vehicle?". The choice counts in every statistic and in the GPX track name; the original guess stays stored. It is kept when today or yesterday is rebuilt (matched by the trip's start time, else by the largest overlap), and a finished day is never rebuilt.
+- **Stats screen (D7).** Menu "Stats": Week, Month or All (the whole recording period), under it "Last 12 days" with the real number of days. One row per activity with time and distance and a thin bar for its share; tap a row for trips, mean speed while moving, typical, fast (95th percentile) and slow (5th percentile) speed. A "Steps" row (daily mean and best day) only if a day has steps. Days with a gap make the totals "at least" and are counted; the number of guessed trips is shown. Never the single maximum speed. Read-only, computed on the phone from the day summaries (histograms merged bin by bin, exact to 1 km/h), nothing sent. Fast and slow percentiles are Advanced settings.
+
+Improvements
+- A walk followed by a drive is no longer "fast": the interval that ends on the first point of the next mode counts as time and distance but not as a speed sample.
+- Contract notes for the viewer: `docs/DAYS.md` section 12 items 17 to 21 (guess, new optional trip fields `step_rate`, `vehicle_share`, phone-only `guess_fp`, correction rules, stats rules).
+
+Tests
+- 19 new JVM tests: `ActivityGuessTest` (11: walk 1.4 m/s with and without steps, jog, bike 5 m/s without steps, a car with a traffic jam, a train with a GPS gap, slow bike versus fast walk, settings change the guess, re-guess of stored trips, correction survives rebuilds and moves the totals, correction follows a moved or split trip) and `StatsTest` (8: merged percentiles over a synthetic month against the exact percentile of the raw samples, tolerance 1.0 km/h; slow never 0 and no maximum field; week/month/all labels; corrections in the totals; "at least"; steps mean and best; empty). Whole suite passes.
+- Replay on the owner's export, locally, counts only (no coordinates left the machine): 2,708 filtered points, 3 days, 13 trips, no gaps and no step values in that export (it predates the permission). Guessed: 9 vehicle, 3 walk, 1 bike, 0 run; all 13 with confidence 0.7 or more (the export has no gaps and no very short trips). Compared with the old two-class label, 2 trips whose stored state said "walking" were fast enough to be called vehicle. How many of these 13 the owner would correct is unknown until the owner looks (checklist act1).
+- Not seen on the dev phone: it was locked (the Days, activity picker and Stats screens were not looked at).
+
 ### Steps permission and "Where is my car" (D2-3, D5; dev build 0.1.0-beta30-dev2, branch d5-parking)
 
 Fixes

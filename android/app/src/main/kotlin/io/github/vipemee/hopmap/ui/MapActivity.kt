@@ -468,6 +468,10 @@ class MapActivity : AppCompatActivity() {
                 startActivity(Intent(this, DaysActivity::class.java))
                 true
             }
+            R.id.action_stats -> {
+                startActivity(Intent(this, StatsActivity::class.java))
+                true
+            }
             R.id.action_help -> {
                 showGuidedTour()
                 true

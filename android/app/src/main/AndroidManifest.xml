@@ -41,6 +41,11 @@
             android:name=".ui.DaysActivity"
             android:exported="false"
             android:parentActivityName=".ui.MapActivity" />
+        <!-- D7: statistics over the recording period (read-only, from the day summaries, no permission). -->
+        <activity
+            android:name=".ui.StatsActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MapActivity" />
         <activity
             android:name=".ui.DayActivity"
             android:exported="false"

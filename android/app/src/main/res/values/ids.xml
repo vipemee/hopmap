@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="stats_btn_week" type="id" />
+    <item name="stats_btn_month" type="id" />
+    <item name="stats_btn_all" type="id" />
+</resources>

@@ -162,3 +162,16 @@ Car, Train, Bus, Tram, Other vehicle, Other, Week, Month, All, Typical, Fast, Sl
 3. Stats: are Week / Month / All the right selectors (no custom dates)?
 4. Day row: show steps on the same line, or only inside the day?
 5. Is "Car" the right label for the one map button (otherwise "Parking")?
+
+## As built (D6, D7; the wording is still a proposal)
+
+- Change activity (D6-2): there is NO "Change activity" button. The activity label itself is the control: on the trip card
+  it is underlined, in a timeline row the label is its own touch target. A tap opens the list (Walk, Run, Bike, Car,
+  Train, Bus, Tram, Other vehicle, Other, and "Use the app's guess" once a choice was made). The card and the rows then
+  say "Car" instead of "Vehicle?".
+- Stats (D7-1): Week / Month / All as three buttons; under them one bold line "Last 12 days" (the real number of days,
+  or "Today"), then, only if it applies, one muted line ("2 days had gaps, so totals are "at least". 5 trips are
+  guessed: tap a trip in Days to correct it."). One row per activity: label and "4 h 10 - 18 km" on one line, a thin
+  plain bar under it (share of the moving time, no axis, no number). A tap opens the detail in place: "Trips 12 - Mean
+  speed 4.8 km/h" and "Typical 5 km/h - Fast 6 km/h - Slow 3 km/h" (whole km/h, one level, no further tap for the slow
+  figure). A "Steps" row appears only when a day has steps. No chart besides the bar; no maximum.
