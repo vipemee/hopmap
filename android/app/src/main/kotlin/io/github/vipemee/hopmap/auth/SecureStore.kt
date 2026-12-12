@@ -2036,6 +2036,10 @@ object SecureStore {
     /** Clears the active group session (leave/delete group). */
     fun clearGroupSession(context: Context) {
         try {
+            // U7-1: the animal table and the hidden phones of the group go with it; the "no group" table is never fed from a group.
+            loadGroupSession(context)?.groupId?.lowercase()?.let { g ->
+                prefs(context).edit().remove("member_styles_$g").remove("hidden_devices_$g").apply()
+            }
             prefs(context).edit()
                 .remove(KEY_GROUP_SERVER)
                 .remove(KEY_GROUP_ID)

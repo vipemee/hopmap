@@ -1502,11 +1502,7 @@ class MapActivity : AppCompatActivity() {
                 val p = f.optJSONObject("properties")
                 val hash = p?.optString("_login_hash", "")?.ifEmpty { null }
                 val sender = p?.optString("_sender", "")?.ifEmpty { null }
-                val key = when {
-                    hash == null -> "pt:$i"
-                    hash == ownLoginHash -> "own:" + (if (sender == null || sender.equals(ownMemberId, ignoreCase = true)) "self" else sender)
-                    else -> hash
-                }
+                val key = StyleKeys.keyOf(hash, sender, ownLoginHash, ownMemberId, SecureStore.loadGroupSession(this) == null, i)
                 val ts = io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(f.toString())
                 val prev = newestByUser[key]
                 if (prev == null || ts >= io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(points.optJSONObject(prev).toString())) {
@@ -1521,11 +1517,9 @@ class MapActivity : AppCompatActivity() {
             hiddenDevices = SecureStore.loadHiddenDevices(this, gid)
             val density = resources.displayMetrics.density
             for ((userKey, i) in newestByUser.entries.sortedBy { it.value }) {
-                val styleKey = if (userKey.startsWith("pt:")) "pt" else userKey
-                var styleIdx = styles[styleKey]
-                if (styleIdx == null) {
-                    styleIdx = if (styleKey == "own:self") 0
-                    else (0 until AnimalStyles.STYLES.size).firstOrNull { it !in styles.values } ?: (styles.size % AnimalStyles.STYLES.size)
+                val styleKey = StyleKeys.styleKeyOf(userKey)
+                val styleIdx = StyleKeys.styleFor(styleKey, styles, gid.isEmpty(), AnimalStyles.STYLES.size)
+                if (styles[styleKey] != styleIdx) {
                     styles[styleKey] = styleIdx
                     stylesChanged = true
                 }

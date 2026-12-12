@@ -4,6 +4,9 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 
 ## Unreleased
 
+### My own marker in solo mode (U7-1; dev build 0.1.0-beta30-dev12, branch b1-b2-fixes)
+- Without a group, your own phone is always the green frog, even when you tested groups before (it used to take the first free animal of a list that kept leftovers of old groups). Leaving or deleting a group now also removes that group's animal table.
+
 ### Battery: motion triggers, connection errors, fix wait, old switch (B3; dev build 0.1.0-beta30-dev11, branch b1-b2-fixes)
 - The "significant motion" sensor could fire about 100 times an hour and each firing pulled a recording cycle forward. Now only one firing per 3 minutes (Settings, Advanced) may do that; the others are counted, and one that came during the wait is delivered when it ends, so a real start of movement still gets its cycle.
 - After a real connection error the app waits 1, 2, 5, then 15 minutes (Advanced) before the next upload slot, instead of trying every slot: no request, no radio. It ends at the first answer from a server or when Android reports a network again.

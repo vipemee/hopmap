@@ -1,0 +1,28 @@
+package io.github.vipemee.hopmap.ui
+
+/**
+ * U7-1: which animal a point on the map gets. Pure, tested.
+ * - In solo mode (no group) the only point is MY OWN phone: it has no login hash, and used to be keyed "pt:<n>" and given the first
+ *   free style of the stored list, which kept leftovers of earlier group tests (a blue tadpole instead of the frog). It is now
+ *   "own:self" and always style 0 (the frog), whatever the stored list says.
+ * - A point without a hash INSIDE a group stays "pt".
+ */
+object StyleKeys {
+    const val SELF = "own:self"
+
+    /** The key of the point [i]; [solo] = there is no group session. */
+    fun keyOf(hash: String?, sender: String?, ownLoginHash: String?, ownMemberId: String?, solo: Boolean, i: Int): String = when {
+        hash == null -> if (solo) SELF else "pt:$i"
+        hash == ownLoginHash -> "own:" + (if (sender == null || sender.equals(ownMemberId, ignoreCase = true)) "self" else sender)
+        else -> hash
+    }
+
+    fun styleKeyOf(userKey: String): String = if (userKey.startsWith("pt:")) "pt" else userKey
+
+    /** The style index for [styleKey]: the stored one, but my own phone in SOLO mode is always 0; else the first free one. */
+    fun styleFor(styleKey: String, stored: Map<String, Int>, solo: Boolean, count: Int): Int {
+        if (styleKey == SELF && (solo || stored[styleKey] == null)) return 0
+        stored[styleKey]?.let { return it }
+        return (0 until count).firstOrNull { it !in stored.values } ?: (stored.size % count)
+    }
+}
