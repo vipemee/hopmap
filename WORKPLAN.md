@@ -371,6 +371,40 @@ Rule: any task that can take longer than about 0.4 s must show that it is workin
 
 ---
 
+# PRIORITY 1b - Navigation hub, calendar of days, activity colours, steps on the map (owner request 2026-12-12)
+
+Owner request: instead of the 3-dot menu, TWO screens: (1) the conventional Map (live position and group positions); (2) a card layout where the owner chooses Trace, Days, Stats. In Days, a CALENDAR view: for each day, coloured dots per activity, the SIZE relative to the duration, all trips of the same activity grouped into one dot; the same colour for the same activity in every display; think colour-blind. Steps: tell users which permission and why; show the current step count discreetly on the map. Manager opinion: agree; the points below are the manager's proposals (marked PROPOSAL) for the owner to confirm later. UX rule unchanged: simple, clear, one level per screen.
+
+## U1. Two screens: Map and Journal
+- [ ] U1-1. UX spec first (update docs/DAYS-UX.md with sketches, before coding): Map screen unchanged in purpose (live position, group, parking icon, status sentence), Journal screen = three cards (Trace, Days, Stats), each with ONE live preview line (PROPOSAL: Trace "Last 24 h, 12.3 km"; Days "Today: 3.2 km, 4,210 steps"; Stats "Last 7 days: 18 h on foot"), big touch targets, nothing else.
+- [ ] U1-2. Navigation (PROPOSAL): a small bottom bar with two entries, Map and Journal; Map is the launch screen; the map's floating buttons move above the bar; the system Back returns Journal -> Map -> exit; Days and Stats are removed from the overflow menu (Settings, Help, About, Account, Group stay where they are); "My trace" leaves the map's button row and lives in the Trace card (it opens the Map with the trace layer on; one fewer icon on the map).
+- [ ] U1-3. Deep links: from the steps chip, the parking card, the notification-free entry points (the "Walk back" arrow screen and GPX share return to where they came from); the Journal remembers the last selected card.
+- [ ] U1-4. Accessibility and layout checks on the dev phone (UI dump): touch targets, TalkBack names for the bar and the cards, landscape, large font; no new permission.
+
+## U2. Calendar view in Days
+- [ ] U2-1. Month grid replaces the Days list (the list is removed; the timeline of one day stays): swipe or arrows between months; weekday order from the locale; today ringed; days outside the recording period greyed; days with data show dots, days with data but no trip show a small hollow ring (PROPOSAL: so that "stayed at one place" is not confused with "no data").
+- [ ] U2-2. Dot rules: one dot per activity family per day (all trips of that family grouped); AREA proportional to the total duration (diameter = about 6 dp + 12 dp x sqrt(min(duration, 3 h) / 3 h)); minimum size for a trip of at least 1 min; at most 6 dots per cell, each activity in a FIXED SLOT of the cell (so it can be read by position, not only by colour); no text in the cell besides the date.
+- [ ] U2-3. Selecting a day shows a small card under the grid (distance, time in transit, steps if any, the dots with their names and durations), a second tap (or the card) opens the day timeline of D3; a legend row (the families with their colours) under the calendar, collapsed by default after the first use (PROPOSAL).
+- [ ] U2-4. Accessibility: each cell has a content description ("12 December: walk 1 h 10, car 25 min, 8,412 steps"); TalkBack and keyboard navigation work; unit tests for the dot sizing, grouping, slot order and the month layout (month starts, 28 to 31 days, DST days).
+
+## U3. One colour palette for the activities (shared with the viewer)
+- [ ] U3-1. A single source `ActivityStyle` (colour for light and dark theme, label, fixed slot order, family) used by EVERY display: calendar dots, day timeline rows, trip card, Stats bars, the activity picker, the optional coloured trace on the map (a setting, default off), GPX names unaffected.
+- [ ] U3-2. PROPOSAL, six families on the Okabe-Ito colour-blind-safe palette: Walk = bluish green (#009E73), Run = vermillion (#D55E00), Bike = blue (#0072B2), Car = orange (#E69F00), Public transport (train, bus, tram) = reddish purple (#CC79A7), Other = grey. The stats rows keep the exact activity names (car, train, bus...) with the family colour. Light and dark variants chosen so each dot has at least 3:1 contrast against its background; unit tests: contrast per theme, and a colour-vision-deficiency simulation (deuteranopia, protanopia, tritanopia) checking that every pair of the six stays distinguishable (a minimum colour distance written in the test); the fixed slot and the legend are the second cue besides colour.
+- [ ] U3-3. Write the palette table (names, hex, slot, family mapping of the nine activities) in docs/DAYS.md so the viewer uses the same values.
+
+## U4. Steps: permission information and discreet count on the map
+- [ ] U4-1. The permission is Android's "Physical activity" (`ACTIVITY_RECOGNITION`). Say it plainly everywhere the owner or a user can meet it: the explanation shown before the system dialog (exists; re-check the wording: used only for the step count, stored on the phone, sent to the desktop viewer only inside the day summaries and only if that switch is on, never to a third party), the Help guided tour, About and the privacy notes in the docs/README, the F-Droid description text; no nagging (asked from the Days/Journal line and the Settings row only).
+- [ ] U4-2. A discreet steps chip on the Map (PROPOSAL: small, muted, semi-transparent, top-left under the toolbar, e.g. "4,210 steps"): shown only when the permission is granted and the day has steps; the value is today's stored total plus the live counter delta; the live listener is registered ONLY while the Map is visible (no background cost); tap = open today in Days; a setting "Show steps on the map" (default on when the permission is granted); nothing shown when refused (no "0 steps").
+- [ ] U4-3. Tests: today's total across midnight and a reboot (the counter resets), chip hidden without permission, no listener when the map is not visible (a unit test on the registration lifecycle where possible, a log line plus on-device check otherwise).
+
+## U5. Viewer parity (viewer WORKPLAN V-U1..)
+- [ ] U5-1. The viewer's Days tab gets the same month calendar with the same dots, slots, sizes and colours (values from the palette table of U3-3), the day card and the timeline; its Stats uses the same family colours; the steps total appears in the day card only (no chip needed on the desktop map).
+
+## U6. Docs and checks
+- [ ] U6-1. docs/DAYS-UX.md rewritten for the two-screen layout and the calendar (sketches), WHATSNEW.md entries, owner tests in the checklist (find Journal, open each card, calendar dots read correctly, colours with a colour-blind simulator or the owner's own eyes, steps permission flow, steps chip).
+- [ ] U6-2. Sequence: U3 (palette) and U1-1 (spec) first, then U1 and U2, then U4, then U5 on the viewer once the palette table is merged.
+
+---
 # PART A — FindMe Android app
 
 ## A0. P0 fixes — stability ("App not responding"), data loss
