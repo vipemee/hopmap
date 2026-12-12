@@ -52,6 +52,10 @@ class Trip(
     val vehicleShare: Double? = null,
     /** D6: fingerprint of the guess settings the guess was made with (phone only, never uploaded). */
     val guessFp: Int? = null,
+    /** D6-5: how many stored trips this one stands for (1 = a single trip; only written when above 1). */
+    val parts: Int = 1,
+    /** D6-5: ids of the stored trips merged into this one (empty for a single trip); phone only, never uploaded. */
+    val partIds: List<Long> = emptyList(),
 ) {
     /** The effective mode (contract section 2): the owner's correction if any, else the guess. */
     val mode: String get() = modeUser ?: modeGuess
@@ -76,12 +80,13 @@ class Trip(
         .also { if (stepRate != null) it.put("step_rate", stepRate) }
         .also { if (vehicleShare != null) it.put("vehicle_share", vehicleShare) }
         .also { if (guessFp != null) it.put("guess_fp", guessFp) }
+        .also { if (parts > 1) it.put("parts", parts) }
         .put("gaps", JSONArray().also { a -> gaps.forEach { a.put(it.toJson()) } })
 
-    fun withModeUser(m: String?) = Trip(id, start, end, modeGuess, confidence, m, distanceM, movingS, meanKmh, p5Kmh, p50Kmh, p95Kmh, hist, steps, gaps, stepRate, vehicleShare, guessFp)
+    fun withModeUser(m: String?) = Trip(id, start, end, modeGuess, confidence, m, distanceM, movingS, meanKmh, p5Kmh, p50Kmh, p95Kmh, hist, steps, gaps, stepRate, vehicleShare, guessFp, parts, partIds)
 
     /** A new guess; the owner's correction and everything else stay. */
-    fun withGuess(mode: String, conf: Double, fp: Int) = Trip(id, start, end, mode, conf, modeUser, distanceM, movingS, meanKmh, p5Kmh, p50Kmh, p95Kmh, hist, steps, gaps, stepRate, vehicleShare, fp)
+    fun withGuess(mode: String, conf: Double, fp: Int) = Trip(id, start, end, mode, conf, modeUser, distanceM, movingS, meanKmh, p5Kmh, p50Kmh, p95Kmh, hist, steps, gaps, stepRate, vehicleShare, fp, parts, partIds)
 
     companion object {
         fun fromJson(o: JSONObject) = Trip(
@@ -98,6 +103,7 @@ class Trip(
             stepRate = if (o.has("step_rate") && !o.isNull("step_rate")) o.optDouble("step_rate") else null,
             vehicleShare = if (o.has("vehicle_share") && !o.isNull("vehicle_share")) o.optDouble("vehicle_share") else null,
             guessFp = if (o.has("guess_fp") && !o.isNull("guess_fp")) o.optInt("guess_fp") else null,
+            parts = o.optInt("parts", 1).coerceAtLeast(1),
         )
     }
 }
@@ -132,6 +138,12 @@ class DaySummary(
             .put("stays", JSONArray().also { a -> stays.forEach { a.put(it.toJson()) } })
             .put("trips", JSONArray().also { a -> trips.forEach { a.put(it.toJson()) } })
             .also { if (empty) it.put("empty", true) }
+    }
+
+    /** D6-5: the same day with consecutive trips of the same effective activity shown as one (the stored trips are untouched). */
+    fun merged(tolMs: Long): DaySummary {
+        val m = TripMerge.merge(trips, stays, tolMs)
+        return if (m.size == trips.size) this else DaySummary(date, tzOffsetMin, rev, builtAt, final, atLeast, steps, totals, byMode, stays, m, empty)
     }
 
     fun withSteps(n: Long?) = DaySummary(date, tzOffsetMin, rev, builtAt, final, atLeast, n, totals, byMode, stays, trips, empty)

@@ -2,6 +2,11 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## Unreleased (vs 0.1.0-beta31; dev build 0.1.0-beta31-dev1, branch p1c-batch)
+
+### Trips merged after a correction (D6-5)
+- When you correct a trip so that it has the same activity as its neighbours (walk, drive, walk; the drive corrected to "Walk"), the three become ONE walk trip: one row in the day, one in the statistics, one GPX track, one "Go back this way" path. Nothing recorded is changed: "Use the app's guess" splits them again. Not merged: a stay or a flagged gap between them, or a change of day. The trip card says how many were merged; the activity you pick applies to all of them. Contract: docs/DAYS.md section 12 item 32 (optional `parts`, the viewer shows what it receives and never merges). Checked by unit tests only (TripMergeTest, 10 tests); not yet seen on the phone.
+
 ## 0.1.0-beta31 (vs 0.1.0-beta30)
 
 ### My own marker in solo mode (U7-1; dev build 0.1.0-beta30-dev12, branch b1-b2-fixes)

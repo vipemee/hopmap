@@ -96,7 +96,8 @@ Trip: `id` = `start` (unique within the phone). `confidence` 0 to 1 (two decimal
 pauses excluded). `mean_kmh` = `distance_m` / `moving_s` (section 6.2). `p5_kmh`, `p50_kmh`, `p95_kmh` are the
 slow, typical and fast speed of that trip (section 6.1); there is NO maximum field and a reader MUST NOT compute or
 show a single maximum. `hist` is the trip's own histogram (kept on the phone; not in the upload file, section 9).
-`steps` optional. `gaps` lists the flagged gaps INSIDE the trip: a gap is never silently merged; a trip with a gap
+`steps` optional. `parts` optional (absent = 1): the number of recorded trips this trip stands for after a correction merged
+them (section 12 item 32); a viewer displays the trip it receives and NEVER merges trips itself. `gaps` lists the flagged gaps INSIDE the trip: a gap is never silently merged; a trip with a gap
 is `partial` for display ("at least" distance and duration). Distance is the sum over continuous parts only, the
 straight line over a gap is never counted.
 
@@ -444,3 +445,22 @@ Written while building the upload (FX-D, owner decision q7 = yes), branch `p1-fi
     The Settings text says "best effort". A reader that finds the file gone shows nothing (V-D3, V-D6).
 31. COUNTERS. Requests are counted by kind in the usage statistics (`PUT:days`, `PUT:parking`, `DELETE:days`...), and in the
     daily upload line as `days` and `parking` (bytes out, number of requests).
+
+Written while building D6-5 (merge after a correction), branch `p1c-batch`, 2026-12-12:
+
+32. MERGED TRIPS (D6-5). Two CONSECUTIVE trips of the same day summary are shown, counted and uploaded as ONE trip when
+    (a) their EFFECTIVE modes are equal (`mode_user`, else `mode_guess`, after any correction), (b) no stay lies between them,
+    no flagged gap lies at the junction (a gap-only trip is never merged) and the silence between the end of the first and the
+    start of the second is at most `day_stay_min_s` (the same setting as the pause rule, default 300 s), and (c) they are in the
+    same day summary (a trip is never merged across midnight: a trip belongs to the day it starts in). A whole run is merged
+    (walk, vehicle corrected to walk, walk = ONE trip), and merging is recomputed from the stored trips every time, so setting
+    the correction back splits them again. NOTHING stored is changed: the phone keeps the recorded trips, each with its own
+    guess and its own `mode_user` (so the correction is carried through the rebuilds of today and yesterday exactly as before,
+    item 19). The merged trip is a view: `id` and `start` of the first part, `end` of the last, `distance_m` and `moving_s`
+    summed, `hist` merged (so `p5_kmh`, `p50_kmh`, `p95_kmh` and `mean_kmh` come from the merged data), `steps` summed,
+    `gaps` the union, `confidence` the lowest one, `mode_user` set when any part was corrected (else null and the guess),
+    and the optional `parts` (number of recorded trips, above 1 only). `byMode` counts the merged trip ONCE. A tap on the
+    activity label of a merged trip changes every part (each keyed by its own start). The trip card says "N trips of the same
+    activity shown as one". One timeline row, one GPX track (the filtered points between the merged start and end), one
+    "Go back this way" path. The upload (section 9) carries the merged trips. VIEWER: display the trips as received, show
+    `parts` if you want a hint, never merge and never split.

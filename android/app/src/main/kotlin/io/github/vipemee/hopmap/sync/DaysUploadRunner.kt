@@ -55,7 +55,7 @@ object DaysUploadRunner {
                 DaysRepository.refresh(context, store, nowMs) // the days are otherwise rebuilt only when a screen opens
                 SecureStore.saveDaysUploadRefreshedAt(context, nowMs)
             }
-            val days = if (s.daysEnabled) DaysRepository.loadSummaries(store) else emptyList()
+            val days = if (s.daysEnabled) DaysRepository.loadSummaries(store, DaysRepository.mergeTolMs(context)) else emptyList()
             val parking = if (s.parkingEnabled) ParkingRecorder.latest(context) else null
             val r = DaysUpload.sync(solo.webdav, solo.credentials, solo.rootUrl, pass, s, days, parking, st, nowMs)
             SecureStore.saveDaysUploadState(context, r.state.toJson())

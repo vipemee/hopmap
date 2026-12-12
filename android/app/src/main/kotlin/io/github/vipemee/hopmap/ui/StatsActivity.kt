@@ -73,12 +73,12 @@ class StatsActivity : AppCompatActivity() {
         super.onResume()
         uiScope.launch {
             val store = withContext(Dispatchers.IO) { SecureStore.daysStore(this@StatsActivity) }
-            summaries = withContext(Dispatchers.IO) { DaysRepository.loadSummaries(store) }
+            summaries = withContext(Dispatchers.IO) { DaysRepository.loadSummaries(store, DaysRepository.mergeTolMs(this@StatsActivity)) }
             render()
             // Bring today and yesterday up to date like the Days screen does, then show the result.
             val written = withContext(Dispatchers.IO) { DaysRepository.refresh(this@StatsActivity, store) }
             if (written > 0) {
-                summaries = withContext(Dispatchers.IO) { DaysRepository.loadSummaries(store) }
+                summaries = withContext(Dispatchers.IO) { DaysRepository.loadSummaries(store, DaysRepository.mergeTolMs(this@StatsActivity)) }
                 render()
             }
         }

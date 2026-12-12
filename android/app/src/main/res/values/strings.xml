@@ -140,6 +140,7 @@
     <string name="day_nothing">Nothing recorded this day.</string>
     <string name="trip_show_map">Show on map</string>
     <string name="trip_export_gpx">Export GPX</string>
+    <string name="trip_merged">%d trips of the same activity shown as one</string>
     <string name="day_export_gpx">Export this day as GPX</string>
     <string name="gpx_nothing">Nothing to export: this part has no recorded points.</string>
     <string name="gpx_parts">Exported in %1$d parts (there is a gap in the recording).</string>

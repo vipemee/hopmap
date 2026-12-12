@@ -94,13 +94,13 @@ class DaysActivity : AppCompatActivity() {
             val synthetic = io.github.vipemee.hopmap.trace.TraceBench.useBench
             supportActionBar?.subtitle = (if (synthetic) "SYNTHETIC TEST DATA - " else "") + DayText.period(retention)
             // 1. What is already stored: shown at once.
-            val stored = withContext(Dispatchers.IO) { DaysRepository.loadSummaries(store) }
+            val stored = withContext(Dispatchers.IO) { DaysRepository.loadSummaries(store, DaysRepository.mergeTolMs(this@DaysActivity)) }
             val t1 = System.currentTimeMillis()
             render(stored, working = true)
             val tPaint = System.currentTimeMillis()
             // 2. Bring today and yesterday (and any day not summarised yet) up to date, then show the result.
             val written = withContext(Dispatchers.IO) { DaysRepository.refresh(this@DaysActivity, store) }
-            val fresh = if (written > 0) withContext(Dispatchers.IO) { DaysRepository.loadSummaries(store) } else stored
+            val fresh = if (written > 0) withContext(Dispatchers.IO) { DaysRepository.loadSummaries(store, DaysRepository.mergeTolMs(this@DaysActivity)) } else stored
             render(fresh, working = false)
             val t2 = System.currentTimeMillis()
             // Counts and milliseconds only, never content (F4 habit).

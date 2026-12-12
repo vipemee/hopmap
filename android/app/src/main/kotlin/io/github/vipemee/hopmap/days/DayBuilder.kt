@@ -121,7 +121,7 @@ object DayBuilder {
                 trips.add(t)
             }
         }
-        val (byMode, moving, dist) = aggregate(trips)
+        val (byMode, moving, dist) = aggregate(trips, stays, p.stayMinS * 1000)
         val hasGap = stays.any { it.gaps.isNotEmpty() } || trips.any { it.gaps.isNotEmpty() }
         return DaySummary(
             date = date, tzOffsetMin = offsetMin, rev = maxOf((prev?.rev ?: 0) + 1, if (segs.isEmpty()) EMPTY_REV else 1), builtAt = nowMs,
@@ -132,14 +132,15 @@ object DayBuilder {
     }
 
     /** Per EFFECTIVE mode (the owner's correction counts): seconds, metres, trips and the merged histogram; plus the totals. */
-    fun aggregate(trips: List<Trip>): Triple<Map<String, ModeTotals>, Long, Long> {
+    fun aggregate(trips: List<Trip>, stays: List<Stay> = emptyList(), tolMs: Long = DayParams().stayMinS * 1000): Triple<Map<String, ModeTotals>, Long, Long> {
         val hists = HashMap<String, MutableMap<Int, Long>>()
         val sec = HashMap<String, Long>()
         val met = HashMap<String, Long>()
         val cnt = HashMap<String, Int>()
         var moving = 0L
         var dist = 0L
-        for (t in trips) {
+        // D6-5: trips of the same effective activity that follow each other count as ONE trip.
+        for (t in TripMerge.merge(trips, stays, tolMs)) {
             if (t.gapOnly || t.isNoise) continue // a few metres in under a minute is drift, not a trip: not in the statistics
             val m = t.mode
             sec[m] = (sec[m] ?: 0) + t.movingS
@@ -176,23 +177,26 @@ object DayBuilder {
     }
 
     /** The same day with the effective mode of one trip changed ([mode] null = back to the guess); totals follow. */
-    fun withTripMode(d: DaySummary, tripId: Long, mode: String?): DaySummary {
-        val trips = d.trips.map { if (it.id == tripId && !it.gapOnly) it.withModeUser(mode) else it }
-        return rebuilt(d, trips)
+    fun withTripMode(d: DaySummary, tripId: Long, mode: String?, tolMs: Long = DayParams().stayMinS * 1000): DaySummary {
+        // D6-5: [tripId] may be the id of a merged trip (the first part): the correction goes to EVERY part, each keyed as before.
+        val target = TripMerge.merge(d.trips, d.stays, tolMs).firstOrNull { it.id == tripId || tripId in it.partIds }
+        val ids = if (target != null && target.partIds.isNotEmpty()) target.partIds.toSet() else setOf(tripId)
+        val trips = d.trips.map { if (it.id in ids && !it.gapOnly) it.withModeUser(mode) else it }
+        return rebuilt(d, trips, tolMs)
     }
 
     /** Recomputes the guess of every trip from its stored evidence (no trace needed); null when nothing changes. */
-    fun reguessed(d: DaySummary, g: GuessParams): DaySummary? {
+    fun reguessed(d: DaySummary, g: GuessParams, tolMs: Long = DayParams().stayMinS * 1000): DaySummary? {
         val fp = g.fingerprint()
         // A stored day that still counts a noise trip (built before the noise rule) is rewritten once, too.
         val countedTrips = d.byMode.values.sumOf { it.trips }
-        val staleNoise = countedTrips != aggregate(d.trips).first.values.sumOf { it.trips }
+        val staleNoise = countedTrips != aggregate(d.trips, d.stays, tolMs).first.values.sumOf { it.trips }
         if (!staleNoise && d.trips.none { !it.gapOnly && (it.guessFp != fp || it.confidence == null) }) return null
-        return rebuilt(d, d.trips.map { if (it.gapOnly || (it.guessFp == fp && it.confidence != null)) it else ActivityGuess.reguess(it, g) })
+        return rebuilt(d, d.trips.map { if (it.gapOnly || (it.guessFp == fp && it.confidence != null)) it else ActivityGuess.reguess(it, g) }, tolMs)
     }
 
-    private fun rebuilt(d: DaySummary, trips: List<Trip>): DaySummary {
-        val (byMode, moving, dist) = aggregate(trips)
+    private fun rebuilt(d: DaySummary, trips: List<Trip>, tolMs: Long): DaySummary {
+        val (byMode, moving, dist) = aggregate(trips, d.stays, tolMs)
         return DaySummary(d.date, d.tzOffsetMin, d.rev + 1, d.builtAt, d.final, d.atLeast, d.steps,
             Totals(moving, d.totals.stillS, d.totals.gapS, dist), byMode, d.stays, trips, d.empty)
     }

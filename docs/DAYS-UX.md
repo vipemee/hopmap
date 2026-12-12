@@ -190,3 +190,12 @@ Car, Train, Bus, Tram, Other vehicle, Other, Week, Month, All, Typical, Fast, Sl
 - Settings (Advanced, "Way back: ..."): advance radius, simplification tolerance, seconds between positions, off-path
   distance, waypoints in a directions link, points the target may jump over.
 - Not built: a day range (only one trip at a time); the screen does not close by itself after arrival (the back arrow does).
+
+## As built (D6-5, trips merged after a correction)
+
+- When two trips that follow each other have the same activity (after the owner's correction), the Days timeline shows ONE
+  row and the Stats count ONE trip. Example: walk, drive, walk; the owner changes the drive to "Walk": one walk row.
+- Nothing is lost: the recorded trips stay as they were; "Use the app's guess" on the merged trip splits them again.
+- No new button. The trip card of a merged trip shows one muted line, "3 trips of the same activity shown as one". Tapping the
+  activity label changes the activity of the whole merged trip.
+- Not merged: a stay between them, a flagged gap between them, or a change of day.

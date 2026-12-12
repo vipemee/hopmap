@@ -16,14 +16,17 @@ object DaysRepository {
     private const val TAG = "Days"
     private const val DAY_MS = 86_400_000L
 
-    /** Stored summaries, newest first, without the empty markers. */
-    fun loadSummaries(store: TraceStore): List<DaySummary> =
-        store.loadDays().mapNotNull { sd -> runCatching { DaySummary.fromJson(JSONObject(sd.json)) }.getOrNull() }
+    /** D6-5: the silence allowed between two trips that are shown as one (the stay minimum setting: a shorter stop is a pause). */
+    fun mergeTolMs(context: Context): Long = SecureStore.loadDayParams(context).stayMinS * 1000
+
+    /** Stored summaries, newest first, without the empty markers; consecutive trips of the same activity merged (D6-5). */
+    fun loadSummaries(store: TraceStore, tolMs: Long = DayParams().stayMinS * 1000): List<DaySummary> =
+        store.loadDays().mapNotNull { sd -> runCatching { DaySummary.fromJson(JSONObject(sd.json))?.merged(tolMs) }.getOrNull() }
             .filter { !it.empty }.sortedByDescending { it.date }
 
-    fun loadDay(store: TraceStore, date: String): DaySummary? =
+    fun loadDay(store: TraceStore, date: String, tolMs: Long = DayParams().stayMinS * 1000): DaySummary? =
         store.loadDays().firstOrNull { LocalDate.ofEpochDay(it.day).toString() == date }
-            ?.let { runCatching { DaySummary.fromJson(JSONObject(it.json)) }.getOrNull() }
+            ?.let { runCatching { DaySummary.fromJson(JSONObject(it.json))?.merged(tolMs) }.getOrNull() }
 
     fun placeNames(store: TraceStore): Map<Int, String> =
         store.loadPlaces().mapNotNull { p -> runCatching { JSONObject(p.json).optString("name", "").takeIf { it.isNotEmpty() }?.let { p.id to it } }.getOrNull() }.toMap()
@@ -44,19 +47,22 @@ object DaysRepository {
     fun setTripMode(context: Context, store: TraceStore, date: String, tripId: Long, mode: String?): DaySummary? {
         val stored = store.loadDays().firstOrNull { LocalDate.ofEpochDay(it.day).toString() == date } ?: return null
         val day = runCatching { DaySummary.fromJson(JSONObject(stored.json)) }.getOrNull() ?: return null
-        if (day.trips.none { it.id == tripId }) return null
-        val n = DayBuilder.withTripMode(day, tripId, mode)
+        val tol = mergeTolMs(context)
+        // D6-5: [tripId] is the id of the trip as displayed: a merged trip has the id of its first part, the change goes to every part.
+        val shown = TripMerge.merge(day.trips, day.stays, tol).firstOrNull { it.id == tripId || tripId in it.partIds } ?: return null
+        val n = DayBuilder.withTripMode(day, tripId, mode, tol)
         store.saveDays(listOf(TraceStore.StoredDay(LocalDate.parse(n.date).toEpochDay(), n.rev, n.final, n.toJson().toString())), emptyList())
         // B2-4: a drive the owner says was no drive leaves no parked car behind (detection will not bring it back: parkingLastAt stays).
         try {
-            val trip = day.trips.first { it.id == tripId }
             val ps = SecureStore.parkingStore(context)
             val recs = ps.loadParking().mapNotNull { ParkingRecord.fromJson(it) }
-            val drop = ParkingRule.recordsToDropForCorrection(recs, trip.start, trip.end, mode)
+            // Each stored part is judged on its own, as before the merge existed.
+            val drop = (shown.partIds.ifEmpty { listOf(shown.id) }).mapNotNull { pid -> day.trips.firstOrNull { it.id == pid } }
+                .flatMap { trip -> ParkingRule.recordsToDropForCorrection(recs, trip.start, trip.end, mode) }.distinct()
             if (drop.isNotEmpty()) { drop.forEach { ps.deleteParking(it) }; LogFile.log(TAG, "parking removed after a trip correction: ${drop.size}") }
         } catch (e: Exception) { LogFile.log(TAG, "parking cleanup failed: ${e.message}") }
         io.github.vipemee.hopmap.sync.DaysUploadRunner.markDirty(context)
-        return n
+        return n.merged(tol)
     }
 
     /**
@@ -66,10 +72,11 @@ object DaysRepository {
      */
     fun reguessAll(context: Context, store: TraceStore): Int {
         val g = SecureStore.loadGuessParams(context)
+        val tol = mergeTolMs(context)
         val out = ArrayList<TraceStore.StoredDay>()
         for (sd in store.loadDays()) {
             val s = runCatching { DaySummary.fromJson(JSONObject(sd.json)) }.getOrNull() ?: continue
-            val n = DayBuilder.reguessed(s, g) ?: continue
+            val n = DayBuilder.reguessed(s, g, tol) ?: continue
             out.add(TraceStore.StoredDay(sd.day, n.rev, n.final, n.toJson().toString()))
         }
         if (out.isNotEmpty()) {

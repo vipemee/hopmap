@@ -94,7 +94,7 @@ class DayActivity : AppCompatActivity() {
             val t0 = System.currentTimeMillis()
             val loaded = withContext(Dispatchers.IO) {
                 val s = SecureStore.daysStore(this@DayActivity)
-                Triple(s, DaysRepository.loadSummaries(s).sortedBy { it.date }, DaysRepository.placeNames(s))
+                Triple(s, DaysRepository.loadSummaries(s, DaysRepository.mergeTolMs(this@DayActivity)).sortedBy { it.date }, DaysRepository.placeNames(s))
             }
             store = loaded.first
             days = loaded.second
@@ -237,6 +237,7 @@ class DayActivity : AppCompatActivity() {
         // The speeds (typical, fast, slow; never a maximum) only when the owner taps the numbers.
         numbers.setOnClickListener { detail = !detail; numbers.text = if (detail) DayText.tripSpeeds(t) else DayText.tripNumbers(t) }
         box.addView(numbers)
+        if (t.parts > 1) box.addView(TextView(this).apply { text = getString(R.string.trip_merged, t.parts); textSize = 14f; alpha = 0.7f; setPadding(0, 0, 0, dp(8)) })
         val mapBtn = Button(this).apply { text = getString(R.string.trip_show_map); setOnClickListener { sheet.dismiss(); showOnMap(t.start, t.end, DayText.tripLabel(t)) } }
         val gpxBtn = Button(this).apply { text = getString(R.string.trip_export_gpx); setOnClickListener { sheet.dismiss(); exportGpx(listOf(t), null) } }
         val backBtn = Button(this).apply {
