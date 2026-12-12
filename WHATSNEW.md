@@ -2,7 +2,10 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
-## Unreleased (vs 0.1.0-beta31; dev build 0.1.0-beta31-dev1, branch p1c-batch)
+## Unreleased (vs 0.1.0-beta31; dev build 0.1.0-beta31-dev4)
+
+### The recording notification only shows up when you switch recording on (N1)
+- Android requires a notification while recording runs, so it cannot be removed, but it was posted again at every restart of the recording service. Now there are two notification channels: "Recording (started by you)", used only when you switch recording on, and "Recording (restarted automatically)", used for every other start (system restart, map reopened, boot): lowest importance, no sound, no pop-up, no status-bar icon. The log says why each start happened and why the previous process ended; the hourly line counts starts by cause (`service_starts=user:1,system_restart:2`). Unit-tested rule; checked with `adb dumpsys notification` (see checklist).
 
 ### Trips merged after a correction (D6-5)
 - When you correct a trip so that it has the same activity as its neighbours (walk, drive, walk; the drive corrected to "Walk"), the three become ONE walk trip: one row in the day, one in the statistics, one GPX track, one "Go back this way" path. Nothing recorded is changed: "Use the app's guess" splits them again. Not merged: a stay or a flagged gap between them, or a change of day. The trip card says how many were merged; the activity you pick applies to all of them. Contract: docs/DAYS.md section 12 item 32 (optional `parts`, the viewer shows what it receives and never merges). Checked by unit tests only (TripMergeTest, 11 tests); not yet seen on the phone.

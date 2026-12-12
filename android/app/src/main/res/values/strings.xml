@@ -203,6 +203,8 @@
     <string name="progress_gpx">Preparing the GPX file...</string>
     <string name="progress_trace">Loading your trace...</string>
     <string name="progress_failed">That did not work: %1$s</string>
+    <string name="channel_recording_user">Recording (started by you)</string>
+    <string name="channel_recording_quiet">Recording (restarted automatically)</string>
     <string name="find_moment">Find a moment</string>
     <string name="find_moment_empty">No point recorded in this period</string>
     <string name="find_moment_pick_date">Pick a day</string>

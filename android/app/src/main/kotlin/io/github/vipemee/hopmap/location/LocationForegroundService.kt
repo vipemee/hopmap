@@ -39,10 +39,10 @@ class LocationForegroundService : Service() {
 
     companion object {
         private const val TAG = "LocationService"
-        private const val CHANNEL_ID = "hopmap_sharing"
         private const val NOTIF_ID = 1
         const val ACTION_START = "io.github.vipemee.hopmap.action.START"
         const val ACTION_STOP = "io.github.vipemee.hopmap.action.STOP"
+        private const val EXTRA_CAUSE = "cause"
 
         @Volatile
         var running = false
@@ -52,8 +52,9 @@ class LocationForegroundService : Service() {
         @Volatile
         var lastPointsJson: String = "[]"
 
-        fun start(context: Context) {
-            val i = Intent(context, LocationForegroundService::class.java).setAction(ACTION_START)
+        /** [cause] says whether the owner did this (the visible notification channel) or not (the quiet one), see [ServiceStartCause]. */
+        fun start(context: Context, cause: ServiceStartCause = ServiceStartCause.OTHER) {
+            val i = Intent(context, LocationForegroundService::class.java).setAction(ACTION_START).putExtra(EXTRA_CAUSE, cause.id)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(i)
             } else {
@@ -89,16 +90,17 @@ class LocationForegroundService : Service() {
             shutdown()
             return START_NOT_STICKY
         }
+        val cause = ServiceStartCause.of(intent != null, intent?.getStringExtra(EXTRA_CAUSE))
         // startForeground FIRST, before any other work (the 5 s startForegroundService deadline).
         // It can throw (Android 12+ ForegroundServiceStartNotAllowedException from the background,
         // Android 14 SecurityException without the location permission): never crash the app
         // for it — log, stop, and let the alarm daemon keep recording.
         try {
-            createNotificationChannel()
+            createNotificationChannels()
             androidx.core.app.ServiceCompat.startForeground(
                 this,
                 NOTIF_ID,
-                buildNotification(),
+                buildNotification(ServiceStartCause.channelFor(cause)),
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
                 } else {
@@ -110,7 +112,8 @@ class LocationForegroundService : Service() {
             shutdown()
             return START_NOT_STICKY
         }
-        LogFile.log(TAG, "onStartCommand action=${intent?.action}")
+        LogFile.log(TAG, "onStartCommand action=${intent?.action} cause=${cause.id} channel=${ServiceStartCause.channelFor(cause)} previous_exit=${previousExit()}")
+        io.github.vipemee.hopmap.util.UsageStats.global.serviceStart(cause.id)
         running = true
         if (!loopStarted) {
             loopStarted = true
@@ -451,20 +454,33 @@ class LocationForegroundService : Service() {
         super.onDestroy()
     }
 
-    private fun createNotificationChannel() {
+    /**
+     * N1: two channels. The owner's own (re)activation of recording uses the first (importance LOW, as before); every other
+     * start (system restart, map reopened, boot, alarm) uses the second, importance MIN (no sound, no heads-up, no status-bar
+     * icon). An app cannot raise a channel's importance after creation, hence two channels instead of switching one.
+     */
+    private fun createNotificationChannels() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Location sharing", NotificationManager.IMPORTANCE_LOW)
-            )
+            nm.createNotificationChannel(NotificationChannel(ServiceStartCause.CHANNEL_USER, getString(io.github.vipemee.hopmap.R.string.channel_recording_user), NotificationManager.IMPORTANCE_LOW))
+            nm.createNotificationChannel(NotificationChannel(ServiceStartCause.CHANNEL_QUIET, getString(io.github.vipemee.hopmap.R.string.channel_recording_quiet), NotificationManager.IMPORTANCE_MIN))
         }
     }
 
-    private fun buildNotification(): Notification {
+    /** The reason the previous process ended (ApplicationExitInfo, API 30), or "unknown"; only the reason code, never content. */
+    private fun previousExit(): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return "unknown"
+        return try {
+            val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            am.getHistoricalProcessExitReasons(packageName, 0, 1).firstOrNull()?.let { "reason=${it.reason}" } ?: "none"
+        } catch (e: Exception) { "unknown" }
+    }
+
+    private fun buildNotification(channelId: String): Notification {
         // Android requires a notification while the location foreground service runs, but it
         // is now silent, non-ongoing and minimal: it appears when recording is (re)activated
         // and can be dismissed — it no longer nags persistently.
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        return NotificationCompat.Builder(this, channelId)
             .setContentTitle("HopMap — location recording active")
             .setContentText("Your encrypted (MLS) position is recorded on Murena and/or shared with your group.")
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)

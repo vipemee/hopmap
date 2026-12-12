@@ -254,7 +254,7 @@ class MapActivity : AppCompatActivity() {
                     showGuidedTour()
                 }
                 if (sharing) {
-                    LocationForegroundService.start(this@MapActivity)
+                    LocationForegroundService.start(this@MapActivity, io.github.vipemee.hopmap.location.ServiceStartCause.APP_OPEN)
                 }
                 updateShareUi()
             }
@@ -528,7 +528,7 @@ class MapActivity : AppCompatActivity() {
                     }
                     LogFile.log(TAG, "starting foreground service")
                     try {
-                        LocationForegroundService.start(this)
+                        LocationForegroundService.start(this, io.github.vipemee.hopmap.location.ServiceStartCause.USER)
                     } catch (e: Exception) {
                         LogFile.log(TAG, "startForegroundService failed: ${e.stackTraceToString()}")
                     }

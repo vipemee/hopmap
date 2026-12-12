@@ -28,6 +28,7 @@ class UsageStats(
     private var coarseFixes = 0 // B3-3: cycles whose best fix was coarser than the maximum accuracy
     private var wastedGnssMs = 0L // B3-3: GPS-on time of those cycles
     private var backedOffSlots = 0 // B3-2: upload slots skipped by the network backoff
+    private val serviceStarts = LinkedHashMap<String, Int>() // N1: foreground service starts by cause
     private val http = LinkedHashMap<String, LongArray>() // kind -> [count, bytesOut, bytesIn]
     private val stateMs = LinkedHashMap<String, Long>()
     private var currentState: String? = null
@@ -45,6 +46,12 @@ class UsageStats(
         maybeFlush() // the closing window is written first: this event belongs to the new one
         cycles++
         cyclesBySource[source] = (cyclesBySource[source] ?: 0) + 1
+    }
+
+    /** N1: one start of the location foreground service, by cause (user, app_open, system_restart, other). */
+    @Synchronized fun serviceStart(cause: String) {
+        maybeFlush()
+        serviceStarts[cause] = (serviceStarts[cause] ?: 0) + 1
     }
 
     /** GNSS powered for a bounded acquisition window of [ms]. */
@@ -185,7 +192,7 @@ class UsageStats(
         alarmWakes = 0
         rawCoarseNotStored = 0
         thinnedOut = 0
-        motionAccepted = 0; motionSuppressed = 0; coarseFixes = 0; wastedGnssMs = 0L; backedOffSlots = 0
+        motionAccepted = 0; motionSuppressed = 0; coarseFixes = 0; wastedGnssMs = 0L; backedOffSlots = 0; serviceStarts.clear()
         http.clear()
         stateMs.clear()
         if (currentState != null) stateSinceMs = now
@@ -206,6 +213,7 @@ class UsageStats(
         if (motionAccepted + motionSuppressed > 0) sb.append(" motion_triggers=$motionAccepted motion_suppressed=$motionSuppressed")
         if (coarseFixes > 0) sb.append(" coarse_fix_cycles=$coarseFixes wasted_gnss_s=${wastedGnssMs / 1000}")
         if (backedOffSlots > 0) sb.append(" slots_backed_off=$backedOffSlots")
+        if (serviceStarts.isNotEmpty()) sb.append(" service_starts=").append(serviceStarts.entries.joinToString(",") { "${it.key}:${it.value}" })
         val failed = http.entries.filter { it.key.endsWith("(failed)") }.sumOf { it.value[0] }
         if (failed > 0) sb.append(" http_failed=$failed")
         var n = 0L; var out = 0L; var inn = 0L
