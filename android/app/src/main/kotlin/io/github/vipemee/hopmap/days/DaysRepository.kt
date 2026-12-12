@@ -36,6 +36,41 @@ object DaysRepository {
     }
 
     /**
+     * D6-2: the owner's correction of one trip ([mode] null = back to the app's guess). The day is stored again with its
+     * totals per mode recomputed; the original guess stays in the trip. Works on a final day too (it is not rebuilt, so
+     * nothing can undo it), and on a day that is still rebuilt (the rebuild carries the correction over by the trip start).
+     * Returns the new summary, or null if the day or the trip is not there.
+     */
+    fun setTripMode(store: TraceStore, date: String, tripId: Long, mode: String?): DaySummary? {
+        val stored = store.loadDays().firstOrNull { LocalDate.ofEpochDay(it.day).toString() == date } ?: return null
+        val day = runCatching { DaySummary.fromJson(JSONObject(stored.json)) }.getOrNull() ?: return null
+        if (day.trips.none { it.id == tripId }) return null
+        val n = DayBuilder.withTripMode(day, tripId, mode)
+        store.saveDays(listOf(TraceStore.StoredDay(LocalDate.parse(n.date).toEpochDay(), n.rev, n.final, n.toJson().toString())), emptyList())
+        return n
+    }
+
+    /**
+     * D6-1: recomputes the guess of every stored trip whose guess is older than the guess settings (or was made before D6),
+     * from the evidence stored in the trip. Final days included: their segmentation and totals of distance and time do not
+     * change, only the label (and so the per-mode lines). Returns the number of days written.
+     */
+    fun reguessAll(context: Context, store: TraceStore): Int {
+        val g = SecureStore.loadGuessParams(context)
+        val out = ArrayList<TraceStore.StoredDay>()
+        for (sd in store.loadDays()) {
+            val s = runCatching { DaySummary.fromJson(JSONObject(sd.json)) }.getOrNull() ?: continue
+            val n = DayBuilder.reguessed(s, g) ?: continue
+            out.add(TraceStore.StoredDay(sd.day, n.rev, n.final, n.toJson().toString()))
+        }
+        if (out.isNotEmpty()) {
+            store.saveDays(out, emptyList())
+            LogFile.log(TAG, "guess refreshed for ${out.size} days")
+        }
+        return out.size
+    }
+
+    /**
      * Brings the stored summaries up to date: purges the days older than the recording period, then rebuilds the
      * days that have trace points and no FINAL summary (today, yesterday, and every day not summarised yet).
      * Returns the number of days written. [only] limits the build to those dates (tests).
@@ -60,7 +95,8 @@ object DaysRepository {
             for (d in a..b) withTrace.add(LocalDate.ofEpochDay(d).toString())
         }
         val stale = withTrace.filter { it !in finalDates }.toSet()
-        if (stale.isEmpty()) return 0
+        val reguessed = reguessAll(context, store) // old days and changed settings; days rebuilt below carry fresh guesses anyway
+        if (stale.isEmpty()) return reguessed
         val first = stale.minOf { LocalDate.parse(it) }
         val last = stale.maxOf { LocalDate.parse(it) }
         // One day of margin on each side: an item that starts in a day may end in the next one.

@@ -1,15 +1,14 @@
 package io.github.vipemee.hopmap.days
 
 /** Builds a synthetic trace piece by piece (invented coordinates); the cursor moves north at the given speed. */
-/** Builds a trace piece by piece; the cursor moves north at the given speed. */
 internal class Sim(startIso: String, var lat: Double = 10.0, var lon: Double = -30.0) {
     var t: Long = java.time.Instant.parse(startIso).toEpochMilli()
     val fixes = ArrayList<Fix>()
     private var nextGap: String? = null
     private var nextGapMovement: String? = null
 
-    fun add(mv: String?) {
-        fixes.add(Fix(t, lat, lon, 8.0, null, mv, nextGap, nextGapMovement))
+    fun add(mv: String?, steps: Long? = null) {
+        fixes.add(Fix(t, lat, lon, 8.0, null, mv, nextGap, nextGapMovement, steps))
         nextGap = null; nextGapMovement = null
     }
 
@@ -20,12 +19,13 @@ internal class Sim(startIso: String, var lat: Double = 10.0, var lon: Double = -
         t += everyMin * 60_000L // next piece starts one step later
     }
 
-    fun move(minutes: Int, kmh: Double, mv: String, stepS: Int = 10) {
+    /** [stepsPerS] null = the phone gives no step data at all; 0.0 = it does, and counts none. */
+    fun move(minutes: Int, kmh: Double, mv: String, stepS: Int = 10, stepsPerS: Double? = null) {
         val n = minutes * 60 / stepS
         for (i in 0 until n) {
             t += stepS * 1000L
             lat += kmh / 3.6 * stepS / 111_320.0
-            add(mv)
+            add(mv, stepsPerS?.let { Math.round(it * stepS) })
         }
     }
 
@@ -37,4 +37,3 @@ internal class Sim(startIso: String, var lat: Double = 10.0, var lon: Double = -
         nextGapMovement = movement
     }
 }
-

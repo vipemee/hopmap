@@ -20,6 +20,8 @@ class Fix(
     val gapReason: String?,
     /** F11 gap_movement carried by that same point, or null. */
     val gapMovement: String?,
+    /** D6: steps counted since the previous cycle (the trace property "steps"), null when the phone had none to give. */
+    val steps: Long? = null,
 )
 
 /**
@@ -43,6 +45,8 @@ class DayParams(
     val modeMinS: Long = 120,
     /** A day is finalised this long after its end (h): today and the day before are rebuilt at every opening. */
     val finalizeAfterH: Long = 24,
+    /** D6: the thresholds of the activity guess. */
+    val guess: GuessParams = GuessParams(),
 )
 
 object Geo {
@@ -223,15 +227,20 @@ object DaySegmenter {
             // Time and distance come from the intervals between points of the move itself (not from the long
             // interval that leads from the last still point to the first moving one: it is mostly waiting).
             val cb = if (k == subs.size - 1) b else subs[k + 1].a
-            out.add(Seg.TripSeg(tripOf(fixes, gapReason, x, y, s.a, cb, if (s.state == 1) "walk" else "vehicle", p)))
+            out.add(Seg.TripSeg(tripOf(fixes, gapReason, x, y, s.a, cb, if (s.state == 1) "walk" else "vehicle", p, boundaryEnd = k < subs.size - 1)))
         }
     }
 
-    private fun tripOf(fixes: List<Fix>, gapReason: Array<String?>, x: Int, y: Int, ca: Int, cb: Int, mode: String, p: DayParams): Trip {
+    private fun tripOf(fixes: List<Fix>, gapReason: Array<String?>, x: Int, y: Int, ca: Int, cb: Int, mode: String, p: DayParams, boundaryEnd: Boolean = false): Trip {
         val gaps = ArrayList<Gap>()
         val hist = HashMap<Int, Long>()
         var movingS = 0L
         var dist = 0.0
+        // D6 evidence: steps over the moving intervals that carry a step value, and the time share of the vehicle state.
+        var stepSum = 0L
+        var stepS = 0L
+        var vehicleS = 0L
+        var labelledS = 0L
         for (i in x + 1..y) {
             if (gapReason[i] != null) { gaps.add(gapOf(fixes, gapReason, i)); continue }
             if (i - 1 < ca || i > cb) continue
@@ -243,17 +252,29 @@ object DaySegmenter {
                 val w = Math.round(dtS)
                 movingS += w
                 dist += d
-                Hist.add(hist, kmh, w)
+                // The interval that ends on the first point of the NEXT mode is mostly the change itself: it counts as time and distance but not as a speed sample, so a walk before a drive is not "fast".
+                if (!(boundaryEnd && i == cb)) Hist.add(hist, kmh, w)
+                val st = fixes[i].steps
+                if (st != null) { stepSum += st; stepS += w }
+                if (fixes[i].movement != null) { labelledS += w; if (fixes[i].movement == "vehicle") vehicleS += w }
             }
         }
+        val stepsKnown = stepS >= p.guess.stepsMinS
+        val stepRate = if (stepsKnown) Math.round(stepSum.toDouble() / stepS * 100) / 100.0 else null
+        val vehicleShare = if (labelledS > 0) Math.round(vehicleS.toDouble() / labelledS * 100) / 100.0 else if (mode == "vehicle") 1.0 else 0.0
         val h = Hist.sorted(hist)
         val mean = if (movingS > 0) dist / movingS * 3.6 else 0.0
         fun r1(v: Double) = Math.round(v * 10) / 10.0
+        val p50 = r1(Hist.percentile(h, 0.50))
+        val p95 = r1(Hist.percentile(h, 0.95))
+        val g = ActivityGuess.guess(TripEvidence(p50, p95, movingS, vehicleShare, stepRate, gaps.isNotEmpty()), p.guess)
         return Trip(
-            id = fixes[x].t, start = fixes[x].t, end = fixes[y].t, modeGuess = mode, confidence = null, modeUser = null,
+            id = fixes[x].t, start = fixes[x].t, end = fixes[y].t, modeGuess = if (movingS > 0) g.mode else mode,
+            confidence = if (movingS > 0) g.confidence else null, modeUser = null,
             distanceM = Math.round(dist), movingS = movingS, meanKmh = r1(mean),
-            p5Kmh = r1(Hist.percentile(h, 0.05)), p50Kmh = r1(Hist.percentile(h, 0.50)), p95Kmh = r1(Hist.percentile(h, 0.95)),
-            hist = h, steps = null, gaps = gaps,
+            p5Kmh = r1(Hist.percentile(h, 0.05)), p50Kmh = p50, p95Kmh = p95,
+            hist = h, steps = if (stepsKnown) stepSum else null, gaps = gaps,
+            stepRate = stepRate, vehicleShare = vehicleShare, guessFp = p.guess.fingerprint(),
         )
     }
 }

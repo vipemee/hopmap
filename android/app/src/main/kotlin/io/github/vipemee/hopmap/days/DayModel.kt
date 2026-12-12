@@ -44,6 +44,12 @@ class Trip(
     val hist: List<Pair<Int, Long>>,
     val steps: Long?,
     val gaps: List<Gap>,
+    /** D6: steps per second of moving time (null: no usable step data). Phone-side evidence kept so a guess can be recomputed. */
+    val stepRate: Double? = null,
+    /** D6: share (0..1) of the moving time whose stored movement state was "vehicle" (null: unknown). */
+    val vehicleShare: Double? = null,
+    /** D6: fingerprint of the guess settings the guess was made with (phone only, never uploaded). */
+    val guessFp: Int? = null,
 ) {
     /** The effective mode (contract section 2): the owner's correction if any, else the guess. */
     val mode: String get() = modeUser ?: modeGuess
@@ -62,9 +68,15 @@ class Trip(
         .put("mean_kmh", meanKmh).put("p5_kmh", p5Kmh).put("p50_kmh", p50Kmh).put("p95_kmh", p95Kmh)
         .put("hist", Hist.toJson(hist))
         .also { if (steps != null) it.put("steps", steps) }
+        .also { if (stepRate != null) it.put("step_rate", stepRate) }
+        .also { if (vehicleShare != null) it.put("vehicle_share", vehicleShare) }
+        .also { if (guessFp != null) it.put("guess_fp", guessFp) }
         .put("gaps", JSONArray().also { a -> gaps.forEach { a.put(it.toJson()) } })
 
-    fun withModeUser(m: String?) = Trip(id, start, end, modeGuess, confidence, m, distanceM, movingS, meanKmh, p5Kmh, p50Kmh, p95Kmh, hist, steps, gaps)
+    fun withModeUser(m: String?) = Trip(id, start, end, modeGuess, confidence, m, distanceM, movingS, meanKmh, p5Kmh, p50Kmh, p95Kmh, hist, steps, gaps, stepRate, vehicleShare, guessFp)
+
+    /** A new guess; the owner's correction and everything else stay. */
+    fun withGuess(mode: String, conf: Double, fp: Int) = Trip(id, start, end, mode, conf, modeUser, distanceM, movingS, meanKmh, p5Kmh, p50Kmh, p95Kmh, hist, steps, gaps, stepRate, vehicleShare, fp)
 
     companion object {
         fun fromJson(o: JSONObject) = Trip(
@@ -78,6 +90,9 @@ class Trip(
             hist = Hist.fromJson(o.optJSONArray("hist")),
             steps = if (o.has("steps") && !o.isNull("steps")) o.optLong("steps") else null,
             gaps = gapsOf(o),
+            stepRate = if (o.has("step_rate") && !o.isNull("step_rate")) o.optDouble("step_rate") else null,
+            vehicleShare = if (o.has("vehicle_share") && !o.isNull("vehicle_share")) o.optDouble("vehicle_share") else null,
+            guessFp = if (o.has("guess_fp") && !o.isNull("guess_fp")) o.optInt("guess_fp") else null,
         )
     }
 }

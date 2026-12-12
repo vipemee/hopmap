@@ -88,6 +88,7 @@ object DayBuilder {
         val trips = ArrayList<Trip>()
         var stillS = 0L
         var gapS = 0L
+        val claimed = HashSet<Long>()
         val day = ld.toEpochDay()
         for (s in segs) when (s) {
             is Seg.StaySeg -> {
@@ -97,12 +98,24 @@ object DayBuilder {
                 stays.add(Stay(s.start, s.end, places.resolve(s.lat, s.lon, day), s.gaps))
             }
             is Seg.TripSeg -> {
-                val old = prev?.trips?.firstOrNull { it.id == s.trip.id }
-                val t = if (old?.modeUser != null) s.trip.withModeUser(old.modeUser) else s.trip
+                val old = correctionFor(s.trip, prev?.trips ?: emptyList(), claimed)
+                val t = if (old != null) s.trip.withModeUser(old) else s.trip
                 gapS += t.gaps.sumOf { it.durationS }
                 trips.add(t)
             }
         }
+        val (byMode, moving, dist) = aggregate(trips)
+        val hasGap = stays.any { it.gaps.isNotEmpty() } || trips.any { it.gaps.isNotEmpty() }
+        return DaySummary(
+            date = date, tzOffsetMin = offsetMin, rev = (prev?.rev ?: 0) + 1, builtAt = nowMs,
+            final = nowMs >= dayEnd + p.finalizeAfterH * 3_600_000L, atLeast = hasGap, steps = steps,
+            totals = Totals(moving, stillS, gapS, dist), byMode = byMode, stays = stays, trips = trips,
+            empty = segs.isEmpty(),
+        )
+    }
+
+    /** Per EFFECTIVE mode (the owner's correction counts): seconds, metres, trips and the merged histogram; plus the totals. */
+    fun aggregate(trips: List<Trip>): Triple<Map<String, ModeTotals>, Long, Long> {
         val hists = HashMap<String, MutableMap<Int, Long>>()
         val sec = HashMap<String, Long>()
         val met = HashMap<String, Long>()
@@ -121,12 +134,46 @@ object DayBuilder {
         }
         val byMode = LinkedHashMap<String, ModeTotals>()
         for (m in sec.keys.sorted()) byMode[m] = ModeTotals(sec[m]!!, met[m]!!, cnt[m]!!, Hist.sorted(hists[m]!!))
-        val hasGap = stays.any { it.gaps.isNotEmpty() } || trips.any { it.gaps.isNotEmpty() }
-        return DaySummary(
-            date = date, tzOffsetMin = offsetMin, rev = (prev?.rev ?: 0) + 1, builtAt = nowMs,
-            final = nowMs >= dayEnd + p.finalizeAfterH * 3_600_000L, atLeast = hasGap, steps = steps,
-            totals = Totals(moving, stillS, gapS, dist), byMode = byMode, stays = stays, trips = trips,
-            empty = segs.isEmpty(),
-        )
+        return Triple(byMode, moving, dist)
+    }
+
+    /**
+     * D6-2: the mode the owner chose for the trip of the previous build that matches [t]: the same start time, else the
+     * previous trip that overlaps it most (at least half of the shorter one), each previous trip used once. This keeps a
+     * correction through the rebuilds of today and yesterday even when a new fix moves the start a little or splits the trip.
+     */
+    fun correctionFor(t: Trip, previous: List<Trip>, claimed: MutableSet<Long>): String? {
+        var best: Trip? = previous.firstOrNull { it.id == t.id && it.id !in claimed }
+        if (best == null) {
+            var bestOverlap = 0L
+            for (o in previous) {
+                if (o.id in claimed || o.gapOnly || t.gapOnly) continue
+                val ov = Math.min(o.end, t.end) - Math.max(o.start, t.start)
+                val shorter = Math.min(o.end - o.start, t.end - t.start)
+                if (ov > bestOverlap && shorter > 0 && ov * 2 >= shorter) { best = o; bestOverlap = ov }
+            }
+        }
+        if (best == null) return null
+        claimed.add(best.id)
+        return best.modeUser
+    }
+
+    /** The same day with the effective mode of one trip changed ([mode] null = back to the guess); totals follow. */
+    fun withTripMode(d: DaySummary, tripId: Long, mode: String?): DaySummary {
+        val trips = d.trips.map { if (it.id == tripId && !it.gapOnly) it.withModeUser(mode) else it }
+        return rebuilt(d, trips)
+    }
+
+    /** Recomputes the guess of every trip from its stored evidence (no trace needed); null when nothing changes. */
+    fun reguessed(d: DaySummary, g: GuessParams): DaySummary? {
+        val fp = g.fingerprint()
+        if (d.trips.none { !it.gapOnly && (it.guessFp != fp || it.confidence == null) }) return null
+        return rebuilt(d, d.trips.map { if (it.gapOnly || (it.guessFp == fp && it.confidence != null)) it else ActivityGuess.reguess(it, g) })
+    }
+
+    private fun rebuilt(d: DaySummary, trips: List<Trip>): DaySummary {
+        val (byMode, moving, dist) = aggregate(trips)
+        return DaySummary(d.date, d.tzOffsetMin, d.rev + 1, d.builtAt, d.final, d.atLeast, d.steps,
+            Totals(moving, d.totals.stillS, d.totals.gapS, dist), byMode, d.stays, trips, d.empty)
     }
 }

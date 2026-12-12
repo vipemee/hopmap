@@ -167,8 +167,15 @@ class DayActivity : AppCompatActivity() {
         }
         val muted = r.kind == TimelineRow.Kind.GAP
         val c = if (muted) attrColor(com.google.android.material.R.attr.colorOnSurfaceVariant) else attrColor(com.google.android.material.R.attr.colorOnSurface)
-        line.addView(TextView(this).apply { text = r.left; textSize = 17f; setTextColor(c); if (!muted) setTypeface(typeface, android.graphics.Typeface.BOLD) },
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val leftView = TextView(this).apply {
+            text = r.left; textSize = 17f; setTextColor(c); if (!muted) setTypeface(typeface, android.graphics.Typeface.BOLD)
+            // D6-2: a tap on the activity label of a trip (not the rest of the row) changes the activity.
+            if (r.kind == TimelineRow.Kind.TRIP && r.trip != null) {
+                minHeight = dp(48); gravity = Gravity.CENTER_VERTICAL
+                setOnClickListener { pickActivity(r.trip, reopenCard = false) }
+            }
+        }
+        line.addView(leftView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         line.addView(TextView(this).apply { text = r.right; textSize = 15f; setTextColor(c); gravity = Gravity.END },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         line.setOnClickListener {
@@ -213,10 +220,18 @@ class DayActivity : AppCompatActivity() {
     private fun tripCard(t: Trip) {
         val sheet = BottomSheetDialog(this)
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(20), dp(20), dp(24)) }
-        box.addView(TextView(this).apply {
-            text = DayText.tripLabel(t) + "  " + DayText.time(t.start, zone) + " - " + DayText.time(t.end, zone)
-            textSize = 20f; setTypeface(typeface, android.graphics.Typeface.BOLD)
+        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        // D6-2: the activity label is the control (no extra button): a tap opens the list of activities.
+        head.addView(TextView(this).apply {
+            text = DayText.tripLabel(t); textSize = 20f; setTypeface(typeface, android.graphics.Typeface.BOLD)
+            minHeight = dp(48); gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, dp(12), 0)
+            paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
+            setOnClickListener { sheet.dismiss(); pickActivity(t, reopenCard = true) }
         })
+        head.addView(TextView(this).apply {
+            text = DayText.time(t.start, zone) + " - " + DayText.time(t.end, zone); textSize = 18f
+        })
+        box.addView(head)
         val numbers = TextView(this).apply { text = DayText.tripNumbers(t); textSize = 16f; setPadding(0, dp(8), 0, dp(12)); minimumHeight = dp(48); gravity = Gravity.CENTER_VERTICAL }
         var detail = false
         // The speeds (typical, fast, slow; never a maximum) only when the owner taps the numbers.
@@ -224,11 +239,34 @@ class DayActivity : AppCompatActivity() {
         box.addView(numbers)
         val mapBtn = Button(this).apply { text = getString(R.string.trip_show_map); setOnClickListener { sheet.dismiss(); showOnMap(t.start, t.end, DayText.tripLabel(t)) } }
         val gpxBtn = Button(this).apply { text = getString(R.string.trip_export_gpx); setOnClickListener { sheet.dismiss(); exportGpx(listOf(t), null) } }
-        // "Change activity" (D6) and "Go back this way" (D8) are not shown: no dead button.
+        // "Go back this way" (D8) is not shown: no dead button.
         box.addView(mapBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)))
         box.addView(gpxBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(8) })
         sheet.setContentView(box)
         sheet.show()
+    }
+
+    /**
+     * D6-2: the list of activities, one tap each. The choice is stored as mode_user (the app's guess stays in the trip) and
+     * counts in every statistic, the GPX track name and the trip rows; "Use the app's guess" takes it back.
+     */
+    private fun pickActivity(t: Trip, reopenCard: Boolean) {
+        val d = current() ?: return
+        val modes = listOf("walk", "run", "bike", "car", "train", "bus", "tram", "other_vehicle", "other")
+        val labels = ArrayList(modes.map { DayText.modeLabel(it) })
+        val values = ArrayList<String?>(modes)
+        if (t.modeUser != null) { labels.add(getString(R.string.act_pick_guess)); values.add(null) }
+        AlertDialog.Builder(this).setTitle(R.string.act_pick_title)
+            .setItems(labels.toTypedArray()) { _, which ->
+                val chosen = values[which]
+                uiScope.launch {
+                    val n = withContext(Dispatchers.IO) { DaysRepository.setTripMode(store, d.date, t.id, chosen) } ?: return@launch
+                    days = days.map { if (it.date == n.date) n else it }
+                    show()
+                    if (reopenCard) n.trips.firstOrNull { it.id == t.id }?.let { tripCard(it) }
+                }
+            }
+            .setNegativeButton(R.string.place_rename_cancel, null).show()
     }
 
     /** D4: GPX of the given trips through the system share sheet (no network). */

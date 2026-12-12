@@ -908,6 +908,20 @@ class SettingsActivity : AppCompatActivity() {
         numRow(R.string.set_parking_min_dist, parkParams.minDriveM) { SecureStore.saveParkingMinDriveM(this, it.toFloat()) }
         numRow(R.string.set_parking_rest, parkParams.restKmh) { SecureStore.saveParkingRestKmh(this, it.toFloat()) }
         numRow(R.string.set_parking_keep, parkParams.keep.toDouble()) { SecureStore.saveParkingKeep(this, it.toLong()) }
+        val guessParams = SecureStore.loadGuessParams(this)
+        fun gf(key: String) = { v: Double -> SecureStore.saveGuessFloat(this, key, v.toFloat()) }
+        numRow(R.string.set_guess_walk_max, guessParams.walkMaxKmh, gf("guess_walk_max_kmh"))
+        numRow(R.string.set_guess_run_max, guessParams.runMaxKmh, gf("guess_run_max_kmh"))
+        numRow(R.string.set_guess_foot_max, guessParams.footMaxKmh, gf("guess_foot_max_kmh"))
+        numRow(R.string.set_guess_bike_max, guessParams.bikeMaxKmh, gf("guess_bike_max_kmh"))
+        numRow(R.string.set_guess_vehicle_fast, guessParams.vehicleFastKmh, gf("guess_vehicle_fast_kmh"))
+        numRow(R.string.set_guess_steps_foot, guessParams.stepsFootPerS, gf("guess_steps_foot"))
+        numRow(R.string.set_guess_steps_none, guessParams.stepsNonePerS, gf("guess_steps_none"))
+        numRow(R.string.set_guess_steps_run, guessParams.stepsRunPerS, gf("guess_steps_run"))
+        numRow(R.string.set_guess_steps_min, guessParams.stepsMinS.toDouble()) { SecureStore.saveGuessLong(this, "guess_steps_min_s", it.toLong()) }
+        numRow(R.string.set_guess_min_moving, guessParams.minMovingS.toDouble()) { SecureStore.saveGuessLong(this, "guess_min_moving_s", it.toLong()) }
+        numRow(R.string.set_stats_fast, SecureStore.loadStatsFastPercentile(this).toDouble()) { SecureStore.saveStatsFastPercentile(this, it.toLong()) }
+        numRow(R.string.set_stats_slow, SecureStore.loadStatsSlowPercentile(this).toDouble()) { SecureStore.saveStatsSlowPercentile(this, it.toLong()) }
         numRow(R.string.set_walking_speed, SecureStore.loadWalkingSpeedMps(this).toDouble()) {
             SecureStore.saveWalkingSpeedMps(this, it.toFloat())
         }

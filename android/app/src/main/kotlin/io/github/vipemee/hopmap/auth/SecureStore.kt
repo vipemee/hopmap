@@ -1032,6 +1032,9 @@ object SecureStore {
                 "implied_good_acc_m", "implied_window", "implied_gap_ms", "implied_gap_max_ms", "implied_min_pairs",
                 "day_stay_min_s", "day_stay_radius_m", "day_trip_min_dist_m", "day_hard_gap_s", "day_moving_min_kmh",
                 "day_unlabeled_moving_kmh", "day_mode_min_s", "day_finalize_after_h",
+                "guess_walk_max_kmh", "guess_run_max_kmh", "guess_foot_max_kmh", "guess_bike_max_kmh", "guess_vehicle_fast_kmh",
+                "guess_steps_foot", "guess_steps_none", "guess_steps_run", "guess_steps_min_s", "guess_min_moving_s",
+                "stats_fast_percentile", "stats_slow_percentile",
                 "parking_walk_within_s", "parking_min_drive_s", "parking_min_drive_m", "parking_rest_kmh", "parking_keep", "parking_lookback_min",
             )) e.remove(k)
             e.commit()
@@ -1203,8 +1206,33 @@ object SecureStore {
             unlabeledMovingKmh = getFloatPref(context, "day_unlabeled_moving_kmh", d.unlabeledMovingKmh.toFloat()).toDouble(),
             modeMinS = getLongPref(context, "day_mode_min_s", d.modeMinS),
             finalizeAfterH = getLongPref(context, "day_finalize_after_h", d.finalizeAfterH),
+            guess = loadGuessParams(context),
         )
     }
+    /** D6-1: the thresholds of the activity guess (settings, Advanced; defaults in GuessParams). */
+    fun loadGuessParams(context: Context): io.github.vipemee.hopmap.days.GuessParams {
+        val d = io.github.vipemee.hopmap.days.GuessParams()
+        fun f(key: String, def: Double) = getFloatPref(context, key, def.toFloat()).toDouble()
+        return io.github.vipemee.hopmap.days.GuessParams(
+            walkMaxKmh = f("guess_walk_max_kmh", d.walkMaxKmh),
+            runMaxKmh = f("guess_run_max_kmh", d.runMaxKmh),
+            footMaxKmh = f("guess_foot_max_kmh", d.footMaxKmh),
+            bikeMaxKmh = f("guess_bike_max_kmh", d.bikeMaxKmh),
+            vehicleFastKmh = f("guess_vehicle_fast_kmh", d.vehicleFastKmh),
+            stepsFootPerS = f("guess_steps_foot", d.stepsFootPerS),
+            stepsNonePerS = f("guess_steps_none", d.stepsNonePerS),
+            stepsRunPerS = f("guess_steps_run", d.stepsRunPerS),
+            stepsMinS = getLongPref(context, "guess_steps_min_s", d.stepsMinS),
+            minMovingS = getLongPref(context, "guess_min_moving_s", d.minMovingS),
+        )
+    }
+    fun saveGuessFloat(context: Context, key: String, v: Float) = putFloatPref(context, key, v)
+    fun saveGuessLong(context: Context, key: String, v: Long) = putLongPref(context, key, v)
+    /** D7: the percentiles (fast above 50, slow below 50) shown on the Stats screen (settings, defaults 95 and 5). */
+    fun loadStatsFastPercentile(context: Context): Int = getLongPref(context, "stats_fast_percentile", 95L).toInt().coerceIn(51, 99)
+    fun loadStatsSlowPercentile(context: Context): Int = getLongPref(context, "stats_slow_percentile", 5L).toInt().coerceIn(1, 49)
+    fun saveStatsFastPercentile(context: Context, v: Long) = putLongPref(context, "stats_fast_percentile", v)
+    fun saveStatsSlowPercentile(context: Context, v: Long) = putLongPref(context, "stats_slow_percentile", v)
     fun saveDayStayMinS(context: Context, v: Long) = putLongPref(context, "day_stay_min_s", v)
     fun saveDayStayRadiusM(context: Context, v: Float) = putFloatPref(context, "day_stay_radius_m", v)
     fun saveDayTripMinDistM(context: Context, v: Float) = putFloatPref(context, "day_trip_min_dist_m", v)
