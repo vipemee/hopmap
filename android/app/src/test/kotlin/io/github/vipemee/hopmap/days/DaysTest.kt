@@ -67,6 +67,19 @@ class DaysTest {
     }
 
     @Test
+    fun `a few metres of walking right after a gap is not a trip`() {
+        val s = Sim("2026-12-10T08:00:00Z")
+        s.still(30)
+        s.gap(40, "no_fix", metres = 2.0)
+        s.add("walking")
+        s.t += 300_000L
+        s.still(30)
+        val day = build(s.fixes)["2026-12-10"]!!
+        for (t in day.trips) assertTrue("a trip of ${t.distanceM} m", t.gapOnly || t.distanceM >= p.tripMinDistM)
+        assertEquals("no trip", DayText.dayDetail(day))
+    }
+
+    @Test
     fun `GPS drift while still is noise, not a trip`() {
         val s = Sim("2026-12-10T08:00:00Z")
         s.still(30)

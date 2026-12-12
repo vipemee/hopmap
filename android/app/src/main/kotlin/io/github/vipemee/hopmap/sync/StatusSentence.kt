@@ -13,7 +13,8 @@ package io.github.vipemee.hopmap.sync
  * - `status_location_off`, `status_permission_missing`, `status_recording_disabled`, `status_battery_saver`,
  *   `status_no_network`: since (time)
  * - `status_last_gasp_battery_low`: at (time), percent (number); the other `status_last_gasp_*`: at (time)
- * - `status_own_still`: since (time), minutes to the next check (number); `status_own_moving`: seconds (number)
+ * - `status_own_still`: since (time), minutes to the next check (number, always 1 or more); `status_own_still_now`: since (time),
+ *   used when the next check is due in under a minute; `status_own_moving`: seconds (number, 1 or more); `status_own_moving_now`: no argument
  * - `status_unknown_old_phone`: at (time)
  */
 object StatusSentence {
@@ -62,11 +63,18 @@ object StatusSentence {
         }
         if (st.state == "still") {
             val still = st.stillSince.takeIf { it > 0L } ?: st.at
-            if (own) return Sentence("status_own_still", listOf(Arg.Time(still), Arg.Num(((nextCheckMs - nowMs).coerceAtLeast(0L) + 59_999L) / 60_000L)), Kind.ANNOUNCED)
+            if (own) {
+                // Under a minute to go (or already due): never "about 0 min".
+                if (nextCheckMs - nowMs < 60_000L) return Sentence("status_own_still_now", listOf(Arg.Time(still)), Kind.ANNOUNCED)
+                return Sentence("status_own_still", listOf(Arg.Time(still), Arg.Num(((nextCheckMs - nowMs) + 59_999L) / 60_000L)), Kind.ANNOUNCED)
+            }
             val key = if (st.reason == StatusReport.NIGHT_QUIET) "status_night_quiet" else "status_still"
             return Sentence(key, listOf(Arg.Time(still), Arg.Time(st.at), Arg.Time(st.nextNewsBy)), Kind.ANNOUNCED)
         }
-        if (own) return Sentence("status_own_moving", listOf(Arg.Num(((nextCheckMs - nowMs).coerceAtLeast(0L) + 999L) / 1000L)), Kind.ANNOUNCED)
+        if (own) {
+            if (nextCheckMs - nowMs < 1_000L) return Sentence("status_own_moving_now", emptyList(), Kind.ANNOUNCED)
+            return Sentence("status_own_moving", listOf(Arg.Num(((nextCheckMs - nowMs) + 999L) / 1000L)), Kind.ANNOUNCED)
+        }
         return Sentence("status_moving", listOf(Arg.Duration((nowMs - st.at).coerceAtLeast(0L))), Kind.ANNOUNCED)
     }
 

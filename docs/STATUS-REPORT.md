@@ -130,6 +130,8 @@ formatted by the reader (for example `02:10`, `~15 min`). Keys are the names the
 | `status_last_gasp_battery_low_nopct` | Last message at {at}: battery low. The phone may have switched off. (used when the status carries no battery level) |
 | `status_own_still` | Probably here, still since {since}; next check in about {minutes} min. (the phone's own screen only) |
 | `status_own_moving` | Moving; next position in about {seconds} s. (the phone's own screen only) |
+| `status_own_still_now` | Probably here, still since {since}; next check any moment. (the phone's own screen only; used instead of `status_own_still` when the next check is due in under a minute, so "about 0 min" never appears) |
+| `status_own_moving_now` | Moving; next position any moment. (the phone's own screen only; used instead of `status_own_moving` when under a second remains) |
 | `status_last_gasp_shutdown` | Last message at {at}: the phone was shutting down. |
 | `status_last_gasp_location_off` | Last message at {at}: location was switched off. |
 | `status_last_gasp_permission_revoked` | Last message at {at}: the location permission was revoked. |

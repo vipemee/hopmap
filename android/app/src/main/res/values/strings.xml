@@ -408,6 +408,8 @@
     <string name="status_unknown_old_phone">Last seen %1$s. (This phone does not announce its status.)</string>
     <string name="status_own_still">Probably here, still since %1$s; next check in about %2$d min.</string>
     <string name="status_own_moving">Moving; next position in about %1$d s.</string>
+    <string name="status_own_still_now">Probably here, still since %1$s; next check any moment.</string>
+    <string name="status_own_moving_now">Moving; next position any moment.</string>
     <string name="set_watch_enabled">Accept watch requests (someone opening your position can ask for fast updates for a few minutes)</string>
     <string name="set_watch_lease">Longest watch lease (minutes)</string>
     <string name="set_watch_budget">Most watched time per hour (minutes)</string>

@@ -120,4 +120,20 @@ class StatusReportTest {
         assertEquals("status_own_moving", moving.key)
         assertNotNull(moving)
     }
+
+    @Test fun theOwnScreenNeverSaysAboutZeroMinutes() {
+        val s = status(t0 + 60 * min)
+        for (left in listOf(-5 * min, 0L, 1L, 30_000L, 59_999L)) {
+            val sent = StatusSentence.compose(s, t0 + 60 * min, own = true, nextCheckMs = t0 + 60 * min + left)
+            assertEquals("status_own_still_now", sent.key)
+            assertEquals(1, sent.args.size)
+        }
+        val one = StatusSentence.compose(s, t0 + 60 * min, own = true, nextCheckMs = t0 + 61 * min)
+        assertEquals("status_own_still", one.key)
+        assertEquals(1L, (one.args[1] as StatusSentence.Arg.Num).n)
+        val due = StatusSentence.compose(status(t0, state = "walking", reason = StatusReport.NONE), t0, own = true, nextCheckMs = t0 - 5_000L)
+        assertEquals("status_own_moving_now", due.key)
+        val two = StatusSentence.compose(status(t0, state = "walking", reason = StatusReport.NONE), t0, own = true, nextCheckMs = t0 + 1_200L)
+        assertEquals(2L, (two.args[0] as StatusSentence.Arg.Num).n)
+    }
 }

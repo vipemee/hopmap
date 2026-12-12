@@ -154,6 +154,21 @@ object DaySegmenter {
             if (!r.moving) emitStays(fixes, gapReason, r.a, r.b, p, out) else emitTrips(fixes, gapReason, state, r.a, r.b, p, out)
         }
         out.sortBy { it.start }
+        return mergeAcrossNoise(out, p)
+    }
+
+    /**
+     * A move that was only noise (a few metres of drift, see [emitTrips]) is dropped: the stays on either side of it, when they
+     * are the same place, become ONE stay again, so a still day never reads as "stay, trip of 2 m, stay".
+     */
+    private fun mergeAcrossNoise(list: List<Seg>, p: DayParams): List<Seg> {
+        val out = ArrayList<Seg>()
+        for (s in list) {
+            val last = out.lastOrNull()
+            if (last is Seg.StaySeg && s is Seg.StaySeg && Geo.distanceM(last.lat, last.lon, s.lat, s.lon) <= p.stayRadiusM) {
+                out[out.size - 1] = Seg.StaySeg(last.start, s.end, last.lat, last.lon, last.gaps + s.gaps)
+            } else out.add(s)
+        }
         return out
     }
 
@@ -187,8 +202,9 @@ object DaySegmenter {
         close(b)
     }
 
-    private fun gapOnlyTrip(fixes: List<Fix>, gapReason: Array<String?>, i: Int): Trip {
-        val g = gapOf(fixes, gapReason, i)
+    private fun gapOnlyTrip(fixes: List<Fix>, gapReason: Array<String?>, i: Int): Trip = gapOnlyOf(gapOf(fixes, gapReason, i))
+
+    private fun gapOnlyOf(g: Gap): Trip {
         val mode = when (g.movement) { "vehicle" -> "vehicle"; "walking" -> "walk"; else -> "unknown" }
         return Trip(g.start, g.start, g.end, mode, null, null, 0, 0, 0.0, 0.0, 0.0, 0.0, emptyList(), null, listOf(g))
     }
@@ -227,7 +243,13 @@ object DaySegmenter {
             // Time and distance come from the intervals between points of the move itself (not from the long
             // interval that leads from the last still point to the first moving one: it is mostly waiting).
             val cb = if (k == subs.size - 1) b else subs[k + 1].a
-            out.add(Seg.TripSeg(tripOf(fixes, gapReason, x, y, s.a, cb, if (s.state == 1) "walk" else "vehicle", p, boundaryEnd = k < subs.size - 1)))
+            val trip = tripOf(fixes, gapReason, x, y, s.a, cb, if (s.state == 1) "walk" else "vehicle", p, boundaryEnd = k < subs.size - 1)
+            // What was measured inside the move is below the shortest trip: noise (drift, a few steps), not a trip.
+            if (trip.distanceM < p.tripMinDistM) {
+                if (trip.gaps.isEmpty()) continue // dropped; the stays around it are joined by mergeAcrossNoise
+                if (trip.gaps.size == 1) { out.add(Seg.TripSeg(gapOnlyOf(trip.gaps[0]))); continue } // only the gap is known
+            }
+            out.add(Seg.TripSeg(trip))
         }
     }
 
