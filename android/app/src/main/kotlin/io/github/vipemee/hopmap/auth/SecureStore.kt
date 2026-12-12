@@ -598,6 +598,7 @@ object SecureStore {
     /** Deletes both local traces (and the cached last position) — user-initiated. */
     fun clearOwnTrace(context: Context) {
         try {
+            putBoolPref(context, "days_upload_dirty", true) // FX-D: the remote days and parking files go at the next slot
             store(context).clearTraces() // also the day summaries, the daily steps and the places (D1-3)
             prefs(context).edit().remove(KEY_OWN_LAST_POSITION).apply()
             // D4: GPX files shared from the Days screens hold coordinates: they go with the trace.
@@ -1026,7 +1027,7 @@ object SecureStore {
                 "vehicle_gps_min_distance_m", KEY_VEHICLE_SPEED_MPS, KEY_WALKING_SPEED_MPS, "next_upload_slot_ts",
                 "non_gps_max_speed_mps", "gps_guard_ms", "stale_repeat_ms", "duplicate_window_ms", "duplicate_dist_m",
                 "out_of_order_tolerance_ms", "vehicle_hold_ms", "group_vehicle_upload_interval_ms", "night_after_ms", "night_interval_ms",
-                "purge_interval_ms", "viewer_base_interval_ms", "gnss_steady_interval_ms", "gnss_steady_window", "gnss_steady_band_mps",
+                "purge_interval_ms", "days_upload_min_interval_ms", "viewer_base_interval_ms", "gnss_steady_interval_ms", "gnss_steady_window", "gnss_steady_band_mps",
                 "gnss_steady_bearing_deg", "gnss_stationary_speed_mps", "gnss_stationary_stop_ms",
                 "trace_thin_min_dist_m", "trace_thin_turn_deg", "trace_thin_min_segment_m", "trace_thin_max_hold_ms", "trace_simplify_m", "trace_max_points", "trace_detail_zoom", "trace_detail_max_points", "raw_retention_days", "raw_max_accuracy_m", "export_simplify_m", "export_keep_gap_ms",
                 "implied_good_acc_m", "implied_window", "implied_gap_ms", "implied_gap_max_ms", "implied_min_pairs",
@@ -1295,6 +1296,26 @@ object SecureStore {
 
     private fun getBoolPref(context: Context, key: String, def: Boolean): Boolean =
         try { prefs(context).getBoolean(key, def) } catch (e: Exception) { def }
+
+    private fun putBoolPref(context: Context, key: String, v: Boolean) {
+        try { prefs(context).edit().putBoolean(key, v).apply() } catch (e: Exception) { Log.e(TAG, "Failed to store $key", e) }
+    }
+
+    // ---- FX-D: optional upload of the day summaries and of the parking record (docs/DAYS.md section 9), both OFF by default.
+    fun loadDaysUploadEnabled(context: Context): Boolean = getBoolPref(context, "days_upload_enabled", false)
+    fun saveDaysUploadEnabled(context: Context, on: Boolean) { putBoolPref(context, "days_upload_enabled", on); putBoolPref(context, "days_upload_dirty", true) }
+    fun loadParkingUploadEnabled(context: Context): Boolean = getBoolPref(context, "parking_upload_enabled", false)
+    fun saveParkingUploadEnabled(context: Context, on: Boolean) { putBoolPref(context, "parking_upload_enabled", on); putBoolPref(context, "days_upload_dirty", true) }
+    /** A month file is written at most this often (ms, Advanced setting, default 60 minutes). */
+    fun loadDaysUploadMinIntervalMs(context: Context): Long = getLongPref(context, "days_upload_min_interval_ms", 3_600_000L)
+    fun saveDaysUploadMinIntervalMs(context: Context, ms: Long) = putLongPref(context, "days_upload_min_interval_ms", ms.coerceAtLeast(60_000L))
+    /** Something may have changed (a day rebuilt, the parking record, a switch): the next slot looks. */
+    fun loadDaysUploadDirty(context: Context): Boolean = getBoolPref(context, "days_upload_dirty", false)
+    fun saveDaysUploadDirty(context: Context, on: Boolean) = putBoolPref(context, "days_upload_dirty", on)
+    fun loadDaysUploadState(context: Context): String? = try { prefs(context).getString("days_upload_state", null) } catch (e: Exception) { null }
+    fun saveDaysUploadState(context: Context, json: String) { try { prefs(context).edit().putString("days_upload_state", json).apply() } catch (e: Exception) { Log.e(TAG, "days upload state", e) } }
+    fun loadDaysUploadRefreshedAt(context: Context): Long = getLongPref(context, "days_upload_refreshed_at", 0L)
+    fun saveDaysUploadRefreshedAt(context: Context, ms: Long) = putLongPref(context, "days_upload_refreshed_at", ms)
 
     /** Max time (s) to wait for a location fix before falling back to the last known one. */
     fun saveLocationTimeoutS(context: Context, v: Long) = putLongPref(context, KEY_LOCATION_TIMEOUT_S, v)

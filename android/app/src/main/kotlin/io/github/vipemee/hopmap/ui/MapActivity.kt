@@ -1006,6 +1006,7 @@ class MapActivity : AppCompatActivity() {
         binding.btnCarForget.setOnClickListener {
             uiScope.launch(Dispatchers.IO) {
                 io.github.vipemee.hopmap.days.ParkingRecorder.forget(this@MapActivity)
+                io.github.vipemee.hopmap.sync.DaysUploadRunner.runNowIfDue(this@MapActivity) // the remote parking file goes too (best effort)
                 withContext(Dispatchers.Main) { Toast.makeText(this@MapActivity, R.string.car_forgotten, Toast.LENGTH_SHORT).show(); refreshCarButton() }
             }
         }

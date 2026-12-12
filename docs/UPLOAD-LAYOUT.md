@@ -150,3 +150,7 @@ action needed.
 3. Optional: read `hist/` in both layouts (section 3) if it ever downloads history.
 4. Do not infer "phone dead" from an old `pos.bin`: the phone uploads at most every slot
    (default 5 minutes, 15 minutes at night) and not at all while nothing is new.
+
+## 7. Day summaries and parking (FX-D)
+
+Two more optional files of the device folder, each behind its own switch (both OFF by default): `days/<yyyy-mm>.sealed` and `parking.sealed`. Layout, rhythm (at most one write per 60 minutes, only when a day changed) and removal rules are in `DAYS.md` sections 9 and 12 (items 27 to 31). They are sealed like `viewer-delta/` and counted in the usage statistics as `days` and `parking`. A reader MUST ignore an unknown file of the device folder.

@@ -306,6 +306,7 @@ object Pairing {
             val base = dav.findAccountBase(account.server, creds)
             val solo = SoloSync.prepare(context, dav, account, base, SecureStore.getOrCreateMemberId(context))
             solo.deleteFile(VIEWER_SEALED_NAME)
+            runCatching { io.github.vipemee.hopmap.sync.DaysUploadRunner.removeAll(context, solo) } // FX-D: days/ and parking.sealed go too
             runCatching { StatusPublisher.deleteFiles(solo) } // F6/F10: no status or request for an unpaired viewer
         }
         SecureStore.clearViewerPassphrase(context)
@@ -339,7 +340,7 @@ object Pairing {
 
     /** Is a viewer-copy step due? (paired and the base or a delta is due). */
     fun viewerCopyDue(context: Context, nowMs: Long = System.currentTimeMillis()): Boolean =
-        viewerStep(context, nowMs) != ViewerCopyPlan.Step.NONE
+        viewerStep(context, nowMs) != ViewerCopyPlan.Step.NONE || io.github.vipemee.hopmap.sync.DaysUploadRunner.due(context, nowMs)
 
     /**
      * Called from the upload slot. F9-4: the whole base is re-sealed rarely (hourly with deltas OFF,
@@ -347,6 +348,8 @@ object Pairing {
      * Neither carries the raw trace (F9-3).
      */
     fun resealViewerIfDue(context: Context, solo: SoloSync) {
+        // FX-D: the day summaries and the parking record ride the same slot (their own switches, both OFF by default).
+        if (io.github.vipemee.hopmap.sync.DaysUploadRunner.due(context, System.currentTimeMillis())) io.github.vipemee.hopmap.sync.DaysUploadRunner.run(context, solo)
         val passphrase = SecureStore.loadViewerPassphrase(context) ?: return
         val now = System.currentTimeMillis()
         val step = viewerStep(context, now)

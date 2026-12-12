@@ -418,3 +418,29 @@ Written while fixing the first look at the screens (branch p1-fixes, 2026-12-12)
 26. NOISE (FX-B). A move whose measured distance is below the shortest trip (`tripMinDistM`, 100 m) is no longer a trip:
     without a gap it is dropped (the stays around it are joined when they are the same place), with exactly one gap it
     becomes a gap-only trip (item 1). `empty` markers are written at `rev` 2 or more; an older marker is rebuilt once.
+
+Written while building the upload (FX-D, owner decision q7 = yes), branch `p1-fixes`, 2026-12-12. Supersedes the "not built" remarks of items 10 and 16:
+
+27. UPLOAD BUILT. Two independent Settings switches, both OFF by default: `days_upload_enabled` ("Send day summaries to the
+    desktop viewer") and `parking_upload_enabled` ("Send the parking position to the desktop viewer"; its text says it is a
+    real position). Both need a paired desktop viewer (they are sealed with the viewer passphrase, the same seal as
+    `viewer-delta/`: `FNDMKEY1`, PBKDF2, AES-GCM). The files ride the F9 upload slots; they never cause a connection of their own
+    except the removals below.
+28. DAYS FILE exactly as section 9.2: `days/<yyyy-mm>.sealed` (local month), envelope `{v:1, kind:"hopmap-days", month, seq,
+    exportedAt, days:[...]}`, plain PUT overwrite, `days/` created with MKCOL on the first 409. Each day is the summary of
+    section 3 as stored, WITHOUT the per-trip `hist`, the phone-only `guess_fp` and the phone-only `empty` (the per-mode
+    `byMode.hist` stays); no coordinate, no place name. Days listed in a file are the non-empty ones (a still day is a day with
+    one stay, item 25, and is listed). `seq` starts at 1 per month file and grows by one at each write; a reader keeps the
+    highest. A month file is written only when the CONTENT of one of its days changed (the phone compares a signature that
+    ignores `rev` and `builtAt`, so a rebuild without a real change costs nothing) and at most once per
+    `days_upload_min_interval_ms` (Advanced setting, default 60 min; all changed months go in the same write). The phone
+    rebuilds today and yesterday itself at that rhythm when the switch is on, so the viewer does not depend on the owner opening
+    the Days screen. A month whose days have all left the recording period is deleted at the next slot.
+29. PARKING FILE as section 9.3: `parking.sealed`, the record of section 5 plus `seq` and `exportedAt`, overwritten when the
+    record changes (a new parking or a manual mark), no rate limit, deleted when the record is forgotten.
+30. REMOVAL (best effort, retried at the next slot while the phone still believes the file exists): switching a switch off
+    deletes its remote files (`days/` folder with its month files, or `parking.sealed`); "Forget" deletes `parking.sealed`
+    at once when there is a connection; "Delete all my trace", unpair and the purge of the last day of a month delete them too.
+    The Settings text says "best effort". A reader that finds the file gone shows nothing (V-D3, V-D6).
+31. COUNTERS. Requests are counted by kind in the usage statistics (`PUT:days`, `PUT:parking`, `DELETE:days`...), and in the
+    daily upload line as `days` and `parking` (bytes out, number of requests).

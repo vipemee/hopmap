@@ -41,12 +41,13 @@ object DaysRepository {
      * nothing can undo it), and on a day that is still rebuilt (the rebuild carries the correction over by the trip start).
      * Returns the new summary, or null if the day or the trip is not there.
      */
-    fun setTripMode(store: TraceStore, date: String, tripId: Long, mode: String?): DaySummary? {
+    fun setTripMode(context: Context, store: TraceStore, date: String, tripId: Long, mode: String?): DaySummary? {
         val stored = store.loadDays().firstOrNull { LocalDate.ofEpochDay(it.day).toString() == date } ?: return null
         val day = runCatching { DaySummary.fromJson(JSONObject(stored.json)) }.getOrNull() ?: return null
         if (day.trips.none { it.id == tripId }) return null
         val n = DayBuilder.withTripMode(day, tripId, mode)
         store.saveDays(listOf(TraceStore.StoredDay(LocalDate.parse(n.date).toEpochDay(), n.rev, n.final, n.toJson().toString())), emptyList())
+        io.github.vipemee.hopmap.sync.DaysUploadRunner.markDirty(context)
         return n
     }
 
@@ -130,6 +131,7 @@ object DaysRepository {
         }
         val storedPlaces = places.changed().map { pl -> TraceStore.StoredPlace(pl.id, pl.lastDay, placeJson(pl)) }
         store.saveDays(storedDays, storedPlaces)
+        if (storedDays.isNotEmpty()) io.github.vipemee.hopmap.sync.DaysUploadRunner.markDirty(context)
         // Counts and times only, never content.
         LogFile.log(TAG, "days refreshed: stale=${stale.size} points=${fixes.size} still=${allFixes.size - fixes.size} written=${storedDays.size} load=${tLoad - t0} ms total=${System.currentTimeMillis() - t0} ms")
         return storedDays.size

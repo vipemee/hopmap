@@ -267,7 +267,7 @@ class DayActivity : AppCompatActivity() {
             .setItems(labels.toTypedArray()) { _, which ->
                 val chosen = values[which]
                 uiScope.launch {
-                    val n = withContext(Dispatchers.IO) { DaysRepository.setTripMode(store, d.date, t.id, chosen) } ?: return@launch
+                    val n = withContext(Dispatchers.IO) { DaysRepository.setTripMode(this@DayActivity, store, d.date, t.id, chosen) } ?: return@launch
                     days = days.map { if (it.date == n.date) n else it }
                     show()
                     if (reopenCard) n.trips.firstOrNull { it.id == t.id }?.let { tripCard(it) }

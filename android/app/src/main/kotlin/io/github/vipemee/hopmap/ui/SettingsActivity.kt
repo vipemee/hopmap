@@ -661,6 +661,31 @@ class SettingsActivity : AppCompatActivity() {
                 uiScope.launch(Dispatchers.IO) { SecureStore.saveViewerDeltaEnabled(this@SettingsActivity, on) }
             }
         })
+        // FX-D: day summaries and the parking position for the desktop viewer: two separate switches, both OFF by default.
+        container.addView(com.google.android.material.materialswitch.MaterialSwitch(this).apply {
+            text = getString(R.string.set_days_upload)
+            textSize = 14f
+            isChecked = SecureStore.loadDaysUploadEnabled(this@SettingsActivity)
+            setOnCheckedChangeListener { _, on ->
+                uiScope.launch(Dispatchers.IO) {
+                    SecureStore.saveDaysUploadEnabled(this@SettingsActivity, on)
+                    if (!on) io.github.vipemee.hopmap.sync.DaysUploadRunner.runNowIfDue(this@SettingsActivity)
+                }
+            }
+        })
+        container.addView(android.widget.TextView(this).apply { text = getString(R.string.set_days_upload_help); textSize = 12f })
+        container.addView(com.google.android.material.materialswitch.MaterialSwitch(this).apply {
+            text = getString(R.string.set_parking_upload)
+            textSize = 14f
+            isChecked = SecureStore.loadParkingUploadEnabled(this@SettingsActivity)
+            setOnCheckedChangeListener { _, on ->
+                uiScope.launch(Dispatchers.IO) {
+                    SecureStore.saveParkingUploadEnabled(this@SettingsActivity, on)
+                    if (!on) io.github.vipemee.hopmap.sync.DaysUploadRunner.runNowIfDue(this@SettingsActivity)
+                }
+            }
+        })
+        container.addView(android.widget.TextView(this).apply { text = getString(R.string.set_parking_upload_help); textSize = 12f })
         // F6: refuse watch requests; F10: battery in the status (off by default).
         container.addView(com.google.android.material.materialswitch.MaterialSwitch(this).apply {
             text = getString(R.string.set_watch_enabled)
@@ -722,6 +747,9 @@ class SettingsActivity : AppCompatActivity() {
         })
         numRow(R.string.set_fixed_upload_interval, SecureStore.loadFixedUploadIntervalMs(this) / 60_000.0) {
             SecureStore.saveFixedUploadIntervalMs(this, (it * 60_000).toLong())
+        }
+        numRow(R.string.set_days_upload_interval, SecureStore.loadDaysUploadMinIntervalMs(this) / 60_000.0) {
+            SecureStore.saveDaysUploadMinIntervalMs(this, (it * 60_000).toLong())
         }
         adv.addView(com.google.android.material.materialswitch.MaterialSwitch(this).apply {
             text = getString(R.string.set_gnss_relax)

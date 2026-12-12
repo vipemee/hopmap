@@ -29,6 +29,7 @@ object ParkingRecorder {
             store.saveParking(rec.at, rec.toJson(), p.keep)
             SecureStore.saveParkingLastAt(context, rec.at)
             SecureStore.logEvent(context, "parking_recorded", "")
+            io.github.vipemee.hopmap.sync.DaysUploadRunner.markDirty(context)
             LogFile.log(TAG, "parking recorded from ${fixes.size} points")
         } catch (e: Exception) {
             LogFile.log(TAG, "detection failed: ${e.message}")
@@ -44,6 +45,7 @@ object ParkingRecorder {
         val rec = ParkingRule.manual(lat, lon, nowMs)
         SecureStore.parkingStore(context).saveParking(rec.at, rec.toJson(), SecureStore.loadParkingParams(context).keep)
         SecureStore.saveParkingLastAt(context, maxOf(rec.at, SecureStore.loadParkingLastAt(context)))
+        io.github.vipemee.hopmap.sync.DaysUploadRunner.markDirty(context)
     }
 
     /** The owner forgets the parking: the records are deleted, and the detection will not bring them back. */
@@ -51,5 +53,6 @@ object ParkingRecorder {
         val store = SecureStore.parkingStore(context)
         store.clearParking()
         SecureStore.saveParkingLastAt(context, maxOf(System.currentTimeMillis(), SecureStore.loadParkingLastAt(context)))
+        io.github.vipemee.hopmap.sync.DaysUploadRunner.markDirty(context)
     }
 }

@@ -44,6 +44,11 @@ class SoloSync private constructor(
     private val root: String,
 ) {
 
+    /** FX-D: the pieces the days upload needs (the device folder URL, the client, the credentials). */
+    val webdav: WebDavClient get() = dav
+    val credentials: DavCredentials get() = creds
+    val rootUrl: String get() = root
+
     companion object {
 
         private const val TAG = "SoloSync"
@@ -509,6 +514,8 @@ class SoloSync private constructor(
         }
         runCatching { dav.delete("$root/hist", creds) }
         runCatching { dav.delete("$root/$VIEWER_DELTA_FOLDER", creds) }
+        runCatching { dav.delete("$root/${DaysUpload.DAYS_FOLDER}", creds) } // FX-D
+        runCatching { dav.delete("$root/${DaysUpload.PARKING_FILE}", creds) }
         LogFile.log(TAG, "server-side solo trace fully deleted (pos.bin, keystore.sealed[.viewer], hist/)")
     }
 
