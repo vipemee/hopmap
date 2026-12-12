@@ -1,6 +1,6 @@
 # Days, trips, stays, parking and statistics (shared contract, phone and viewer)
 
-Status: SPEC v1, written by the phone agent (D0-1, D0-2), 2026-12-12. Readers: the phone app (Days, Stats, Car,
+Status: SPEC v1, written by the phone agent (D0-1, D0-2), 2026-12-12. Readers: the phone app (Days, Stats, Parking,
 GPX) and the desktop viewer (hopmap-viewer, tasks V-D1 to V-D6). Anything marked MUST is part of the contract.
 All example values below are synthetic. The screens and their wording are in `DAYS-UX.md` (a PROPOSAL).
 
@@ -323,7 +323,7 @@ Written while building D1 to D4 on branch `d1-days`. Anything a viewer reader mu
 14. A stop in traffic is a stop after which the drive goes on: no walking follows, so no record. A drive followed by a
     gap (train underground, phone off) gives no record. A train or a bus with continuous GPS that is left on foot
     looks like a car: it is recorded too (D6 will let the owner correct a trip; the record can be forgotten with the
-    "Forget" button of the Car card).
+    "Forget" button of the Parking card).
 15. Two parkings in a row: the later one replaces the earlier one when `parking_keep` is 1 (default). The records are
     keyed by `at`; a record is written once (a repeated detection of the same parking is ignored, and a parking the
     owner forgot does not come back).
@@ -331,7 +331,7 @@ Written while building D1 to D4 on branch `d1-days`. Anything a viewer reader mu
     JSON text per record exactly as in section 5 (`manual` true and `accM` 0 for a long-press mark, `tripStart` 0). It
     is deleted by the purge that deletes the trace older than the recording period and by "Delete all my trace". The
     upload (`parking_upload_enabled`, default OFF, section 9.3) is NOT built: the setting does not exist yet and
-    nothing is ever sent. The Car card can hand the coordinate to another app (a `geo:` link, the Android chooser),
+    nothing is ever sent. The Parking card can hand the coordinate to another app (a `geo:` link, the Android chooser),
     only when the owner taps "Open in another app".
 
 Written while building D6 (activity guess and correction) and D7 (Stats), branch `d6-d7`, 2026-12-12:
@@ -379,7 +379,7 @@ Written while building D6 (activity guess and correction) and D7 (Stats), branch
 Written while building D8 (the way back), branch `d8-return`, 2026-12-12:
 
 22. THE WAY BACK (D8). Phone only, no contract change, nothing new is stored or uploaded. The path is the FILTERED trace of
-    a trip (or, for the Car button, of the walk since the parking when the parking was not marked by hand, else one
+    a trip (or, for the Parking button, of the walk since the parking when the parking was not marked by hand, else one
     straight line to the parking point), reversed and lightly simplified (Douglas-Peucker, `return_simplify_m`, default
     5 m, the shape is kept, never a few waypoints). The arrow screen aims at the next point; the point is reached when
     the position is within max(`return_advance_m` (default 15 m), the accuracy of the fix), and up to `return_lookahead`
@@ -394,11 +394,11 @@ Written while building D8 (the way back), branch `d8-return`, 2026-12-12:
     screen-on flag exist only while the screen is open and resumed. The lease ends at arrival.
 23. GPX of the way back (D8-3): `ReturnGpx`, the D4 segments (a flagged gap or a silence over `day_hard_gap_s` starts a
     new segment) in reverse order, each reversed, lightly simplified, WITHOUT `<time>` (times would run backwards),
-    `<ele>` only when present, track name "Back to <the start of the trip | the car>". Shared through the share sheet.
+    `<ele>` only when present, track name "Back to <the start of the trip | the parking>". Shared through the share sheet.
 24. HAND-OFF (D8-4), only when the owner opens the menu "Open in another navigation app" and picks an option in the
     dialog that first says "This app will compute its own route over roads and may not follow your steps. The
     coordinates are handed to the app you choose.": (a) default, a `geo:lat,lon?q=lat,lon` link to the destination (the
-    start of the way back or the car); (b) a clearly labelled web directions link (https, walking mode, destination =
+    start of the way back or the parking); (b) a clearly labelled web directions link (https, walking mode, destination =
     the same point, at most `return_max_waypoints` = 9 evenly spaced intermediate points of the reversed path). Both
     go through the Android chooser; the web link opens in a browser or a maps app the owner picks. HopMap holds no
     Google library, key or API: the link is plain text. Nothing is handed over automatically. The privacy table

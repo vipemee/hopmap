@@ -1045,7 +1045,7 @@ class MapActivity : AppCompatActivity() {
         userMovedCamera = true
         m.animateCamera(CameraUpdateFactory.newLatLngZoom(ll, 16.0))
         carMarker?.let { m.removeMarker(it) }
-        carMarker = m.addMarker(MarkerOptions().position(ll).title(getString(R.string.car_button)))
+        carMarker = m.addMarker(MarkerOptions().position(ll).title(getString(R.string.parking_button)))
         uiScope.launch {
             val own = withContext(Dispatchers.IO) { SecureStore.loadOwnLastPosition(this@MapActivity)?.let { io.github.vipemee.hopmap.days.FixParser.parse(it) } }
             val time = io.github.vipemee.hopmap.days.DayText.time(r.at, java.time.ZoneId.systemDefault())

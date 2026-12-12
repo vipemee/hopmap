@@ -159,14 +159,14 @@
     <string name="set_steps_off">Steps: off. Tap to see why and allow Physical activity.</string>
     <string name="set_steps_none">Steps: this phone has no step counter.</string>
     <!-- D5: where is my car -->
-    <string name="car_button">Car</string>
+    <string name="parking_button">Parking</string>
     <string name="car_card">Parked at %1$s - %2$s from you</string>
     <string name="car_card_manual">Parked at %1$s (marked by you) - %2$s from you</string>
     <string name="car_card_nofix">Parked at %1$s</string>
     <string name="car_open_other">Open in another app</string>
     <string name="car_forget">Forget</string>
     <string name="car_mark_title">Mark parking here?</string>
-    <string name="car_mark_msg">The car button will point to this place. It stays on this phone and is deleted with your trace.</string>
+    <string name="car_mark_msg">The parking button will point to this place. It stays on this phone and is deleted with your trace.</string>
     <string name="car_mark_yes">Mark</string>
     <string name="car_marked">Parking marked.</string>
     <string name="car_forgotten">Parking forgotten.</string>
@@ -241,7 +241,7 @@
     <string name="invitee_not_shared">folder NOT shared yet (the share failed)</string>
     <string name="export_backup_in_progress">Preparing the backup…</string>
     <string name="export_backup_failed">Backup export failed, see the diagnostic log.</string>
-    <string name="delete_all_trace_confirm">Delete ALL your recorded positions, your day summaries (trips, stays, steps and the place names), the parked-car mark, and the GPX files you exported from the app — on this device AND in your Murena backup (HopMap/solo/)? This cannot be undone.\n\nNote: Murena (Nextcloud) keeps deleted files in its Trash and older copies in file Versions for a while. They stay encrypted, but to remove them now, empty the Trash and delete the versions of the HopMap folder on murena.io.</string>
+    <string name="delete_all_trace_confirm">Delete ALL your recorded positions, your day summaries (trips, stays, steps and the place names), the parking mark, and the GPX files you exported from the app — on this device AND in your Murena backup (HopMap/solo/)? This cannot be undone.\n\nNote: Murena (Nextcloud) keeps deleted files in its Trash and older copies in file Versions for a while. They stay encrypted, but to remove them now, empty the Trash and delete the versions of the HopMap folder on murena.io.</string>
     <string name="delete_all_trace_done">All trace and day summaries deleted (local + Murena backup). Remember to empty the Trash on murena.io to remove the encrypted copies Nextcloud keeps.</string>
     <string name="section_general">General</string>
     <string name="history_depth">Position history kept</string>
@@ -249,7 +249,7 @@
     <string name="logout">Log out</string>
     <string name="logout_done">Signed out: the app password was revoked on the server. Your local trace is kept on this phone.</string>
     <string name="logout_done_not_revoked">Signed out on this phone, but the server could not be reached to revoke the app password. Revoke it in your Murena account security settings. Your local trace is kept.</string>
-    <string name="logout_confirm">Recording stops, this phone forgets your Murena account and groups, and the app password is revoked on the server. Your local trace, your day summaries and the parked-car mark stay on this phone; use "Delete all my trace" in Settings to erase them.</string>
+    <string name="logout_confirm">Recording stops, this phone forgets your Murena account and groups, and the app password is revoked on the server. Your local trace, your day summaries and the parking mark stay on this phone; use "Delete all my trace" in Settings to erase them.</string>
     <string name="section_admin">Group administration</string>
     <string name="admin_only">Reserved for the group administrator</string>
     <string name="copy_invite">Copy invite link</string>
@@ -490,19 +490,19 @@
     <string name="phones_show">Show on the map</string>
     <!-- D8: come back on my steps -->
     <string name="ret_go_back">Go back this way</string>
-    <string name="ret_walk_to_car">Walk back to the car</string>
+    <string name="ret_walk_to_car">Walk back to the parking</string>
     <string name="ret_title">Way back</string>
-    <string name="ret_title_car">Back to the car</string>
+    <string name="ret_title_car">Back to the parking</string>
     <string name="ret_to_next">next point %1$s</string>
     <string name="ret_left">%1$s left</string>
     <string name="ret_off_path">You are %1$s away from the path</string>
     <string name="ret_arrived">You are back at the start.</string>
-    <string name="ret_arrived_car">You are at the car.</string>
+    <string name="ret_arrived_car">You are at the parking.</string>
     <string name="ret_waiting">Looking for your position...</string>
     <string name="ret_no_heading">Walk a few steps so I can find the direction.</string>
     <string name="ret_nothing">This part has no recorded points to walk back on.</string>
     <string name="ret_no_permission">The location permission is needed to guide you. Grant it in the app settings.</string>
-    <string name="ret_straight">No recorded walk from the car: the arrow points straight to it.</string>
+    <string name="ret_straight">No recorded walk from the parking: the arrow points straight to it.</string>
     <string name="ret_share_gpx">Share the way back (GPX)</string>
     <string name="ret_open_other">Open in another navigation app</string>
     <string name="ret_open_title">Open in another navigation app</string>
@@ -512,7 +512,7 @@
     <string name="ret_open_web_note">Web link (https): opens in a browser or a maps app you choose.</string>
     <string name="ret_cancel">Cancel</string>
     <string name="ret_gpx_name_trip">the start of %1$s</string>
-    <string name="ret_gpx_name_car">the car</string>
+    <string name="ret_gpx_name_car">the parking</string>
     <string name="ret_map_offline">Map tiles are not available: only the path is drawn.</string>
     <string name="set_return_advance">Way back: next point reached within (m, never less than the accuracy)</string>
     <string name="set_return_simplify">Way back: simplification tolerance (m)</string>

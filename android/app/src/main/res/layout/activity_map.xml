@@ -88,22 +88,19 @@
         app:backgroundTint="@color/sharing_off_color"
         app:tint="@android:color/white" />
 
-    <!-- D5: the ONE new element of the map: the Car button (hidden while there is no parking record), and the one-line card it opens. -->
-    <com.google.android.material.button.MaterialButton
+    <!-- D5: the ONE new element of the map: the Parking button, an icon only (hidden while there is no parking record), and the one-line card it opens. -->
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/btnCar"
         android:layout_width="wrap_content"
-        android:layout_height="48dp"
+        android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
         android:layout_marginEnd="24dp"
         android:layout_marginBottom="96dp"
-        android:insetTop="0dp"
-        android:insetBottom="0dp"
-        android:text="@string/car_button"
-        android:textColor="@color/ic_launcher_background"
+        android:contentDescription="@string/parking_button"
+        android:src="@drawable/ic_parking"
         android:visibility="gone"
         app:backgroundTint="@android:color/white"
-        app:icon="@drawable/ic_car"
-        app:iconTint="@color/ic_launcher_background" />
+        app:tint="@color/ic_launcher_background" />
 
     <LinearLayout
         android:id="@+id/llCarCard"

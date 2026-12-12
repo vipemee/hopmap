@@ -1,4 +1,4 @@
-# Days, Stats, Car and arrow screens: UX spec (D3-1)
+# Days, Stats, Parking and arrow screens: UX spec (D3-1)
 
 Status: PROPOSAL for the owner (nothing is coded). Every label below is a proposal; the owner may change any word.
 Data contract: `DAYS.md`. Language: English, plain words, no jargon.
@@ -7,7 +7,7 @@ Data contract: `DAYS.md`. Language: English, plain words, no jargon.
 
 1. One level of information per screen; the next level only on a tap.
 2. At most about 4 things visible at once (a list shows rows, but each row is one line).
-3. The map gets ONE new element: a "Car" button. No other icon, no banner, no notification.
+3. The map gets ONE new element: a "Parking" button, an icon only. No other icon, no banner, no notification.
 4. Touch targets: at least 48 x 48 dp, rows at least 56 dp high, 8 dp between targets; works at the largest system font
    (text wraps, never truncates a number); no new permission.
 5. Never shown unless asked: coordinates, addresses, the single maximum speed, raw points, accuracy values,
@@ -24,12 +24,12 @@ Menu (existing top-right menu) gets two lines: "Days" and "Stats". The map scree
 |                              |
 |        (map as today)        |
 |                              |
-|                  [ Car ]     |   <- the only new element, bottom right
+|                  [ P ]       |   <- the only new element, bottom right
 |                  [ rec ]     |      above the existing round button
 +------------------------------+
 ```
 
-"Car" button: label "Car" (text button with a small car glyph; 48 dp; hidden when there is no parking record).
+Parking button: an ICON ONLY (a parking sign "P" on a white round button, content description "Parking", no text, no car glyph; 56 dp; bottom right above the share button; hidden when there is no parking record). Owner decision 2026-12-12.
 Tap: centres the map on the parking position and shows ONE line card: "Parked at 08:42 - 350 m from you" with two
 buttons: "Walk back" (arrow screen) and "Open in another app". Long press on the map: "Mark parking here".
 
@@ -149,7 +149,7 @@ NEVER shown: coordinates, accuracy, waypoint lists.
 
 ## Wording table (PROPOSAL)
 
-Days, Stats, Car, Walk back, Open in another app, Mark parking here, Parked at <time> - <distance> from you, Place <N>,
+Days, Stats, Parking, Walk back, Open in another app, Mark parking here, Parked at <time> - <distance> from you, Place <N>,
 Not recorded <from>-<to>, at least, last 30 days, Change activity, Export GPX, Go back this way, Walk, Run, Bike,
 Car, Train, Bus, Tram, Other vehicle, Other, Week, Month, All, Typical, Fast, Slow, Mean speed, Steps, Trips,
 "No days yet. Days appear when the app has recorded a trip.", "Nothing to show yet.", "You are <N> m from the path",
@@ -161,7 +161,7 @@ Car, Train, Bus, Tram, Other vehicle, Other, Week, Month, All, Typical, Fast, Sl
 2. Trip card: are three buttons enough, or should "Export GPX" live only in the menu?
 3. Stats: are Week / Month / All the right selectors (no custom dates)?
 4. Day row: show steps on the same line, or only inside the day?
-5. Is "Car" the right label for the one map button (otherwise "Parking")?
+5. (closed 2026-12-12) The map button is an icon only (parking sign), content description "Parking".
 
 ## As built (D6, D7; the wording is still a proposal)
 
@@ -178,11 +178,11 @@ Car, Train, Bus, Tram, Other vehicle, Other, Week, Month, All, Typical, Fast, Sl
 
 ## As built (D8, the arrow screen; the wording is still a proposal)
 
-- Entries: the trip card has "Go back this way" (not for a trip that is only a gap); the Car card has "Walk back to the car".
+- Entries: the trip card has "Go back this way" (not for a trip that is only a gap); the Parking card has "Walk back to the parking".
   The screen is portrait only (the compass reading assumes it).
 - Layout, top to bottom: the big arrow (turns with the compass; a pale disc and "Walk a few steps so I can find the
   direction." when there is no heading; a ring with a tick on arrival), two numbers side by side ("next point 120 m",
-  "1.4 km left"), ONE message line (off the path, no heading, straight arrow to the car, or arrival), then the plain map with the
+  "1.4 km left"), ONE message line (off the path, no heading, straight arrow to the parking, or arrival), then the plain map with the
   path in blue, the next point in orange and the position in green. Nothing else is visible: no coordinates, no accuracy.
 - The menu (three dots) holds "Share the way back (GPX)" and "Open in another navigation app". The second shows the warning and
   two buttons: the geo: link (filled, the default) and the web directions link with up to 9 waypoints (outlined, with a note
