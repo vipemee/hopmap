@@ -2,7 +2,7 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
-## Unreleased
+## 0.1.0-beta31 (vs 0.1.0-beta30)
 
 ### My own marker in solo mode (U7-1; dev build 0.1.0-beta30-dev12, branch b1-b2-fixes)
 - Without a group, your own phone is always the green frog, even when you tested groups before (it used to take the first free animal of a list that kept leftovers of old groups). Leaving or deleting a group now also removes that group's animal table.

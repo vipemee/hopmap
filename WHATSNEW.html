@@ -17,6 +17,39 @@
 <h1>FindMe — What's new</h1>
 <p>Per-release novelties, by category. Newest first.</p>
 
+<h2>0.1.0-beta31 <span class="version">(vs 0.1.0-beta30)</span></h2>
+
+<div class="feature">
+<h3>New features</h3>
+<ul>
+  <li><b>Days.</b> Menu, Days: one card per day, and a timeline of the places you stayed ("Place 1", renamed with a long press, names stay on the phone) and your trips, with the reason when nothing was recorded. Steps are shown if you allow the "Physical activity" permission (asked with an explanation, only for the step count, stored on the phone).</li>
+  <li><b>Activity guess and correction.</b> Each trip is guessed as walk, run, bike or vehicle; tap the underlined activity to choose car, train, bus, tram and so on. Your choice is kept and used everywhere.</li>
+  <li><b>Stats.</b> Menu, Stats: time, distance and speed per activity for the week, the month or the whole recording period (typical, fast and slow speed, never the single maximum).</li>
+  <li><b>GPX export</b> of a trip or a day (share sheet), from the cleaned trace only.</li>
+  <li><b>Where is my parking.</b> A "P" button appears on the map after a drive; tap it for the position, the distance and a hand-off to another navigation app; a long press on the map marks the parking by hand.</li>
+  <li><b>Come back on my steps.</b> "Go back this way" on a trip, or "Walk back to the parking": a big arrow, the distance to the next point and the distance left, offline, with no other app.</li>
+  <li><b>Day summaries for the desktop viewer</b> (statistics only, no coordinates) and the <b>parking position</b>, each behind its own switch, both off by default.</li>
+</ul>
+</div>
+
+<div class="improvement">
+<h3>Improvements</h3>
+<ul>
+  <li><b>Battery:</b> the motion sensor can advance a recording cycle at most once every 3 minutes (it fired about 100 times an hour), the wait for a fix is capped by the clock, uploads back off after a network error, and phones that had the 5-minute upload schedule switched off are moved to it once.</li>
+  <li><b>Fewer false "vehicle" periods:</b> a vehicle speed counts only from an accurate GPS fix and needs confirmation; walking-pace evidence ends the vehicle state at once; the default vehicle speed is 4 m/s (3 before); a parking needs a real drive and disappears if you correct the trip to walking.</li>
+  <li><b>History files:</b> the small-files layout is now the default (a growing day file is no longer rewritten over a flaky network); the queue is capped; the status says "uploads failing" with the reason instead of "no network".</li>
+  <li>Clearer wording: "next check any moment", "about 2 m", "under 1 min"; the diagnostic export contains a days block (no coordinates) and the evidence of every movement change.</li>
+</ul>
+</div>
+
+<div class="fix">
+<h3>Fixes</h3>
+<ul>
+  <li><b>A damaged history file on the server no longer blocks all uploads</b> (it was cut at 96 KiB after a network loss, every slot retried 3 times, about 12 MB an hour, and the status said "no network" for hours). The file is moved aside, never deleted, and rebuilt from the local trace.</li>
+  <li><b>Your own marker is the frog in solo mode</b> (it could show another animal left over from a deleted group).</li>
+  <li>Days that only had a still phone are listed again (rejected repeated network fixes now count as evidence that you stayed).</li>
+</ul>
+</div>
 <h2>0.1.0-beta30 <span class="version">(vs 0.1.0-beta29)</span></h2>
 
 <div class="feature">
