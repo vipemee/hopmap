@@ -221,6 +221,32 @@ object LocationProvider {
         throw Exception("No position available (location off?)")
     }
 
+    /**
+     * D8: a short fix lease for the arrow screen: the same platform providers as above, one fix every [intervalMs] (setting),
+     * delivered on the background looper to [onFix]. Nothing is written anywhere; the caller judges each fix with the F2 rule
+     * (PositionGate, commit=false). The lease lives only as long as the caller keeps it: close() removes the updates (the
+     * arrow screen closes it when it pauses or finishes). Returns null without the location permission or without a provider.
+     */
+    fun openLease(context: Context, intervalMs: Long, onFix: (Location) -> Unit): AutoCloseable? {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return null
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val providers = activeProviders(lm)
+        if (providers.isEmpty()) return null
+        val listener = LocationListener { loc -> try { onFix(loc) } catch (e: Exception) { LogFile.log(TAG, "lease callback error: ${e.message}") } }
+        val t0 = System.currentTimeMillis()
+        var n = 0
+        for (p in providers) {
+            try { lm.requestLocationUpdates(p, intervalMs, 0f, listener, callbackLooper); n++ } catch (e: Exception) { LogFile.log(TAG, "lease requestLocationUpdates($p) failed: ${e.message}") }
+        }
+        if (n == 0) return null
+        LogFile.log(TAG, "fix lease opened ($n providers, ${intervalMs} ms)")
+        return AutoCloseable {
+            lm.removeUpdates(listener)
+            UsageStats.global.gnssWindow(System.currentTimeMillis() - t0)
+            LogFile.log(TAG, "fix lease closed after ${(System.currentTimeMillis() - t0) / 1000} s")
+        }
+    }
+
     /** Last known position (no network/GPS wait) — immediate display on the map. */
     fun lastKnown(context: Context): Location? {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)

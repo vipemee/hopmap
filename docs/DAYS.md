@@ -241,7 +241,7 @@ separately). It is what V-D3 reads.
 | Place table (centroid per place) | yes | phone, inside the trace retention | never |
 | Parking record | yes | phone, inside the trace retention | only if `parking_upload_enabled`, sealed |
 | GPX export | yes | share sheet, owner's choice | only where the owner sends it |
-| Hand-off to a navigation app (D8) | yes | owner-triggered | to the app the owner chooses, never automatic |
+| GPX of the way back, hand-off to a navigation app (D8, geo: link or web directions link) | yes | owner-triggered, after a warning | to the app the owner chooses, never automatic; no Google library or API in HopMap |
 
 What a reader of `days/` learns: when the owner is at a place and for how long, how they moved and how far, steps.
 It is behaviour data: this is why it is a separate, off-by-default switch whose text says so.
@@ -375,3 +375,31 @@ Written while building D6 (activity guess and correction) and D7 (Stats), branch
     days", "today"). A period containing a day with `atLeast` shows "at least" before its times and distances and a
     count of such days. "Guessed" = trips with `mode_user` null. Steps: mean over the days that have a value and the
     best day; shown only if some day has steps, never "0". A viewer applies the same rules (V-D4).
+
+Written while building D8 (the way back), branch `d8-return`, 2026-12-12:
+
+22. THE WAY BACK (D8). Phone only, no contract change, nothing new is stored or uploaded. The path is the FILTERED trace of
+    a trip (or, for the Car button, of the walk since the parking when the parking was not marked by hand, else one
+    straight line to the parking point), reversed and lightly simplified (Douglas-Peucker, `return_simplify_m`, default
+    5 m, the shape is kept, never a few waypoints). The arrow screen aims at the next point; the point is reached when
+    the position is within max(`return_advance_m` (default 15 m), the accuracy of the fix), and up to `return_lookahead`
+    (default 4) points further are tried so a skipped point does not stall the guidance. "Left" = distance to the next
+    point plus the rest of the path; "off the path" = distance to the closest nearby segment, said from
+    `return_off_path_m` (default 30 m, never less than the accuracy). The heading is the rotation-vector sensor (else
+    accelerometer plus magnetometer) corrected by the magnetic declination (platform GeomagneticField, offline); with
+    no heading sensor the GPS course is used while the phone moves (speed above 0.5 m/s), else the screen says "Walk a
+    few steps so I can find the direction." While the screen is open a fix lease asks for one fix every
+    `return_fix_interval_ms` (default 5 s); every fix is judged by the F2 rule (PositionGate, not committed, so the
+    shared state of the recorder is not touched); nothing is recorded by this screen; the lease, the sensors and the
+    screen-on flag exist only while the screen is open and resumed. The lease ends at arrival.
+23. GPX of the way back (D8-3): `ReturnGpx`, the D4 segments (a flagged gap or a silence over `day_hard_gap_s` starts a
+    new segment) in reverse order, each reversed, lightly simplified, WITHOUT `<time>` (times would run backwards),
+    `<ele>` only when present, track name "Back to <the start of the trip | the car>". Shared through the share sheet.
+24. HAND-OFF (D8-4), only when the owner opens the menu "Open in another navigation app" and picks an option in the
+    dialog that first says "This app will compute its own route over roads and may not follow your steps. The
+    coordinates are handed to the app you choose.": (a) default, a `geo:lat,lon?q=lat,lon` link to the destination (the
+    start of the way back or the car); (b) a clearly labelled web directions link (https, walking mode, destination =
+    the same point, at most `return_max_waypoints` = 9 evenly spaced intermediate points of the reversed path). Both
+    go through the Android chooser; the web link opens in a browser or a maps app the owner picks. HopMap holds no
+    Google library, key or API: the link is plain text. Nothing is handed over automatically. The privacy table
+    (section 10) lists it.

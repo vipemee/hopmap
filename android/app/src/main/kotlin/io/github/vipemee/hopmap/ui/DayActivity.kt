@@ -239,9 +239,16 @@ class DayActivity : AppCompatActivity() {
         box.addView(numbers)
         val mapBtn = Button(this).apply { text = getString(R.string.trip_show_map); setOnClickListener { sheet.dismiss(); showOnMap(t.start, t.end, DayText.tripLabel(t)) } }
         val gpxBtn = Button(this).apply { text = getString(R.string.trip_export_gpx); setOnClickListener { sheet.dismiss(); exportGpx(listOf(t), null) } }
-        // "Go back this way" (D8) is not shown: no dead button.
+        val backBtn = Button(this).apply {
+            text = getString(R.string.ret_go_back)
+            setOnClickListener {
+                sheet.dismiss()
+                startActivity(Intent(this@DayActivity, ReturnActivity::class.java).putExtra(ReturnActivity.EXTRA_FROM_MS, t.start).putExtra(ReturnActivity.EXTRA_TO_MS, t.end).putExtra(ReturnActivity.EXTRA_LABEL, DayText.tripLabel(t)))
+            }
+        }
         box.addView(mapBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)))
         box.addView(gpxBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(8) })
+        if (!t.gapOnly) box.addView(backBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(8) })
         sheet.setContentView(box)
         sheet.show()
     }

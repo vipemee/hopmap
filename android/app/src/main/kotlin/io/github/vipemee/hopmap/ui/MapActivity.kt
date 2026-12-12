@@ -1009,6 +1009,8 @@ class MapActivity : AppCompatActivity() {
                 withContext(Dispatchers.Main) { Toast.makeText(this@MapActivity, R.string.car_forgotten, Toast.LENGTH_SHORT).show(); refreshCarButton() }
             }
         }
+        // D8: the arrow screen to the car (the reversed walk since the parking, else a straight arrow).
+        binding.btnCarWalk.setOnClickListener { startActivity(Intent(this, ReturnActivity::class.java).putExtra(ReturnActivity.EXTRA_CAR, true)) }
         binding.btnCarOpen.setOnClickListener {
             val r = carRecord ?: return@setOnClickListener
             // A plain geo: link to the parking point, opened by the app the owner picks (user-triggered hand-off).

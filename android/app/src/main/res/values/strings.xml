@@ -488,4 +488,36 @@
     <string name="phones_my_other_phone">My other phone</string>
     <string name="phones_member">Member %1$s</string>
     <string name="phones_show">Show on the map</string>
+    <!-- D8: come back on my steps -->
+    <string name="ret_go_back">Go back this way</string>
+    <string name="ret_walk_to_car">Walk back to the car</string>
+    <string name="ret_title">Way back</string>
+    <string name="ret_title_car">Back to the car</string>
+    <string name="ret_to_next">next point %1$s</string>
+    <string name="ret_left">%1$s left</string>
+    <string name="ret_off_path">You are %1$s away from the path</string>
+    <string name="ret_arrived">You are back at the start.</string>
+    <string name="ret_arrived_car">You are at the car.</string>
+    <string name="ret_waiting">Looking for your position...</string>
+    <string name="ret_no_heading">Walk a few steps so I can find the direction.</string>
+    <string name="ret_nothing">This part has no recorded points to walk back on.</string>
+    <string name="ret_no_permission">The location permission is needed to guide you. Grant it in the app settings.</string>
+    <string name="ret_straight">No recorded walk from the car: the arrow points straight to it.</string>
+    <string name="ret_share_gpx">Share the way back (GPX)</string>
+    <string name="ret_open_other">Open in another navigation app</string>
+    <string name="ret_open_title">Open in another navigation app</string>
+    <string name="ret_open_warning">This app will compute its own route over roads and may not follow your steps. The coordinates are handed to the app you choose.</string>
+    <string name="ret_open_geo">Destination only (geo: link)</string>
+    <string name="ret_open_web">Web directions link with up to %1$d waypoints</string>
+    <string name="ret_open_web_note">Web link (https): opens in a browser or a maps app you choose.</string>
+    <string name="ret_cancel">Cancel</string>
+    <string name="ret_gpx_name_trip">the start of %1$s</string>
+    <string name="ret_gpx_name_car">the car</string>
+    <string name="ret_map_offline">Map tiles are not available: only the path is drawn.</string>
+    <string name="set_return_advance">Way back: next point reached within (m, never less than the accuracy)</string>
+    <string name="set_return_simplify">Way back: simplification tolerance (m)</string>
+    <string name="set_return_interval">Way back: position every (seconds) while the screen is open</string>
+    <string name="set_return_off_path">Way back: say "away from the path" from (m)</string>
+    <string name="set_return_waypoints">Way back: waypoints in a directions link</string>
+    <string name="set_return_lookahead">Way back: points the target may jump over</string>
 </resources>

@@ -36,7 +36,7 @@ object GpxWriter {
     fun trackName(modeLabel: String, startMs: Long, zone: ZoneId): String =
         modeLabel + " " + NAME_TIME.format(Instant.ofEpochMilli(startMs).atZone(zone))
 
-    fun write(tracks: List<Track>): String {
+    fun write(tracks: List<Track>, withTime: Boolean = true): String {
         val sb = StringBuilder(4096)
         sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
         sb.append("<gpx version=\"1.1\" creator=\"HopMap\" xmlns=\"http://www.topografix.com/GPX/1/1\" ")
@@ -51,7 +51,8 @@ object GpxWriter {
                 for (f in seg) {
                     sb.append("      <trkpt lat=\"").append(fixed6(f.lat)).append("\" lon=\"").append(fixed6(f.lon)).append("\">")
                     if (f.ele != null) sb.append("<ele>").append(String.format(Locale.US, "%.1f", f.ele)).append("</ele>")
-                    sb.append("<time>").append(TIME.format(Instant.ofEpochMilli(f.t))).append("</time></trkpt>\n")
+                    if (withTime) sb.append("<time>").append(TIME.format(Instant.ofEpochMilli(f.t))).append("</time>")
+                    sb.append("</trkpt>\n")
                 }
                 sb.append("    </trkseg>\n")
             }

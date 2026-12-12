@@ -175,3 +175,18 @@ Car, Train, Bus, Tram, Other vehicle, Other, Week, Month, All, Typical, Fast, Sl
   plain bar under it (share of the moving time, no axis, no number). A tap opens the detail in place: "Trips 12 - Mean
   speed 4.8 km/h" and "Typical 5 km/h - Fast 6 km/h - Slow 3 km/h" (whole km/h, one level, no further tap for the slow
   figure). A "Steps" row appears only when a day has steps. No chart besides the bar; no maximum.
+
+## As built (D8, the arrow screen; the wording is still a proposal)
+
+- Entries: the trip card has "Go back this way" (not for a trip that is only a gap); the Car card has "Walk back to the car".
+  The screen is portrait only (the compass reading assumes it).
+- Layout, top to bottom: the big arrow (turns with the compass; a pale disc and "Walk a few steps so I can find the
+  direction." when there is no heading; a ring with a tick on arrival), two numbers side by side ("next point 120 m",
+  "1.4 km left"), ONE message line (off the path, no heading, straight arrow to the car, or arrival), then the plain map with the
+  path in blue, the next point in orange and the position in green. Nothing else is visible: no coordinates, no accuracy.
+- The menu (three dots) holds "Share the way back (GPX)" and "Open in another navigation app". The second shows the warning and
+  two buttons: the geo: link (filled, the default) and the web directions link with up to 9 waypoints (outlined, with a note
+  that it is a web link). Cancel closes it.
+- Settings (Advanced, "Way back: ..."): advance radius, simplification tolerance, seconds between positions, off-path
+  distance, waypoints in a directions link, points the target may jump over.
+- Not built: a day range (only one trip at a time); the screen does not close by itself after arrival (the back arrow does).

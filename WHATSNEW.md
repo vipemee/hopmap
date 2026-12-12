@@ -4,6 +4,22 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 
 ## Unreleased
 
+### The way back: arrow screen, GPX and hand-off (D8; dev build 0.1.0-beta30-dev4, branch d8-return)
+
+New features
+- **Arrow screen (D8-1).** Trip card: "Go back this way". Car card: "Walk back to the car" (it follows the reversed walk since you left the car; when the parking was marked by hand or no walk was recorded it points straight at the car). One big arrow turning with the compass, the distance to the next point, the distance left, a line "You are N m away from the path" when you leave the path, and the path on a plain map below. If the phone has no compass the GPS direction is used while you move, otherwise it asks you to walk a few steps. The next point counts as reached within 15 m, never less than the accuracy of the fix.
+- **Light simplification (D8-2).** The reversed line is simplified by 5 m only (the shape stays), for the arrow screen and the GPX.
+- **GPX of the way back (D8-3).** Menu "Share the way back (GPX)": the reversed line, split at gaps, named "Back to ...", through the share sheet.
+- **Open in another navigation app (D8-4).** Menu entry, only when you ask: first the plain warning "This app will compute its own route over roads and may not follow your steps", then a geo: link (default) or a web directions link with at most 9 waypoints, in the Android chooser. No Google library or API in HopMap. The coordinates go only to the app you choose.
+
+Improvements
+- Costs: the screen stays on, the fix lease (one position every 5 s) and the compass run only while the screen is open and in front; they stop when the screen turns off or you leave it. No new permission, nothing recorded by this screen, the same F2 acceptance rule judges every position.
+- Six new Advanced settings "Way back: ..." (also reset by "Reset advanced settings").
+
+Tests
+- 10 new JVM tests in `ReturnPathTest`: reversal order, next-point advance with accuracy and lookahead, distance left, off-path distance, bearing maths, simplification keeps the corner and the end points, geo: encoding, waypoint cap and spacing, GPX validity (reversed order, gap segments, no time, escaped name).
+- Not seen on the dev phone: it was locked (isKeyguardShowing=true), so the arrow screen and the earlier D3 to D7 screens were not looked at; manual tests are in the owner checklist.
+
 ### Activity guess, correction and Stats (D6, D7; dev build 0.1.0-beta30-dev3, branch d6-d7)
 
 New features

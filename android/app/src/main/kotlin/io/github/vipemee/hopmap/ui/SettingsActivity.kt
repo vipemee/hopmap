@@ -908,6 +908,13 @@ class SettingsActivity : AppCompatActivity() {
         numRow(R.string.set_parking_min_dist, parkParams.minDriveM) { SecureStore.saveParkingMinDriveM(this, it.toFloat()) }
         numRow(R.string.set_parking_rest, parkParams.restKmh) { SecureStore.saveParkingRestKmh(this, it.toFloat()) }
         numRow(R.string.set_parking_keep, parkParams.keep.toDouble()) { SecureStore.saveParkingKeep(this, it.toLong()) }
+        val retParams = SecureStore.loadReturnParams(this)
+        numRow(R.string.set_return_advance, retParams.advanceM) { SecureStore.saveReturnFloat(this, "return_advance_m", it.toFloat()) }
+        numRow(R.string.set_return_simplify, retParams.simplifyM) { SecureStore.saveReturnFloat(this, "return_simplify_m", it.toFloat()) }
+        numRow(R.string.set_return_interval, retParams.fixIntervalMs / 1000.0) { SecureStore.saveReturnLong(this, "return_fix_interval_ms", (it * 1000).toLong()) }
+        numRow(R.string.set_return_off_path, retParams.offPathM) { SecureStore.saveReturnFloat(this, "return_off_path_m", it.toFloat()) }
+        numRow(R.string.set_return_waypoints, retParams.maxWaypoints.toDouble()) { SecureStore.saveReturnLong(this, "return_max_waypoints", it.toLong()) }
+        numRow(R.string.set_return_lookahead, retParams.lookahead.toDouble()) { SecureStore.saveReturnLong(this, "return_lookahead", it.toLong()) }
         val guessParams = SecureStore.loadGuessParams(this)
         fun gf(key: String) = { v: Double -> SecureStore.saveGuessFloat(this, key, v.toFloat()) }
         numRow(R.string.set_guess_walk_max, guessParams.walkMaxKmh, gf("guess_walk_max_kmh"))

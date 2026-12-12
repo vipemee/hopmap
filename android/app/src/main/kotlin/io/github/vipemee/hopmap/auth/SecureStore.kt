@@ -1035,7 +1035,7 @@ object SecureStore {
                 "guess_walk_max_kmh", "guess_run_max_kmh", "guess_foot_max_kmh", "guess_bike_max_kmh", "guess_vehicle_fast_kmh",
                 "guess_steps_foot", "guess_steps_none", "guess_steps_run", "guess_steps_min_s", "guess_min_moving_s",
                 "stats_fast_percentile", "stats_slow_percentile",
-                "parking_walk_within_s", "parking_min_drive_s", "parking_min_drive_m", "parking_rest_kmh", "parking_keep", "parking_lookback_min",
+                "parking_walk_within_s", "parking_min_drive_s", "parking_min_drive_m", "parking_rest_kmh", "parking_keep", "parking_lookback_min", "return_advance_m", "return_simplify_m", "return_fix_interval_ms", "return_off_path_m", "return_max_waypoints", "return_lookahead",
             )) e.remove(k)
             e.commit()
         } catch (ex: Exception) {
@@ -1169,6 +1169,21 @@ object SecureStore {
 
     /** D5: the real store (never the synthetic benchmark store) holds the parking record. */
     fun parkingStore(context: Context): io.github.vipemee.hopmap.store.TraceStore = store(context)
+
+    /** D8: the reference values of the way back (settings, Advanced; defaults in ReturnParams). */
+    fun loadReturnParams(context: Context): io.github.vipemee.hopmap.days.ReturnParams {
+        val d = io.github.vipemee.hopmap.days.ReturnParams()
+        return io.github.vipemee.hopmap.days.ReturnParams(
+            advanceM = getFloatPref(context, "return_advance_m", d.advanceM.toFloat()).toDouble(),
+            simplifyM = getFloatPref(context, "return_simplify_m", d.simplifyM.toFloat()).toDouble(),
+            fixIntervalMs = getLongPref(context, "return_fix_interval_ms", d.fixIntervalMs).coerceAtLeast(1000L),
+            offPathM = getFloatPref(context, "return_off_path_m", d.offPathM.toFloat()).toDouble(),
+            maxWaypoints = getLongPref(context, "return_max_waypoints", d.maxWaypoints.toLong()).toInt().coerceIn(0, 20),
+            lookahead = getLongPref(context, "return_lookahead", d.lookahead.toLong()).toInt().coerceAtLeast(0),
+        )
+    }
+    fun saveReturnFloat(context: Context, key: String, v: Float) = putFloatPref(context, key, v)
+    fun saveReturnLong(context: Context, key: String, v: Long) = putLongPref(context, key, v)
 
     /** D5-1: the reference values of the parking detection (settings, Advanced; defaults in ParkingParams). */
     fun loadParkingParams(context: Context): io.github.vipemee.hopmap.days.ParkingParams {
