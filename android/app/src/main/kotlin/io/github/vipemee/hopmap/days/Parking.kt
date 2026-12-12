@@ -1,0 +1,128 @@
+package io.github.vipemee.hopmap.days
+
+import org.json.JSONObject
+
+/**
+ * D5: the parking record of docs/DAYS.md section 5. One of the very few places where a coordinate is stored apart
+ * from the trace. It lives inside the trace retention and is deleted by "Delete all my trace".
+ */
+class ParkingRecord(
+    /** When the car came to rest (epoch ms); for a manual mark, the moment of the mark. */
+    val at: Long,
+    val lat: Double,
+    val lon: Double,
+    /** Accuracy of the fix (m); 0.0 for a manual mark (the owner chose the place). */
+    val accM: Double,
+    /** Start of the drive that ended here (epoch ms); 0 for a manual mark. */
+    val tripStart: Long,
+    val manual: Boolean,
+) {
+    fun toJson(): String = JSONObject().put("v", 1).put("kind", "parking").put("at", at)
+        .put("lat", lat).put("lon", lon).put("accM", accM).put("tripStart", tripStart).put("manual", manual).toString()
+
+    companion object {
+        /** Null for an unknown version or unreadable text (a reader MUST ignore a record with v above 1). */
+        fun fromJson(s: String): ParkingRecord? = try {
+            val o = JSONObject(s)
+            if (o.optInt("v", 1) > 1 || o.optString("kind", "parking") != "parking") null
+            else ParkingRecord(o.getLong("at"), o.getDouble("lat"), o.getDouble("lon"), o.optDouble("accM", 0.0),
+                o.optLong("tripStart", 0L), o.optBoolean("manual", false))
+        } catch (e: Exception) { null }
+    }
+}
+
+/**
+ * D5-1: every reference value of the detection. They are SETTINGS (AGENTS.md rule):
+ * [io.github.vipemee.hopmap.auth.SecureStore.loadParkingParams] reads them; these are only the defaults.
+ */
+class ParkingParams(
+    /**
+     * Walking must be seen within this time after the car came to rest (s). The movement state needs about
+     * 5 minutes to leave "vehicle", so the default is 10 minutes; a longer wait is a stop, not a parking.
+     */
+    val walkWithinS: Long = 600,
+    /** A drive shorter than this is not a trip by car (s). */
+    val minDriveS: Long = 120,
+    /** A drive shorter than this is not a trip by car (m). */
+    val minDriveM: Double = 300.0,
+    /** The car is at rest when the speed between two fixes is below this (km/h). */
+    val restKmh: Double = 5.0,
+    /** A silence longer than this between the drive and the walk means "not recorded": no parking (s). */
+    val hardGapS: Long = 10_800,
+    /** Only a fix at least this accurate gives the position (m): the F2 "good fix" setting. */
+    val goodAccM: Double = 20.0,
+    /** How many records are kept (the latest ones). */
+    val keep: Int = 1,
+    /** How far back the detection reads the filtered trace when walking starts (minutes). */
+    val lookbackMin: Long = 120,
+)
+
+object ParkingRule {
+
+    /**
+     * Looks in [fixes] (the FILTERED trace, oldest first) for the latest drive that ended in a parking and returns
+     * the record, or null. Pure and unit-tested; it reads no GPS and costs nothing at run time.
+     *
+     * 1. The drive is the run of consecutive "vehicle" points that ends at the last "vehicle" point L followed by
+     *    a "walking" point W. No gap (F5 reason, or a silence over [ParkingParams.hardGapS]) may lie between L and W
+     *    (a train that went underground, a phone that was off: nothing proves where the walk began), and none inside
+     *    the run (the run starts after the last gap).
+     * 2. The drive is real: at least [ParkingParams.minDriveS] and [ParkingParams.minDriveM] along its points.
+     * 3. The car came to REST at the first point of the trailing stretch of the run whose speeds between points are
+     *    all below [ParkingParams.restKmh] (labels lag: "vehicle" is still stored for minutes after the stop).
+     *    A stop in traffic is a stop that the drive resumes from: then the run goes on and L is later.
+     * 4. Walking must follow within [ParkingParams.walkWithinS] of the rest time; otherwise it was a stop, not a
+     *    parking.
+     * 5. The position is a good fix (accuracy at most [ParkingParams.goodAccM]) among the points from the rest point
+     *    to L, the earliest first; none = no record (the owner can mark by hand).
+     */
+    fun find(fixes: List<Fix>, p: ParkingParams): ParkingRecord? {
+        val n = fixes.size
+        if (n < 2) return null
+        fun gapBefore(i: Int) = i > 0 && (fixes[i].gapReason != null || (fixes[i].t - fixes[i - 1].t) / 1000 > p.hardGapS)
+        // W: the last walking point that follows a vehicle point; L: the vehicle point before it.
+        var w = -1
+        var l = -1
+        var i = n - 1
+        while (i >= 1 && l < 0) {
+            if (fixes[i].movement == "walking") {
+                var j = i - 1
+                while (j >= 0 && fixes[j].movement != "vehicle" && fixes[j].movement != "walking") j-- // stopped points between
+                if (j >= 0 && fixes[j].movement == "vehicle") { w = firstWalkAfter(fixes, j); l = j }
+            }
+            i--
+        }
+        if (l < 0 || w < 0) return null
+        for (k in l + 1..w) if (gapBefore(k)) return null
+        // The run of vehicle points that ends at L, without crossing a gap.
+        var start = l
+        while (start > 0 && !gapBefore(start) && fixes[start - 1].movement == "vehicle") start--
+        // Real drive.
+        var dist = 0.0
+        for (k in start + 1..l) dist += Geo.distanceM(fixes[k - 1].lat, fixes[k - 1].lon, fixes[k].lat, fixes[k].lon)
+        if ((fixes[l].t - fixes[start].t) / 1000 < p.minDriveS || dist < p.minDriveM) return null
+        // Rest point.
+        var rest = l
+        while (rest > start) {
+            val dt = (fixes[rest].t - fixes[rest - 1].t) / 1000.0
+            val kmh = if (dt > 0) Geo.distanceM(fixes[rest - 1].lat, fixes[rest - 1].lon, fixes[rest].lat, fixes[rest].lon) / dt * 3.6 else 0.0
+            if (kmh >= p.restKmh) break
+            rest--
+        }
+        if ((fixes[w].t - fixes[rest].t) / 1000 > p.walkWithinS) return null
+        for (k in rest..l) {
+            val f = fixes[k]
+            if (f.acc <= p.goodAccM) return ParkingRecord(fixes[rest].t, f.lat, f.lon, f.acc, fixes[start].t, false)
+        }
+        return null
+    }
+
+    private fun firstWalkAfter(fixes: List<Fix>, l: Int): Int {
+        var k = l + 1
+        while (k < fixes.size && fixes[k].movement != "walking") k++
+        return if (k < fixes.size) k else -1
+    }
+
+    /** The record of a manual mark: the place the owner chose, the time of the mark. */
+    fun manual(lat: Double, lon: Double, nowMs: Long) = ParkingRecord(nowMs, lat, lon, 0.0, 0L, true)
+}

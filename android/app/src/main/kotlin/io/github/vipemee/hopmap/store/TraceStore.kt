@@ -37,7 +37,7 @@ class TraceStore private constructor(context: Context, dbName: String = DB_NAME)
     companion object {
         private const val TAG = "TraceStore"
         private const val DB_NAME = "hopmap_store.db"
-        private const val DB_VERSION = 3
+        private const val DB_VERSION = 4
         private const val ENC_KEY_ALIAS = "hopmap_store_enc_v1"
         private const val MAC_KEY_ALIAS = "hopmap_store_mac_v1"
 
@@ -109,6 +109,12 @@ class TraceStore private constructor(context: Context, dbName: String = DB_NAME)
         db.execSQL("CREATE TABLE events (id INTEGER PRIMARY KEY AUTOINCREMENT, data BLOB NOT NULL)")
         db.execSQL("CREATE TABLE pending (id INTEGER PRIMARY KEY AUTOINCREMENT, data BLOB NOT NULL)")
         createDaysTables(db)
+        createParkingTable(db)
+    }
+
+    /** D5: the parked-car records (coordinates, encrypted with the data key; the latest few, see [saveParking]). */
+    private fun createParkingTable(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS parking (at INTEGER PRIMARY KEY, data BLOB NOT NULL)")
     }
 
     /** D1: day summaries, daily step totals and the local place table (all content encrypted with the data key). */
@@ -127,6 +133,7 @@ class TraceStore private constructor(context: Context, dbName: String = DB_NAME)
             db.execSQL("CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v BLOB NOT NULL)")
         }
         if (oldVersion < 3) createDaysTables(db)
+        if (oldVersion < 4) createParkingTable(db)
     }
 
     override fun onConfigure(db: SQLiteDatabase) {
@@ -454,6 +461,7 @@ class TraceStore private constructor(context: Context, dbName: String = DB_NAME)
             db.delete("days", null, null)
             db.delete("daysteps", null, null)
             db.delete("places", null, null)
+            db.delete("parking", null, null) // D5: the parked-car records hold coordinates
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
@@ -475,6 +483,7 @@ class TraceStore private constructor(context: Context, dbName: String = DB_NAME)
         db.delete("days", "day < ?", arrayOf(cutoffDay.toString()))
         db.delete("daysteps", "day < ?", arrayOf(cutoffDay.toString()))
         db.delete("places", "lastday < ?", arrayOf(cutoffDay.toString()))
+        db.delete("parking", "at < ?", arrayOf(cutoffMs.toString())) // D5: lives as long as the trace
     }
 
     /** Same purge, called when the Days screen opens (the retention setting may have been shortened). */
@@ -512,6 +521,32 @@ class TraceStore private constructor(context: Context, dbName: String = DB_NAME)
         readableDatabase.query("places", arrayOf("id", "lastday", "data"), null, null, null, null, "id")
             .use { c -> while (c.moveToNext()) rows.add(Triple(c.getInt(0), c.getLong(1), c.getBlob(2))) }
         return rows.mapNotNull { (id, ld, blob) -> swDecrypt(blob)?.let { StoredPlace(id, ld, it) } }
+    }
+
+    // ------------------------------------------------------------------ parking (D5)
+
+    /** Stores a parking record keyed by its time (same time = replaced) and keeps only the latest [keep]. */
+    fun saveParking(at: Long, json: String, keep: Int) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.insertWithOnConflict("parking", null, ContentValues().apply { put("at", at); put("data", swEncrypt(json)) }, SQLiteDatabase.CONFLICT_REPLACE)
+            db.execSQL("DELETE FROM parking WHERE at NOT IN (SELECT at FROM parking ORDER BY at DESC LIMIT ?)", arrayOf<Any>(keep.coerceAtLeast(1)))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /** The stored parking records as JSON text, newest first. */
+    fun loadParking(): List<String> {
+        val rows = ArrayList<ByteArray>()
+        readableDatabase.query("parking", arrayOf("data"), null, null, null, null, "at DESC").use { c -> while (c.moveToNext()) rows.add(c.getBlob(0)) }
+        return rows.mapNotNull { swDecrypt(it) }
+    }
+
+    fun clearParking() {
+        writableDatabase.delete("parking", null, null)
     }
 
     /** D2: adds [n] steps to the local day [day] (read, add, write in one transaction). */

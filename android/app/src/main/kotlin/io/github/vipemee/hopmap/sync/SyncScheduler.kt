@@ -385,6 +385,8 @@ class SyncReceiver : BroadcastReceiver() {
             } else {
                 SecureStore.saveOwnTracePoint(context, geojson, retention) // older GPS fix: trace only
             }
+            // D5: the movement just became walking (the walking point is stored above): was it a parking?
+            if (machine.state == io.github.vipemee.hopmap.location.MovementState.WALKING && prevState != io.github.vipemee.hopmap.location.MovementState.WALKING) io.github.vipemee.hopmap.days.ParkingRecorder.onWalking(context)
             if (defer) {
                 val tu = thinnedUpload
                 if (tu != null) {

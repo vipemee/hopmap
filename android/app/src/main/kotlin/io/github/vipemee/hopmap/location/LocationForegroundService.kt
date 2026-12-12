@@ -318,6 +318,8 @@ class LocationForegroundService : Service() {
                 } else if (verdict.accepted) {
                     SecureStore.saveOwnTracePoint(this, geojson, retention) // older GPS fix: trace only, sorted by time on load
                 }
+                // D5: the movement just became walking (the walking point is stored above): was it a parking?
+                if (machine.state == MovementState.WALKING && prevState != MovementState.WALKING) io.github.vipemee.hopmap.days.ParkingRecorder.onWalking(this)
                 // Revised ADR 15: EVERY position is first recorded in the account's PRIVATE folder
                 // (HopMap/solo/) + the systematic local cache — this is the personal trace,
                 // identical in solo mode and in group mode.

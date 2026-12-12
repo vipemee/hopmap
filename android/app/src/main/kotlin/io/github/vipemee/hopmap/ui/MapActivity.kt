@@ -200,6 +200,7 @@ class MapActivity : AppCompatActivity() {
         binding.fabFocus.setOnClickListener { showLive() }
         binding.fabPhones.setOnClickListener { showPhonesPanel() }
         binding.fabTrace.setOnClickListener { showTrace() }
+        setupCar()
         updateFabUi()
         updateShareUi()
 
@@ -683,6 +684,7 @@ class MapActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        refreshCarButton()
         if (::mapView.isInitialized) mapView.onResume()
         // Join pending admin approval: HomeActivity resumes it and will open
         // the map as soon as the Welcome arrives. SecureStore reads off the main thread.
@@ -989,6 +991,78 @@ class MapActivity : AppCompatActivity() {
     private var traceData: io.github.vipemee.hopmap.trace.TraceData = io.github.vipemee.hopmap.trace.TraceData.EMPTY
     private var seekListenerRegistered = false
     private var highlightMarker: Marker? = null
+
+    // ------------------------------------------------------------------ D5: Car button
+
+    private var carMarker: Marker? = null
+    private var carRecord: io.github.vipemee.hopmap.days.ParkingRecord? = null
+
+    private fun setupCar() {
+        binding.btnCar.setOnClickListener { showCarCard() }
+        binding.btnCarForget.setOnClickListener {
+            uiScope.launch(Dispatchers.IO) {
+                io.github.vipemee.hopmap.days.ParkingRecorder.forget(this@MapActivity)
+                withContext(Dispatchers.Main) { Toast.makeText(this@MapActivity, R.string.car_forgotten, Toast.LENGTH_SHORT).show(); refreshCarButton() }
+            }
+        }
+        binding.btnCarOpen.setOnClickListener {
+            val r = carRecord ?: return@setOnClickListener
+            // A plain geo: link to the parking point, opened by the app the owner picks (user-triggered hand-off).
+            val uri = android.net.Uri.parse(String.format(Locale.US, "geo:%.6f,%.6f?q=%.6f,%.6f", r.lat, r.lon, r.lat, r.lon))
+            try { startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW, uri), getString(R.string.car_open_other))) }
+            catch (e: Exception) { Toast.makeText(this, e.message ?: "?", Toast.LENGTH_SHORT).show() }
+        }
+    }
+
+    /** Shows the button only when a parking record exists (read off the main thread). */
+    private fun refreshCarButton() {
+        uiScope.launch {
+            val rec = withContext(Dispatchers.IO) { io.github.vipemee.hopmap.days.ParkingRecorder.latest(this@MapActivity) }
+            carRecord = rec
+            binding.btnCar.visibility = if (rec != null) android.view.View.VISIBLE else android.view.View.GONE
+            if (rec == null) hideCarCard()
+        }
+    }
+
+    private fun hideCarCard() {
+        binding.llCarCard.visibility = android.view.View.GONE
+        carMarker?.let { map?.removeMarker(it) }
+        carMarker = null
+    }
+
+    /** Tap on Car: centre on the parking position and show ONE line ("Parked at 08:42 - 350 m from you"). */
+    private fun showCarCard() {
+        val r = carRecord ?: return
+        if (binding.llCarCard.visibility == android.view.View.VISIBLE) { hideCarCard(); return }
+        val m = map ?: return
+        val ll = LatLng(r.lat, r.lon)
+        userMovedCamera = true
+        m.animateCamera(CameraUpdateFactory.newLatLngZoom(ll, 16.0))
+        carMarker?.let { m.removeMarker(it) }
+        carMarker = m.addMarker(MarkerOptions().position(ll).title(getString(R.string.car_button)))
+        uiScope.launch {
+            val own = withContext(Dispatchers.IO) { SecureStore.loadOwnLastPosition(this@MapActivity)?.let { io.github.vipemee.hopmap.days.FixParser.parse(it) } }
+            val time = io.github.vipemee.hopmap.days.DayText.time(r.at, java.time.ZoneId.systemDefault())
+            binding.tvCarCard.text = if (own == null) getString(R.string.car_card_nofix, time) else {
+                val d = io.github.vipemee.hopmap.days.DayText.distance(Math.round(io.github.vipemee.hopmap.days.Geo.distanceM(own.lat, own.lon, r.lat, r.lon)))
+                getString(if (r.manual) R.string.car_card_manual else R.string.car_card, time, d)
+            }
+            binding.llCarCard.visibility = android.view.View.VISIBLE
+        }
+    }
+
+    /** Long press on the map: "Mark parking here?" then the place pressed becomes the parking. */
+    private fun askMarkParking(ll: LatLng) {
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(R.string.car_mark_title).setMessage(R.string.car_mark_msg)
+            .setPositiveButton(R.string.car_mark_yes) { _, _ ->
+                uiScope.launch(Dispatchers.IO) {
+                    io.github.vipemee.hopmap.days.ParkingRecorder.markManual(this@MapActivity, ll.latitude, ll.longitude)
+                    withContext(Dispatchers.Main) { Toast.makeText(this@MapActivity, R.string.car_marked, Toast.LENGTH_SHORT).show(); refreshCarButton() }
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
     private var highlightPolygon: Polygon? = null // accuracy circle of the highlighted trace point
 
     /**
@@ -1618,6 +1692,7 @@ class MapActivity : AppCompatActivity() {
         mapView.getMapAsync { m ->
             map = m
             // A manual pan (finger) or zoom cuts auto-follow.
+            m.addOnMapLongClickListener { ll -> askMarkParking(ll); true } // D5-2: manual mark
             m.addOnCameraMoveStartedListener { reason ->
                 if (reason == org.maplibre.android.maps.MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
                     userMovedCamera = true
