@@ -34,6 +34,7 @@ object StatusReport {
 
     class Watch(val req: String, val state: String, val until: Long, val answeredAt: Long)
     class Fix(val t: Long, val lat: Double, val lon: Double, val accM: Double)
+    class Battery(val pct: Int, val charging: Boolean)
 
     class Status(
         val seq: Long,
@@ -52,6 +53,7 @@ object StatusReport {
         val gasp: String?,
         val watch: Watch?,
         val fix: Fix?,
+        val battery: Battery?,
         /** Optional word that refines the reason: with `upload_failing`, `corrupt` or `refused` (docs/STATUS-REPORT.md section 4). */
         val detail: String? = null,
     )
@@ -94,7 +96,7 @@ object StatusReport {
         else -> NONE
     }
 
-    fun toJson(s: Status, pad: Int = 256): String {
+    fun toJson(s: Status, pad: Int = 256, includeBattery: Boolean = true): String {
         val o = JSONObject().put("v", VERSION).put("kind", KIND).put("seq", s.seq).put("at", s.at)
             .put("state", s.state).put("declaredMs", s.declaredMs).put("nextNewsBy", s.nextNewsBy)
             .put("mode", s.mode).put("reason", s.reason)
@@ -106,6 +108,7 @@ object StatusReport {
         if (!s.detail.isNullOrEmpty()) o.put("detail", s.detail)
         s.watch?.let { o.put("watch", JSONObject().put("req", it.req).put("state", it.state).put("until", it.until).apply { if (it.answeredAt > 0L) put("answeredAt", it.answeredAt) }) }
         s.fix?.let { o.put("fix", JSONObject().put("t", it.t).put("lat", it.lat).put("lon", it.lon).put("accM", it.accM)) }
+        if (includeBattery) s.battery?.let { o.put("battery", JSONObject().put("pct", it.pct).put("charging", it.charging)) }
         return io.github.vipemee.hopmap.util.Padding.padJson(o.toString(), pad)
     }
 
@@ -121,7 +124,7 @@ object StatusReport {
             gasp = o.optString("gasp", "").ifEmpty { null },
             watch = o.optJSONObject("watch")?.let { Watch(it.optString("req"), it.optString("state"), it.optLong("until"), it.optLong("answeredAt", 0L)) },
             fix = o.optJSONObject("fix")?.let { Fix(it.optLong("t"), it.optDouble("lat"), it.optDouble("lon"), it.optDouble("accM")) },
-            // OD-2: an old phone may still send a "battery" object: it is ignored, never read.
+            battery = o.optJSONObject("battery")?.let { Battery(it.optInt("pct"), it.optBoolean("charging")) },
             detail = o.optString("detail", "").ifEmpty { null },
         )
     } catch (e: Exception) {

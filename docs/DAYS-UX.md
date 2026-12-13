@@ -66,20 +66,19 @@ Tap a row: the day timeline. Swipe is not needed on this screen. NEVER shown: pl
 | Place 1      22:10 - 07:40   |   stay
 | Car      25 min - 18 km      |   trip (guessed: shown with "?")
 | Place 2      08:05 - 17:30   |
-|  . Not recorded 11:00-13:00  |   muted row, with the reason
-| Walk     12 min - 0.9 km     |
+| Walk     12 min - 0.9 km     |   (11:00-13:00 had no recording: no row, nothing drawn)
 +------------------------------+
 ```
 
-Row kinds: stay ("Place N", from-to), trip (activity, duration, distance), gap (muted, grey, "Not recorded
-11:00-13:00 - <reason>"). Each row is one line; at most about 4 visible without scrolling is not required here (the
+Row kinds: stay ("Place N", from-to) and trip (activity, duration, distance). OD-3 (owner decision 2026-12-13): there is NO "Not recorded" row (it was a gap row, muted, grey); a silent period is simply not drawn, the day shows what was recorded. The gap flags stay in the stored day summary (docs/DAYS.md, contract unchanged), "at least" still marks a figure over a gap, and the reason of a silence stays available in the trace view, in the find-a-moment answer and in the status sentence. A day whose only content is a silence lists nothing ("Nothing recorded this day"). Old wording, no longer built: "Not recorded
+11:00-13:00 - <reason>". Each row is one line; at most about 4 visible without scrolling is not required here (the
 day is a list), but a row never has a second level of text. Activity label gets "?" while only guessed: "Car?".
-Gap reasons in plain words (from the F5 codes): `location_off` "location was switched off", `permission_missing`
+Gap reasons in plain words (from the F5 codes; shown in the trace view, the find-a-moment answer and the status sentence, no longer in the Days timeline): `location_off` "location was switched off", `permission_missing`
 "location permission was missing", `recording_off` "recording was off", `process_restarted` "the app was
 restarted", `alarm_late`/`service_overdue`/`timer_late` "the phone was asleep", `no_fix` "no position found",
 `unknown` "reason unknown".
 Place names: "Place N" by default; the owner may rename a place on the phone ("Home"); the name never leaves the phone.
-Tap a stay or gap row: shows it on the map (the map screen opens centred, back returns here). Nothing else.
+Tap a stay row: shows it on the map (the map screen opens centred, back returns here). Nothing else.
 Tap a trip row: the trip card (screen 3).
 NEVER shown: addresses, coordinates, per-point data, confidence, speeds (speeds are on the trip card, one level deeper).
 
@@ -150,7 +149,7 @@ NEVER shown: coordinates, accuracy, waypoint lists.
 ## Wording table (PROPOSAL)
 
 Days, Stats, Parking, Walk back, Open in another app, Mark parking here, Parked at <time> - <distance> from you, Place <N>,
-Not recorded <from>-<to>, at least, last 30 days, Change activity, Export GPX, Go back this way, Walk, Run, Bike,
+at least, last 30 days, Change activity, Export GPX, Go back this way, Walk, Run, Bike,
 Car, Train, Bus, Tram, Other vehicle, Other, Week, Month, All, Typical, Fast, Slow, Mean speed, Steps, Trips,
 "No days yet. Days appear when the app has recorded a trip.", "Nothing to show yet.", "You are <N> m from the path",
 "You are back at the start."

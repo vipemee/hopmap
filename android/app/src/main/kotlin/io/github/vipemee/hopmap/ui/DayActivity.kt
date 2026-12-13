@@ -40,7 +40,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * D3-2, screens 2 and 3 of docs/DAYS-UX.md: the timeline of one day (stays, trips, flagged gaps), previous and
+ * D3-2, screens 2 and 3 of docs/DAYS-UX.md: the timeline of one day (stays and trips; a silent period is not drawn, OD-3), previous and
  * next day by buttons or swipe, a tap on a row shows that part on the map, a tap on a trip opens its card
  * (show on map, export GPX). Long press on a stay: give the place a name (kept on this phone only).
  */
@@ -145,7 +145,7 @@ class DayActivity : AppCompatActivity() {
         title = DayText.dayTitle(d.date, LocalDate.now())
         // The day before is only used for the stay that carries over midnight (a day without summary: none).
         val before = days.firstOrNull { it.date == LocalDate.parse(d.date).minusDays(1).toString() }
-        val tl = DayTimeline.rows(d, before, zone, names, LocalDate.now(zone))
+        val tl = DayTimeline.rows(d, before, zone, names)
         if (tl.isEmpty()) rows.addView(note(getString(R.string.day_nothing)))
         for (r in tl) rows.addView(rowView(r))
         d.steps?.takeIf { it > 0 }?.let { rows.addView(note(DayText.steps(it))) }
@@ -165,10 +165,9 @@ class DayActivity : AppCompatActivity() {
             isClickable = true; isFocusable = true
             setBackgroundResource(selectableBackground())
         }
-        val muted = r.kind == TimelineRow.Kind.GAP
-        val c = if (muted) attrColor(com.google.android.material.R.attr.colorOnSurfaceVariant) else attrColor(com.google.android.material.R.attr.colorOnSurface)
+        val c = attrColor(com.google.android.material.R.attr.colorOnSurface)
         val leftView = TextView(this).apply {
-            text = r.left; textSize = 17f; setTextColor(c); if (!muted) setTypeface(typeface, android.graphics.Typeface.BOLD)
+            text = r.left; textSize = 17f; setTextColor(c); setTypeface(typeface, android.graphics.Typeface.BOLD)
             // D6-2: a tap on the activity label of a trip (not the rest of the row) changes the activity.
             if (r.kind == TimelineRow.Kind.TRIP && r.trip != null) {
                 minHeight = dp(48); gravity = Gravity.CENTER_VERTICAL
@@ -182,7 +181,6 @@ class DayActivity : AppCompatActivity() {
         line.setOnClickListener {
             when (r.kind) {
                 TimelineRow.Kind.TRIP -> r.trip?.let { tripCard(it) }
-                TimelineRow.Kind.GAP -> showOnMap(r.fromMs - gapMarginMs(), r.toMs + gapMarginMs(), r.left)
                 TimelineRow.Kind.STAY -> showOnMap(r.fromMs, r.toMs, r.left)
             }
         }
@@ -192,8 +190,6 @@ class DayActivity : AppCompatActivity() {
         return line
     }
 
-    /** A gap has no points of its own: the map shows the points just around it (the stay-minimum setting). */
-    private fun gapMarginMs(): Long = SecureStore.loadDayParams(this).stayMinS * 1000L
 
     private fun showOnMap(fromMs: Long, toMs: Long, label: String) {
         startActivity(

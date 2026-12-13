@@ -12,7 +12,7 @@ package io.github.vipemee.hopmap.sync
  * - `status_overdue_still`: at (time), every (duration), since (time)
  * - `status_location_off`, `status_permission_missing`, `status_recording_disabled`, `status_battery_saver`,
  *   `status_no_network`, `status_upload_failing`, `status_upload_failing_corrupt`, `status_upload_failing_refused`: since (time)
- * - `status_last_gasp_battery_low_nopct` (OD-2: no percentage, the level is never shared) and the other `status_last_gasp_*`: at (time)
+ * - `status_last_gasp_battery_low`: at (time), percent (number); the other `status_last_gasp_*`: at (time)
  * - `status_own_still`: since (time), minutes to the next check (number, always 1 or more); `status_own_still_now`: since (time),
  *   used when the next check is due in under a minute; `status_own_moving`: seconds (number, 1 or more); `status_own_moving_now`: no argument
  * - `status_unknown_old_phone`: at (time)
@@ -46,8 +46,9 @@ object StatusSentence {
             return when (st.reason) {
                 StatusReport.LAST_GASP -> {
                     val g = st.gasp ?: "shutdown"
-                    // OD-2: the battery level is never shared, so the sentence never carries a percentage.
-                    if (g == "battery_low") Sentence("status_last_gasp_battery_low_nopct", listOf(Arg.Time(st.at)), Kind.PROBLEM)
+                    val pct = st.battery?.pct
+                    if (g == "battery_low" && pct != null) Sentence("status_last_gasp_battery_low", listOf(Arg.Time(st.at), Arg.Num(pct.toLong())), Kind.PROBLEM)
+                    else if (g == "battery_low") Sentence("status_last_gasp_battery_low_nopct", listOf(Arg.Time(st.at)), Kind.PROBLEM)
                     else Sentence("status_last_gasp_$g", listOf(Arg.Time(st.at)), Kind.PROBLEM)
                 }
                 // B1-5: upload_failing has a refined wording when the status names the cause (detail corrupt or refused).

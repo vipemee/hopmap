@@ -2,8 +2,11 @@ package io.github.vipemee.hopmap.sync
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.location.LocationManager
+import android.os.BatteryManager
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import io.github.vipemee.hopmap.auth.SecureStore
@@ -39,7 +42,7 @@ object StatusPublisher {
     }
 
     /** Builds the status now. [fix] is attached only for a watch answer. */
-    fun build(context: Context, nowMs: Long, fix: StatusReport.Fix? = null): StatusReport.Status {
+    fun build(context: Context, nowMs: Long, fix: StatusReport.Fix? = null, forGroup: Boolean = false): StatusReport.Status {
         val f = facts(context)
         val state = StatusReport.stateOf(SecureStore.loadMovementClass(context))
         val stillSince = SecureStore.loadStillSinceMs(context)
@@ -79,7 +82,7 @@ object StatusPublisher {
             nextNewsBy = StatusReport.nextNewsBy(nowMs, declared, SecureStore.loadStatusSlackPercent(context), SecureStore.loadStatusMinSlackMs(context)),
             mode = if (watched) StatusReport.WATCHED else if (night) StatusReport.NIGHT else StatusReport.NORMAL,
             reason = reason, reasonSince = SecureStore.loadReasonSince(context), gasp = f.gasp,
-            watch = w, fix = fix,
+            watch = w, fix = fix, battery = if (!forGroup && SecureStore.loadStatusBattery(context)) battery(context) else null, // OD-2: never for a group
             detail = if (reason == StatusReport.UPLOAD_FAILING) f.uploadFailingDetail.ifEmpty { null } else null,
         )
     }
@@ -87,6 +90,15 @@ object StatusPublisher {
     private fun appVersion(context: Context): String = try {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
     } catch (e: Exception) { "" }
+
+    private fun battery(context: Context): StatusReport.Battery? {
+        val i = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null
+        val level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+        if (level < 0 || scale <= 0) return null
+        val st = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+        return StatusReport.Battery(level * 100 / scale, st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL)
+    }
 
     /** The fresh accepted fix of the last position, when it was not sent as an answer yet. */
     fun freshFix(context: Context): StatusReport.Fix? {
@@ -102,8 +114,8 @@ object StatusPublisher {
 
     /** Group mode: the status object to put in the position payload property `hopmap_status`, or null. */
     fun groupProperty(context: Context, nowMs: Long = System.currentTimeMillis()): JSONObject? = try {
-        val s = build(context, nowMs)
-        JSONObject(StatusReport.toJson(s, 0))
+        val s = build(context, nowMs, forGroup = true)
+        JSONObject(StatusReport.toJson(s, 0, includeBattery = false)) // OD-2: the battery level never reaches a group
     } catch (e: Exception) { null }
 
     /**

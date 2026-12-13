@@ -146,14 +146,14 @@ class TimelineRow(
     val trip: Trip?,
     val place: Int?,
 ) {
-    enum class Kind { STAY, TRIP, GAP }
+    enum class Kind { STAY, TRIP }
 }
 
 /** D3: the rows of a day, cut at local midnight for display (the summary keeps items whole). */
 object DayTimeline {
 
-    /** [today]: the date of today when the timeline is today's, whose "Not recorded" rows are not listed (owner request 2026-12-12: the day is still being recorded). */
-    fun rows(day: DaySummary, previous: DaySummary?, zone: ZoneId, names: Map<Int, String>, today: LocalDate? = null): List<TimelineRow> {
+    /** OD-3 (owner decision 2026-12-13): there is never a "Not recorded" row. A silent period is simply not drawn; its gap flag stays in the stored summary (docs/DAYS.md) and its reason is shown in the trace view, in the find-a-moment answer and in the status sentence. */
+    fun rows(day: DaySummary, previous: DaySummary?, zone: ZoneId, names: Map<Int, String>): List<TimelineRow> {
         val ld = LocalDate.parse(day.date)
         val dayStart = DayBuilder.dayStartMs(ld, zone)
         val dayEnd = DayBuilder.dayStartMs(ld.plusDays(1), zone)
@@ -161,10 +161,6 @@ object DayTimeline {
         val rows = ArrayList<Pair<Long, TimelineRow>>()
         fun stayRow(s: Stay, start: Long) = TimelineRow(
             TimelineRow.Kind.STAY, names[s.place] ?: "Place ${s.place}", range(start, s.end), start, minOf(s.end, dayEnd), null, s.place,
-        )
-        fun gapRow(g: Gap, start: Long = g.start) = TimelineRow(
-            TimelineRow.Kind.GAP, "Not recorded " + range(maxOf(g.start, start), g.end), DayText.gapReason(g.reason),
-            maxOf(g.start, start), minOf(g.end, dayEnd), null, null,
         )
         // The item of the day before that is still going on after midnight: its tail, from 00:00.
         if (previous != null && day.stays.none { it.cont }) {
@@ -176,16 +172,14 @@ object DayTimeline {
         }
         for (s in day.stays) {
             rows.add(s.start to stayRow(s, s.start))
-            for (g in s.gaps) if (g.start < dayEnd) rows.add(g.start to gapRow(g))
         }
         for (t in day.trips) {
-            if (t.gapOnly) { rows.add(t.start to gapRow(t.gaps.first())); continue }
+            if (t.gapOnly) continue // OD-3: a silent period is not drawn (the gap stays in the stored data)
             rows.add(t.start to TimelineRow(
                 TimelineRow.Kind.TRIP, DayText.tripLabel(t), DayText.tripRight(t),
                 t.start, minOf(t.end, dayEnd), t, null,
             ))
-            for (g in t.gaps) if (g.start < dayEnd) rows.add(g.start to gapRow(g))
         }
-        return rows.sortedBy { it.first }.map { it.second }.filter { !(today != null && today == ld && it.kind == TimelineRow.Kind.GAP) }
+        return rows.sortedBy { it.first }.map { it.second }
     }
 }

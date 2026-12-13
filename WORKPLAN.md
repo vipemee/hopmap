@@ -448,9 +448,9 @@ Owner: "the notification occurs too often; it should be displayed only when re-a
 - [ ] U8-6. Viewer parity (V-U3): the same action in the viewer's trace panel with a date-time input restricted to the displayed period (the browser's standard datetime control with min and max, no custom widget), the same closest-point and gap rule, the same wording.
 
 ## Owner decisions 2026-12-13 (manager, to apply)
-- [ ] OD-1. Check interval while still (F6-5/F9-6) = 5 minutes: set the default and the Advanced setting default, adjust the battery estimate in the docs.
-- [ ] OD-2. Never share the battery level with the group: remove it from the group payload and from the status sentences sent to members (check docs/STATUS-REPORT.md and say what stays for the owner's own solo status); remove any related setting or switch, migrate stored values, tests, WHATSNEW.
-- [ ] OD-3. No 'Not recorded' rows anywhere (phone Days timeline and viewer): a silent period is simply not drawn as a row; the gap reason stays available in the trace view, the find-a-moment answer and the status sentence; keep the stored gap flags in the data (contract unchanged); update docs/DAYS-UX.md, tests, WHATSNEW; the viewer mirrors.
+- [x] (od2 branch, dev8; tests + default seen on the dev phone) OD-1. Check interval while still (F6-5/F9-6) = 5 minutes: set the default and the Advanced setting default, adjust the battery estimate in the docs.
+- [x] (od2 branch, dev8; CLARIFIED by the owner: group never gets the level, the solo status of the own viewer keeps it; tests only) OD-2. Never share the battery level with the group: remove it from the group payload and from the status sentences sent to members (check docs/STATUS-REPORT.md and say what stays for the owner's own solo status); remove any related setting or switch, migrate stored values, tests, WHATSNEW.
+- [x] (od2 branch, dev8, phone side; tests only, viewer mirrors itself) OD-3. No 'Not recorded' rows anywhere (phone Days timeline and viewer): a silent period is simply not drawn as a row; the gap reason stays available in the trace view, the find-a-moment answer and the status sentence; keep the stored gap flags in the data (contract unchanged); update docs/DAYS-UX.md, tests, WHATSNEW; the viewer mirrors.
 - [ ] OD-4. Viewer: Days tab opens on the calendar (default), list one click away; dot sizes stay four steps; keep the phone's gap wording.
 ---
 

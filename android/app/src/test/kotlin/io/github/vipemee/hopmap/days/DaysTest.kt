@@ -151,9 +151,7 @@ class DaysTest {
         assertEquals(0L, day.totals.distanceM)
         assertTrue(day.byMode.isEmpty())
         val rows = DayTimeline.rows(day, null, utc, emptyMap())
-        val gapRow = rows.single { it.kind == TimelineRow.Kind.GAP }
-        assertTrue(gapRow.left.startsWith("Not recorded 09:"))
-        assertEquals("the app was restarted", gapRow.right)
+        assertEquals("OD-3: a gap-only period is not drawn as a row", 2, rows.size)
     }
 
     @Test

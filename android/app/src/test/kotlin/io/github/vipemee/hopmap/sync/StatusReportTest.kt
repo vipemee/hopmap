@@ -16,12 +16,12 @@ class StatusReportTest {
 
     private fun status(
         at: Long, state: String = "still", declared: Long = 30 * min, reason: String = StatusReport.STILL,
-        gasp: String? = null, since: Long = t0, reasonSince: Long = t0, fix: StatusReport.Fix? = null,
+        gasp: String? = null, since: Long = t0, reasonSince: Long = t0, battery: Int? = null, fix: StatusReport.Fix? = null,
         watch: StatusReport.Watch? = null, mode: String = StatusReport.NORMAL,
     ) = StatusReport.Status(
         seq = 1, at = at, app = "x", state = state, stillSince = if (state == "still") since else 0L, lastFixAt = at - min, lastFixAccM = 6.0,
         declaredMs = declared, nextNewsBy = StatusReport.nextNewsBy(at, declared, 75, 2 * min), mode = mode, reason = reason,
-        reasonSince = reasonSince, gasp = gasp, watch = watch, fix = fix,
+        reasonSince = reasonSince, gasp = gasp, watch = watch, fix = fix, battery = battery?.let { StatusReport.Battery(it, false) },
     )
 
     @Test fun nextNewsByAddsTheSlackThePlatformMayAdd() {
@@ -31,13 +31,13 @@ class StatusReportTest {
     }
 
     @Test fun jsonRoundTripKeepsTheFieldsAndIgnoresNewerVersions() {
-        val s = status(t0 + 100 * min, fix = StatusReport.Fix(t0, 1.5, 2.5, 5.0), watch = StatusReport.Watch("r1", "active", t0 + 600_000L, t0 + 1000L))
+        val s = status(t0 + 100 * min, fix = StatusReport.Fix(t0, 1.5, 2.5, 5.0), watch = StatusReport.Watch("r1", "active", t0 + 600_000L, t0 + 1000L), battery = 41)
         val back = StatusReport.fromJson(StatusReport.toJson(s))!!
         assertEquals(s.at, back.at); assertEquals("still", back.state); assertEquals("r1", back.watch!!.req)
-        assertEquals(2.5, back.fix!!.lon, 0.0)
+        assertEquals(41, back.battery!!.pct); assertEquals(2.5, back.fix!!.lon, 0.0)
         assertNull(StatusReport.fromJson("""{"v":2,"kind":"status","seq":1,"at":1,"state":"still","declaredMs":1,"nextNewsBy":2,"mode":"normal","reason":"none"}"""))
         assertEquals("padded to a multiple of 256 bytes", 0, StatusReport.toJson(s).toByteArray().size % 256)
-        assertFalse("no fix unless asked", StatusReport.toJson(status(t0)).contains("\"fix\""))
+        assertFalse("no fix and no battery unless asked", StatusReport.toJson(status(t0)).contains("\"fix\""))
         assertFalse(StatusReport.toJson(status(t0)).contains("battery"))
     }
 
@@ -97,11 +97,11 @@ class StatusReportTest {
     }
 
     @Test fun aBatteryDeathIsALastGaspThenSilenceStaysTheLastGasp() {
-        val s = status(t0, state = "walking", reason = StatusReport.LAST_GASP, gasp = "battery_low")
+        val s = status(t0, state = "walking", reason = StatusReport.LAST_GASP, gasp = "battery_low", battery = 4)
         for (later in listOf(1L, 60L, 600L)) {
             val sent = StatusSentence.compose(s, t0 + later * min)
-            assertEquals("status_last_gasp_battery_low_nopct", sent.key)
-            assertEquals("the sentence carries only the time, never a level", 1, sent.args.size)
+            assertEquals("status_last_gasp_battery_low", sent.key)
+            assertEquals(4L, (sent.args[1] as StatusSentence.Arg.Num).n)
             assertEquals(Kind.PROBLEM, sent.kind)
         }
         assertEquals("status_last_gasp_shutdown", StatusSentence.compose(status(t0, reason = StatusReport.LAST_GASP, gasp = "shutdown"), t0).key)
@@ -137,29 +137,15 @@ class StatusReportTest {
         assertEquals(2L, (two.args[0] as StatusSentence.Arg.Num).n)
     }
 
-    // ---- OD-2: the battery level is never shared --------------------------------------------
+    // ---- OD-2 (clarified): the battery level never reaches a group; the owner's own solo status keeps it ----
 
-    @Test fun theBatteryLevelIsNeverWrittenInAnyStatus() {
-        val statuses = listOf(
-            status(t0), status(t0, state = "walking", reason = StatusReport.LAST_GASP, gasp = "battery_low"),
-            status(t0, reason = StatusReport.BATTERY_SAVER), status(t0, fix = StatusReport.Fix(t0, 1.0, 2.0, 5.0)),
-        )
-        for (s in statuses) {
-            val json = StatusReport.toJson(s)
-            assertFalse(json, json.contains("battery\""))
-            assertFalse(json, json.contains("\"pct\""))
-            assertFalse(json, json.contains("charging"))
-        }
-    }
-
-    @Test fun aReaderIgnoresABatteryFieldSentByAnOldPhone() {
-        val old = """{"v":1,"kind":"status","seq":3,"at":1797000000000,"state":"walking","declaredMs":300000,"nextNewsBy":1797000600000,""" +
-            """"mode":"normal","reason":"last_gasp","gasp":"battery_low","battery":{"pct":4,"charging":false}}"""
-        val s = StatusReport.fromJson(old)!!
-        assertEquals("last_gasp", s.reason)
-        val sent = StatusSentence.compose(s, s.at + 60_000L)
-        assertEquals("status_last_gasp_battery_low_nopct", sent.key)
-        assertEquals(1, sent.args.size)
-        assertFalse("re-written without the level", StatusReport.toJson(s).contains("battery\""))
+    @Test fun theGroupPayloadNeverCarriesTheBatteryLevelButTheSoloStatusDoes() {
+        val s = status(t0, state = "walking", reason = StatusReport.LAST_GASP, gasp = "battery_low", battery = 4)
+        assertTrue("solo status.sealed keeps battery.pct", StatusReport.toJson(s).contains("\"battery\""))
+        val group = StatusReport.toJson(s, 0, includeBattery = false)
+        assertFalse(group, group.contains("battery\""))
+        assertFalse(group, group.contains("\"pct\""))
+        assertTrue("the last-gasp reason (yes/no) still travels", group.contains("battery_low"))
+        assertNull(StatusReport.fromJson(group)!!.battery)
     }
 }

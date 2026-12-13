@@ -1003,17 +1003,12 @@ object SecureStore {
     fun saveStatusHeartbeatMs(context: Context, ms: Long) = putLongPref(context, "status_heartbeat_ms", ms)
     fun loadStatusSlackPercent(context: Context): Int = getLongPref(context, "status_slack_percent", 75L).toInt()
     fun loadStatusMinSlackMs(context: Context): Long = getLongPref(context, "status_min_slack_ms", 120_000L)
-    /**
-     * OD-2 (owner decision 2026-12-13): the battery level is never shared. The old switch "Share the battery level in
-     * the status" ("status_battery") and the unused "battery_low_pct" are gone; this removes the stored values once
-     * (idempotent). Returns true when a stored value was found, so the caller can log the cleanup.
-     */
-    fun removeLegacyBatteryShare(context: Context): Boolean = try {
-        val p = prefs(context)
-        val found = p.contains("status_battery") || p.contains("battery_low_pct")
-        if (found) p.edit().remove("status_battery").remove("battery_low_pct").commit()
-        found
-    } catch (e: Exception) { Log.e(TAG, "battery share cleanup", e); false }
+    /** Share the battery level in the status (default OFF). */
+    fun loadStatusBattery(context: Context): Boolean = getBoolPref(context, "status_battery", false)
+    fun saveStatusBattery(context: Context, on: Boolean) {
+        try { prefs(context).edit().putBoolean("status_battery", on).apply() } catch (e: Exception) { Log.e(TAG, "status battery", e) }
+    }
+    fun loadStatusBatteryLowPct(context: Context): Int = getLongPref(context, "battery_low_pct", 5L).toInt()
     /** The last status written (JSON, without padding) and its sequence number. */
     fun loadLastStatusJson(context: Context): String? = try { prefs(context).getString("last_status_json", null) } catch (e: Exception) { null }
     fun saveLastStatusJson(context: Context, json: String) {

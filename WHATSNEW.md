@@ -2,7 +2,12 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
-## Unreleased (vs 0.1.0-beta31; dev build 0.1.0-beta31-dev7)
+## Unreleased (vs 0.1.0-beta31; dev build 0.1.0-beta31-dev8)
+
+### Owner decisions of 2026-12-13 (OD-1, OD-2, OD-3; dev build 0.1.0-beta31-dev8)
+- **Check every 5 minutes while still (OD-1).** The default of "Stopped: shared position update" is now a fixed 5 minutes (new choice "5 min (fixed)", last in the list; it was 15-30 min), and the Advanced setting "Status renewal while still" defaults to 5 minutes (it was 30). The phone wakes about four times more often while still, a few small network calls each time (an estimate; the owner's day-long measurement gives the real cost). Nothing was stored for an install that never touched these settings, so it moves to 5 minutes by itself; a value you chose yourself is kept (the old 15-30 min and 30 min stay selectable). "Reset advanced settings" restores 5 minutes.
+- **The battery level never reaches a group (OD-2).** The status that travels in a group's position file never carries a battery level or charging state, whatever the setting. The switch is now named "Share the battery level with my own desktop viewer only" (default off, as before): only your own paired desktop viewer can receive it, in its "battery low (about N %)" message. A viewer or phone that receives a battery field from an old phone in a group ignores it.
+- **No "Not recorded" rows in Days (OD-3).** The day timeline no longer draws a row for a silent period; it shows what was recorded. The reason of a silence is still in the trace view, in the find-a-moment answer and in the status sentence, and the gap flags stay in the stored data (no contract change).
 
 ### Two screens: Map and Journal (U1; dev build 0.1.0-beta31-dev5)
 - A bottom bar with two entries, Map and Journal. The Journal has three big cards, Trace, Days and Stats, each with one live line (for example "Today: 3.2 km, 4,210 steps"). Days and Stats left the 3-dot menu and the My trace button left the map: the Trace card opens the map with your trace. Back goes Journal, then Map.

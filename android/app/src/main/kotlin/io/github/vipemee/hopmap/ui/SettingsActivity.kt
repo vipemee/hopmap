@@ -691,12 +691,18 @@ class SettingsActivity : AppCompatActivity() {
             }
         })
         container.addView(android.widget.TextView(this).apply { text = getString(R.string.set_parking_upload_help); textSize = 12f })
-        // F6: refuse watch requests. (OD-2: the battery level is never shared, no switch.)
+        // F6: refuse watch requests; F10: battery in the status (off by default).
         container.addView(com.google.android.material.materialswitch.MaterialSwitch(this).apply {
             text = getString(R.string.set_watch_enabled)
             textSize = 14f
             isChecked = SecureStore.loadWatchEnabled(this@SettingsActivity)
             setOnCheckedChangeListener { _, on -> uiScope.launch(Dispatchers.IO) { SecureStore.saveWatchEnabled(this@SettingsActivity, on) } }
+        })
+        container.addView(com.google.android.material.materialswitch.MaterialSwitch(this).apply {
+            text = getString(R.string.set_status_battery)
+            textSize = 14f
+            isChecked = SecureStore.loadStatusBattery(this@SettingsActivity)
+            setOnCheckedChangeListener { _, on -> uiScope.launch(Dispatchers.IO) { SecureStore.saveStatusBattery(this@SettingsActivity, on) } }
         })
         // F5-5: exact wake-ups while stopped (default off): the cheapest fix if sleep mode delays the checks.
         container.addView(com.google.android.material.materialswitch.MaterialSwitch(this).apply {

@@ -279,7 +279,7 @@ class UploadFailureTest {
     private fun status(reason: String, detail: String?, since: Long) = StatusReport.Status(
         seq = 5, at = 2_000_000L, app = "x", state = "walking", stillSince = 0, lastFixAt = 0, lastFixAccM = Double.NaN,
         declaredMs = 300_000, nextNewsBy = 2_600_000, mode = "normal", reason = reason, reasonSince = since, gasp = null,
-        watch = null, fix = null, detail = detail,
+        watch = null, fix = null, battery = null, detail = detail,
     )
 
     @Test fun theStatusCarriesTheDetailAndTheSentenceNamesTheCause() {
