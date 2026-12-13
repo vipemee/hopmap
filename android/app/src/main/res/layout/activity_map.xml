@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+<FrameLayout
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1">
 
     <!-- MapView is created programmatically AFTER the first frame (doOnPreDraw):
          loading MapLibre's native lib on the main thread during onCreate caused ANRs. -->
@@ -149,17 +155,6 @@
         android:orientation="horizontal">
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton
-            android:id="@+id/fabTrace"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="12dp"
-            android:contentDescription="@string/menu_trace"
-            android:src="@drawable/ic_trace"
-            app:backgroundTint="@android:color/white"
-            app:tint="@color/ic_launcher_background"
-            app:fabSize="mini" />
-
-        <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/fabFocus"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -220,3 +215,11 @@
             android:layout_height="wrap_content" />
     </LinearLayout>
 </FrameLayout>
+
+    <!-- U1: the two screens, Map and Journal. -->
+    <com.google.android.material.bottomnavigation.BottomNavigationView
+        android:id="@+id/bottomBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:menu="@menu/menu_bottom" />
+</LinearLayout>

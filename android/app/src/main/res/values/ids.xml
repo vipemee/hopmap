@@ -3,4 +3,5 @@
     <item name="stats_btn_week" type="id" />
     <item name="stats_btn_month" type="id" />
     <item name="stats_btn_all" type="id" />
+    <item name="journal_bottom_bar" type="id" />
 </resources>

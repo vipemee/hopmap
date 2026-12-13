@@ -199,3 +199,29 @@ Car, Train, Bus, Tram, Other vehicle, Other, Week, Month, All, Typical, Fast, Sl
 - No new button. The trip card of a merged trip shows one muted line, "3 trips of the same activity shown as one". Tapping the
   activity label changes the activity of the whole merged trip.
 - Not merged: a stay between them, a flagged gap between them, or a change of day.
+
+## As built (U1, two screens: Map and Journal; supersedes "Entry points" above)
+
+Two screens, one bottom bar with two entries (Map, Journal). The Map is the launch screen.
+
+```
+Map                               Journal
++------------------------------+  +------------------------------+
+| HopMap        [me][group][:] |  | <- Journal                   |
+|  (live position, group,      |  | +--------------------------+ |
+|   status sentence, P button) |  | | Trace                    | |
+|                              |  | | Your positions on the... | |
+| [focus] [phones]       [rec] |  | | Today and yesterday: 5 km| |
+|------------------------------|  | +--------------------------+ |
+|   (o) Map        [ ] Journal |  | | Days  (Today: 3.2 km...) | |
++------------------------------+  | | Stats (Last 7 days: ...) | |
+                                  |------------------------------|
+                                  |   [ ] Map       (o) Journal  |
+                                  +------------------------------+
+```
+
+- The three cards are large touch targets (at least 96 dp). Each has a title, one fixed hint line and ONE live line computed from the day summaries only (no trace read): Trace "Today and yesterday: 12.3 km", Days "Today: 3.2 km, 4,210 steps", Stats "Last 7 days: 18 h in transit". TalkBack reads the three lines of a card as one sentence.
+- Trace card: returns to the existing Map with the trace layer on (the "My trace" button left the map's button row). Days and Stats open above the Journal; Back returns to it.
+- Back: Journal to Map, Map exits. A tap on the other bar entry switches screen. The 3-dot menu keeps Account, Group, Settings, Help, About; Days and Stats left it.
+- The card last opened takes the focus when the Journal is shown again (a plain preference on the phone, nothing sensitive).
+- The day timeline still opens the Map on a time range ("Show on the map"), as before.

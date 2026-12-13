@@ -84,6 +84,9 @@ class MapActivity : AppCompatActivity() {
         const val EXTRA_FROM_MS = "range_from_ms"
         const val EXTRA_TO_MS = "range_to_ms"
         const val EXTRA_LABEL = "range_label"
+
+        /** U1: the Trace card of the Journal asks the Map to open with the trace layer on. */
+        const val EXTRA_SHOW_TRACE = "show_trace"
     }
 
     /** D3: when set, the trace mode shows only this time range; the live button clears it. */
@@ -199,7 +202,7 @@ class MapActivity : AppCompatActivity() {
         // Two separate mode buttons: live position (refresh + focus) and trace.
         binding.fabFocus.setOnClickListener { showLive() }
         binding.fabPhones.setOnClickListener { showPhonesPanel() }
-        binding.fabTrace.setOnClickListener { showTrace() }
+        JournalBar.bind(this, binding.bottomBar, R.id.nav_map)
         binding.btnFindMoment.setOnClickListener { findMoment() }
         setupCar()
         updateFabUi()
@@ -465,14 +468,6 @@ class MapActivity : AppCompatActivity() {
                 startActivity(Intent(this, SettingsActivity::class.java))
                 true
             }
-            R.id.action_days -> {
-                startActivity(Intent(this, DaysActivity::class.java))
-                true
-            }
-            R.id.action_stats -> {
-                startActivity(Intent(this, StatsActivity::class.java))
-                true
-            }
             R.id.action_help -> {
                 showGuidedTour()
                 true
@@ -687,8 +682,21 @@ class MapActivity : AppCompatActivity() {
 
     // --- Position sync and display ---
 
+    /** U1: the Journal's Trace card returns to this Map (single top) with the trace layer on. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_SHOW_TRACE, false)) {
+            intent.removeExtra(EXTRA_SHOW_TRACE)
+            if (map != null) showTrace() else pendingTrace = true
+        }
+    }
+
+    private var pendingTrace = false
+
     override fun onResume() {
         super.onResume()
+        JournalBar.bind(this, binding.bottomBar, R.id.nav_map)
         refreshCarButton()
         if (::mapView.isInitialized) mapView.onResume()
         // Join pending admin approval: HomeActivity resumes it and will open
@@ -1221,8 +1229,6 @@ class MapActivity : AppCompatActivity() {
         val dark = android.content.res.ColorStateList.valueOf(activeBg)
         binding.fabFocus.backgroundTintList = android.content.res.ColorStateList.valueOf(if (traceMode) inactiveBg else activeBg)
         binding.fabFocus.imageTintList = if (traceMode) dark else white
-        binding.fabTrace.backgroundTintList = android.content.res.ColorStateList.valueOf(if (traceMode) activeBg else inactiveBg)
-        binding.fabTrace.imageTintList = if (traceMode) white else dark
     }
 
     /**
@@ -1845,7 +1851,7 @@ class MapActivity : AppCompatActivity() {
                     withContext(Dispatchers.Main) {
                         m.setStyle(Style.Builder().fromJson(styleJson)) {
                             refreshPositions()
-                            if (rangeFromMs > 0L) showTrace() // D3: opened from a Days screen
+                            if (rangeFromMs > 0L || pendingTrace) { pendingTrace = false; showTrace() } // D3: opened from a Days screen; U1: from the Journal's Trace card
                         }
                     }
                 }

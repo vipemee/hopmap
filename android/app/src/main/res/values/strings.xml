@@ -570,4 +570,27 @@
     <string name="set_return_off_path">Way back: say "away from the path" from (m)</string>
     <string name="set_return_waypoints">Way back: waypoints in a directions link</string>
     <string name="set_return_lookahead">Way back: points the target may jump over</string>
+    <!-- U1: Map and Journal -->
+    <string name="nav_map">Map</string>
+    <string name="nav_journal">Journal</string>
+    <string name="journal_title">Journal</string>
+    <string name="journal_trace_title">Trace</string>
+    <string name="journal_trace_hint">Your positions on the map, with a time slider</string>
+    <string name="journal_days_title">Days</string>
+    <string name="journal_days_hint">Your days, with the trips of each one</string>
+    <string name="journal_stats_title">Stats</string>
+    <string name="journal_stats_hint">Time and distance for each activity</string>
+    <string name="journal_card_desc">%1$s. %2$s. %3$s</string>
+    <!-- U2: calendar -->
+    <string name="days_view_list">List</string>
+    <string name="days_view_calendar">Calendar</string>
+    <string name="cal_prev">Previous month</string>
+    <string name="cal_next">Next month</string>
+    <string name="cal_open_day">Open this day</string>
+    <string name="cal_legend_show">Legend</string>
+    <string name="cal_legend_sizes">Dot size: under 15 min, up to 1 h, up to 3 h, over 3 h. A day with a ring only: recorded, no trip. A day with nothing: not recorded.</string>
+    <string name="cal_select_hint">Tap a day to see it here.</string>
+    <!-- U4: steps chip -->
+    <string name="steps_chip_desc">Steps today: %1$s. Tap to open today.</string>
+    <string name="set_steps_chip">Show today\'s steps on the map</string>
 </resources>

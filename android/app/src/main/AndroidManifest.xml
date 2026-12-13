@@ -30,17 +30,23 @@
         <!-- App home screen: the group positions map (MapLibre). -->
         <activity
             android:name=".ui.MapActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
         <!-- D3: Days list and day timeline (computed on the phone from the filtered trace, no permission). -->
+        <!-- U1: the Journal, second screen of the bottom bar; Days and Stats open above it. -->
+        <activity
+            android:name=".ui.JournalActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MapActivity" />
         <activity
             android:name=".ui.DaysActivity"
             android:exported="false"
-            android:parentActivityName=".ui.MapActivity" />
+            android:parentActivityName=".ui.JournalActivity" />
         <activity
             android:name=".ui.ReturnActivity"
             android:exported="false"
@@ -49,7 +55,7 @@
         <activity
             android:name=".ui.StatsActivity"
             android:exported="false"
-            android:parentActivityName=".ui.MapActivity" />
+            android:parentActivityName=".ui.JournalActivity" />
         <activity
             android:name=".ui.DayActivity"
             android:exported="false"

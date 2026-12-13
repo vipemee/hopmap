@@ -17,14 +17,6 @@
         android:title="@string/menu_settings"
         app:showAsAction="ifRoom" />
     <item
-        android:id="@+id/action_days"
-        android:title="@string/menu_days"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_stats"
-        android:title="@string/menu_stats"
-        app:showAsAction="never" />
-    <item
         android:id="@+id/action_help"
         android:icon="@android:drawable/ic_menu_help"
         android:title="@string/menu_help"
