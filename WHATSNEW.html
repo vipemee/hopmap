@@ -17,6 +17,30 @@
 <h1>FindMe — What's new</h1>
 <p>Per-release novelties, by category. Newest first.</p>
 
+<h2>0.1.0-beta32 <span class="version">(vs 0.1.0-beta31)</span></h2>
+
+<div class="feature">
+<h3>New features</h3>
+<ul>
+  <li><b>Two screens: Map and Journal.</b> A bottom bar switches between the map and the Journal. The Journal has three cards, Trace, Days and Stats, each with one live line (for example "Today: 3.2 km, 4,210 steps"). Days and Stats left the 3-dot menu.</li>
+  <li><b>Calendar in Days.</b> A month calendar with one coloured dot per activity and day, sized by time spent (under 15 min, up to 1 h, up to 3 h, over 3 h); the list is one tap away.</li>
+  <li><b>One colour per activity,</b> chosen to be told apart by people with colour-blindness, in the day rows, the trip card, the activity list, Stats and the calendar. The text label is always shown next to the colour.</li>
+  <li><b>Find a moment in My trace.</b> A clock button opens the standard date and time pickers, limited to the displayed period; the map centres on the closest recorded point and says how far it is from the time you asked, with both neighbours when it falls in a gap.</li>
+  <li><b>Steps:</b> clearer permission text, and a small muted steps chip on the map (switch in Settings).</li>
+  <li><b>Trips merged after a correction:</b> if you correct a trip so that it has the same activity as its neighbours, they become one trip. "Use the app's guess" splits them again.</li>
+  <li><b>Waiting indicators:</b> long tasks (export, delete, GPX, trace load, pairing, sign-in page) show a spinner and one plain line.</li>
+</ul>
+</div>
+
+<div class="improvement">
+<h3>Improvements</h3>
+<ul>
+  <li><b>The recording notification only shows up when you switch recording on.</b> Automatic restarts use a separate, lowest-importance, silent channel. Each service start is logged with its cause.</li>
+  <li><b>Check every 5 minutes while still</b> (it was 15 to 30 minutes), so a "find my phone" request is answered sooner. This costs a little more battery while still (an estimate, to be measured).</li>
+  <li><b>The battery level never reaches a group.</b> The switch now only shares it with your own desktop viewer (off by default).</li>
+  <li><b>No "Not recorded" rows in Days.</b> The reason of a silence is still in the trace view, in Find a moment and in the status sentence.</li>
+</ul>
+</div>
 <h2>0.1.0-beta31 <span class="version">(vs 0.1.0-beta30)</span></h2>
 
 <div class="feature">

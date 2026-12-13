@@ -2,7 +2,7 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
-## Unreleased (vs 0.1.0-beta31; dev build 0.1.0-beta31-dev8)
+## 0.1.0-beta32 (vs 0.1.0-beta31) (vs 0.1.0-beta31; dev build 0.1.0-beta31-dev8)
 
 ### Owner decisions of 2026-12-13 (OD-1, OD-2, OD-3; dev build 0.1.0-beta31-dev8)
 - **Check every 5 minutes while still (OD-1).** The default of "Stopped: shared position update" is now a fixed 5 minutes (new choice "5 min (fixed)", last in the list; it was 15-30 min), and the Advanced setting "Status renewal while still" defaults to 5 minutes (it was 30). The phone wakes about four times more often while still, a few small network calls each time (an estimate; the owner's day-long measurement gives the real cost). Nothing was stored for an install that never touched these settings, so it moves to 5 minutes by itself; a value you chose yourself is kept (the old 15-30 min and 30 min stay selectable). "Reset advanced settings" restores 5 minutes.
