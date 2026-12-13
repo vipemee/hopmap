@@ -440,6 +440,11 @@ Owner: "the notification occurs too often; it should be displayed only when re-a
 - [ ] U8-5. (MomentFinderTest 10 tests, including a 30-day trace of 43,200 points answered by binary search; the button has the description "Find a moment" and a 48 dp target; TalkBack and the large font NOT checked) Accessibility and speed: works with TalkBack and a large font; a 30-day synthetic trace answers in well under a second (binary search by time on the sorted trace, no scan); unit tests for the closest-point search (sorted array, ties, before/after, gap detection, DST day) and for the picker bounds; one on-device check with a UI dump (dialogs open, bounds applied, result popup).
 - [ ] U8-6. Viewer parity (V-U3): the same action in the viewer's trace panel with a date-time input restricted to the displayed period (the browser's standard datetime control with min and max, no custom widget), the same closest-point and gap rule, the same wording.
 
+## Owner decisions 2026-12-13 (manager, to apply)
+- [ ] OD-1. Check interval while still (F6-5/F9-6) = 5 minutes: set the default and the Advanced setting default, adjust the battery estimate in the docs.
+- [ ] OD-2. Never share the battery level with the group: remove it from the group payload and from the status sentences sent to members (check docs/STATUS-REPORT.md and say what stays for the owner's own solo status); remove any related setting or switch, migrate stored values, tests, WHATSNEW.
+- [ ] OD-3. No 'Not recorded' rows anywhere (phone Days timeline and viewer): a silent period is simply not drawn as a row; the gap reason stays available in the trace view, the find-a-moment answer and the status sentence; keep the stored gap flags in the data (contract unchanged); update docs/DAYS-UX.md, tests, WHATSNEW; the viewer mirrors.
+- [ ] OD-4. Viewer: Days tab opens on the calendar (default), list one click away; dot sizes stay four steps; keep the phone's gap wording.
 ---
 
 # PRIORITY 3 (LATER, not started) - Use modes: battery, free fixes from other apps, data (owner idea 2026-12-12)
