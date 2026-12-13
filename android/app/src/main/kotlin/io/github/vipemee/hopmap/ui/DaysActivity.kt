@@ -57,11 +57,36 @@ class DaysActivity : AppCompatActivity() {
             setOnClickListener { StepsPermission.explainThenAsk(this@DaysActivity, stepsLauncher) { updateStepsRow() } }
         }
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        // U2: List / Calendar switch (the last choice is remembered; the calendar is the first choice).
+        val group = com.google.android.material.button.MaterialButtonToggleGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
+        fun btn(id: Int, label: Int) = com.google.android.material.button.MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            this.id = id; setText(label); minHeight = dp(48)
+        }
+        group.addView(btn(R.id.days_btn_calendar, R.string.days_view_calendar), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        group.addView(btn(R.id.days_btn_list, R.string.days_view_list), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        calendar = CalendarPanel(this) { date -> startActivity(Intent(this, DayActivity::class.java).putExtra(DayActivity.EXTRA_DATE, date)) }
+        calendarScroll = ScrollView(this).apply { addView(calendar.view) }
+        listScroll = ScrollView(this).apply { addView(list) }
+        val prefs = getSharedPreferences("hopmap_ui", Context.MODE_PRIVATE)
+        fun showView(cal: Boolean) {
+            calendarScroll.visibility = if (cal) View.VISIBLE else View.GONE
+            listScroll.visibility = if (cal) View.GONE else View.VISIBLE
+            prefs.edit().putBoolean("days_calendar", cal).apply()
+        }
+        group.check(if (prefs.getBoolean("days_calendar", true)) R.id.days_btn_calendar else R.id.days_btn_list)
+        showView(prefs.getBoolean("days_calendar", true))
+        group.addOnButtonCheckedListener { _, id, checked -> if (checked) showView(id == R.id.days_btn_calendar) }
+        root.addView(group, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(16), dp(8), dp(16), dp(4)) })
         root.addView(stepsRow)
         root.addView(status)
-        root.addView(ScrollView(this).apply { addView(list) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        root.addView(calendarScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        root.addView(listScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
     }
+
+    private lateinit var calendar: CalendarPanel
+    private lateinit var calendarScroll: ScrollView
+    private lateinit var listScroll: ScrollView
 
     private fun updateStepsRow() {
         uiScope.launch {
@@ -110,6 +135,7 @@ class DaysActivity : AppCompatActivity() {
 
     private fun render(days: List<DaySummary>, working: Boolean) {
         list.removeAllViews()
+        calendar.setDays(days)
         if (days.isEmpty()) {
             status.visibility = View.VISIBLE
             status.text = getString(if (working) R.string.days_working else R.string.days_empty)

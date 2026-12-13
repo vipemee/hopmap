@@ -225,3 +225,12 @@ Map                               Journal
 - Back: Journal to Map, Map exits. A tap on the other bar entry switches screen. The 3-dot menu keeps Account, Group, Settings, Help, About; Days and Stats left it.
 - The card last opened takes the focus when the Journal is shown again (a plain preference on the phone, nothing sensitive).
 - The day timeline still opens the Map on a time range ("Show on the map"), as before.
+
+## As built (U2, calendar view in Days)
+
+- Days has a List / Calendar switch (Calendar first, the last choice is remembered). The list stays: it is the linear reading for a screen reader and for a long history.
+- Calendar: month title with previous and next arrows (limited to the recorded period), weekday names in the locale's order, 6 rows at most, the day number and, under it, a 3 x 2 block of dots. Each activity family has a FIXED slot: Walk, Run, Bike on the first row; Car, Public transport, Other on the second. Colours come from ActivityStyle.
+- One dot per family per day (all trips of the family grouped), four sizes by time: under 15 min (6 dp), up to 1 h (9 dp), up to 3 h (12 dp), over 3 h (15 dp); under 1 minute: no dot. Same thresholds as the viewer.
+- A recorded day without trip: a faint hollow ring. A day without summary: nothing (never drawn as data). Days outside the recorded period and days of the neighbouring months: grey. Today: ringed.
+- Tap a recorded day: its card appears under the grid (distance, time in transit, steps, the dots with their names and times). A tap on the card or a second tap on the day opens the day timeline. The legend (six families, the sizes, the ring) sits under the card and folds itself after the first day is opened.
+- Each cell has one spoken label: "Yesterday, 12 December: Walk 1 h 14, Car 25 min, 8,412 steps"; days without data read "not recorded" or "outside the recorded period" and cannot be selected.

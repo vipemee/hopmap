@@ -4,4 +4,6 @@
     <item name="stats_btn_month" type="id" />
     <item name="stats_btn_all" type="id" />
     <item name="journal_bottom_bar" type="id" />
+    <item name="days_btn_calendar" type="id" />
+    <item name="days_btn_list" type="id" />
 </resources>
