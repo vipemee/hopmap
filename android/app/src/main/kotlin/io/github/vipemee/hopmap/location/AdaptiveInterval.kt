@@ -24,7 +24,20 @@ object AdaptiveInterval {
         Triple(io.github.vipemee.hopmap.R.string.interval_preset_2_5min, 120_000L, 300_000L),
         Triple(io.github.vipemee.hopmap.R.string.interval_preset_5_15min, 300_000L, 900_000L),
         Triple(io.github.vipemee.hopmap.R.string.interval_preset_15_30min, 900_000L, 1_800_000L),
+        // OD-1: a fixed 5 minutes (appended last so the stored indices of the other presets stay valid).
+        Triple(io.github.vipemee.hopmap.R.string.interval_preset_5min, 300_000L, 300_000L),
     )
+
+    /** OD-1 (owner decision 2026-12-13): while still, the phone checks every 5 minutes (preset index into [PRESETS]). */
+    const val DEFAULT_HEARTBEAT_IDX = 6
+    /** Until 2026-12-13 the default was preset 5 (15-30 min). A stored value is an explicit choice of the owner and is kept. */
+    const val OLD_DEFAULT_HEARTBEAT_IDX = 5
+    /** OD-1: status renewal while still, default 5 minutes (was 30). */
+    const val DEFAULT_STATUS_HEARTBEAT_MS = 5 * 60_000L
+    const val OLD_DEFAULT_STATUS_HEARTBEAT_MS = 30 * 60_000L
+
+    /** The heartbeat range for a preset index (out-of-range values are clamped). */
+    fun heartbeatRange(idx: Int): Pair<Long, Long> = PRESETS[idx.coerceIn(PRESETS.indices)].let { it.second to it.third }
 
     /** Per-condition ranges, chosen by the user in Settings (indices into [PRESETS]). */
     data class Ranges(val vehicleIdx: Int, val walkingIdx: Int, val stoppedIdx: Int) {
@@ -79,8 +92,7 @@ object AdaptiveInterval {
      * shared position can be refreshed much more often than a costly GPS fix).
      */
     fun heartbeatNext(context: android.content.Context): Long {
-        val idx = io.github.vipemee.hopmap.auth.SecureStore.loadStoppedHeartbeatIdx(context).coerceIn(PRESETS.indices)
-        val r = PRESETS[idx]
-        return ThreadLocalRandom.current().nextLong(r.second, r.third + 1)
+        val r = heartbeatRange(io.github.vipemee.hopmap.auth.SecureStore.loadStoppedHeartbeatIdx(context))
+        return ThreadLocalRandom.current().nextLong(r.first, r.second + 1)
     }
 }

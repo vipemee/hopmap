@@ -27,6 +27,7 @@
     <string name="interval_preset_2_5min">2–5 min</string>
     <string name="interval_preset_5_15min">5–15 min</string>
     <string name="interval_preset_15_30min">15–30 min</string>
+    <string name="interval_preset_5min">5 min (fixed)</string>
     <string-array name="interval_preset_labels">
         <item>@string/interval_preset_15_30s</item>
         <item>@string/interval_preset_30_60s</item>
@@ -34,6 +35,7 @@
         <item>@string/interval_preset_2_5min</item>
         <item>@string/interval_preset_5_15min</item>
         <item>@string/interval_preset_15_30min</item>
+        <item>@string/interval_preset_5min</item>
     </string-array>
     <string name="freq_section">Position frequency</string>
     <string name="freq_vehicle">In a vehicle</string>

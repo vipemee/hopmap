@@ -75,13 +75,16 @@ status with `v` above 1.
 ## 3. The declared quiet period
 
 - `declaredMs` is what the phone really plans: the next upload slot while moving or watched (default 5 minutes),
-  the status heartbeat while still (default 30 minutes, setting `status_heartbeat_ms`), the night slot in night
+  the status heartbeat while still (default 5 minutes since the owner decision OD-1, 2026-12-13, it was 30; setting `status_heartbeat_ms`, Advanced), the night slot in night
   mode (default 15 minutes).
 - `nextNewsBy = at + declaredMs + slack`, `slack = max(2 min, 75 percent of declaredMs)` (setting
   `status_slack_percent`), because Android may delay an inexact alarm by up to its window (about 75 percent of the
   requested delay) even in the best case, and by the standby bucket quota in the worst case (see the F5 notes).
-- A still phone writes ONE status ("still, next news within 30 min") and then nothing, until the heartbeat is
-  due (one tiny PUT) or something changes. A moving phone's news is its normal slot uploads.
+- A still phone writes ONE status ("still, next news within 5 min") and then nothing, until the heartbeat is
+  due (one tiny PUT) or something changes. Battery estimate: a check without a GPS fix is one wake-up and a few
+  small HTTPS calls; going from 15-30 min to 5 min multiplies these wake-ups by about 4 while still (an
+  estimate, not measured: the owner's day-long measurement, checklist d3, gives the real cost; the old
+  values stay selectable in Settings, "Stopped: shared position update", and in Advanced, "Status renewal while still"). A moving phone's news is its normal slot uploads.
 - In group mode the status rides on `pos/<memberId>.bin`, which the slot rewrites every slot anyway: `at`
   advances every slot, so the group heartbeat is the slot.
 - A reader decides "overdue" with: `now > nextNewsBy` (compare to its own clock; allow its clock skew).

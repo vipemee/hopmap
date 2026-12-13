@@ -937,7 +937,9 @@ object SecureStore {
     fun saveStoppedHeartbeatIdx(context: Context, idx: Int) =
         putLongPref(context, KEY_STOPPED_HB_IDX, idx.toLong())
     fun loadStoppedHeartbeatIdx(context: Context): Int =
-        getLongPref(context, KEY_STOPPED_HB_IDX, 5L).toInt() // default preset 5 = 15-30 min (battery: each heartbeat is a Doze-breaking wake + several HTTPS calls)
+        // OD-1: default = 5 min fixed (was preset 5 = 15-30 min). Nothing is stored until the owner picks a value,
+        // so an install that kept the old default moves to the new one by itself; a stored choice is kept.
+        getLongPref(context, KEY_STOPPED_HB_IDX, io.github.vipemee.hopmap.location.AdaptiveInterval.DEFAULT_HEARTBEAT_IDX.toLong()).toInt()
 
     /** Next due timestamp (epoch ms) of a heartbeat (cheap re-publish, no GPS) / of a full GPS cycle. */
     fun saveNextHbDueTs(context: Context, ts: Long) = putLongPref(context, KEY_NEXT_HB_DUE_TS, ts)
@@ -996,8 +998,8 @@ object SecureStore {
 
     // ---- F10: status report (docs/STATUS-REPORT.md) -----------------------------------------
 
-    /** While still: how often the status is renewed when nothing changed (default 30 min). */
-    fun loadStatusHeartbeatMs(context: Context): Long = getLongPref(context, "status_heartbeat_ms", 30 * 60_000L)
+    /** While still: how often the status is renewed when nothing changed (default 5 min since OD-1, was 30). */
+    fun loadStatusHeartbeatMs(context: Context): Long = getLongPref(context, "status_heartbeat_ms", io.github.vipemee.hopmap.location.AdaptiveInterval.DEFAULT_STATUS_HEARTBEAT_MS)
     fun saveStatusHeartbeatMs(context: Context, ms: Long) = putLongPref(context, "status_heartbeat_ms", ms)
     fun loadStatusSlackPercent(context: Context): Int = getLongPref(context, "status_slack_percent", 75L).toInt()
     fun loadStatusMinSlackMs(context: Context): Long = getLongPref(context, "status_min_slack_ms", 120_000L)
@@ -1115,6 +1117,7 @@ object SecureStore {
                 "vehicle_gps_min_distance_m", KEY_VEHICLE_SPEED_MPS, KEY_WALKING_SPEED_MPS, "next_upload_slot_ts",
                 "non_gps_max_speed_mps", "gps_guard_ms", "stale_repeat_ms", "duplicate_window_ms", "duplicate_dist_m",
                 "out_of_order_tolerance_ms", "vehicle_hold_ms", "vehicle_evidence_max_acc_m", "vehicle_evidence_gps_only", "vehicle_confirm_fixes", "vehicle_confirm_window_ms", "vehicle_hold_override_ms", "vehicle_implied_min_span_ms", "group_vehicle_upload_interval_ms", "night_after_ms", "night_interval_ms",
+                "status_heartbeat_ms", KEY_STOPPED_HB_IDX,
                 "purge_interval_ms", "upload_backoff_min", "upload_queue_max", "net_backoff_min", "motion_cooldown_ms", "days_upload_min_interval_ms", "viewer_base_interval_ms", "gnss_steady_interval_ms", "gnss_steady_window", "gnss_steady_band_mps",
                 "gnss_steady_bearing_deg", "gnss_stationary_speed_mps", "gnss_stationary_stop_ms",
                 "trace_thin_min_dist_m", "trace_thin_turn_deg", "trace_thin_min_segment_m", "trace_thin_max_hold_ms", "trace_simplify_m", "trace_max_points", "trace_detail_zoom", "trace_detail_max_points", "raw_retention_days", "raw_max_accuracy_m", "export_simplify_m", "export_keep_gap_ms",

@@ -27,4 +27,26 @@ class AdaptiveIntervalTest {
         assertTrue("next fix in $d ms", d <= r.walking().third)
         assertTrue(d < r.stopped().second)
     }
+
+    /** OD-1: the default check interval while still is 5 minutes, both the heartbeat preset and the status renewal. */
+    @Test
+    fun theDefaultCheckIntervalWhileStillIsFiveMinutes() {
+        assertEquals(300_000L to 300_000L, AdaptiveInterval.heartbeatRange(AdaptiveInterval.DEFAULT_HEARTBEAT_IDX))
+        assertEquals(5 * 60_000L, AdaptiveInterval.DEFAULT_STATUS_HEARTBEAT_MS)
+    }
+
+    /** OD-1: the old default (15-30 min) is still a selectable preset, at the same index as before, so a stored choice keeps its meaning. */
+    @Test
+    fun theOldDefaultStaysSelectableAtTheSameIndex() {
+        assertEquals(900_000L to 1_800_000L, AdaptiveInterval.heartbeatRange(AdaptiveInterval.OLD_DEFAULT_HEARTBEAT_IDX))
+        assertEquals(5, AdaptiveInterval.OLD_DEFAULT_HEARTBEAT_IDX)
+        assertEquals(300_000L to 900_000L, AdaptiveInterval.heartbeatRange(4))
+        assertEquals(30 * 60_000L, AdaptiveInterval.OLD_DEFAULT_STATUS_HEARTBEAT_MS)
+    }
+
+    @Test
+    fun anOutOfRangeStoredIndexIsClamped() {
+        assertEquals(AdaptiveInterval.heartbeatRange(AdaptiveInterval.PRESETS.lastIndex), AdaptiveInterval.heartbeatRange(99))
+        assertEquals(AdaptiveInterval.heartbeatRange(0), AdaptiveInterval.heartbeatRange(-3))
+    }
 }
