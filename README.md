@@ -9,7 +9,8 @@ architecture). A **web app** (V2) will make it possible to find a lost phone fro
 ## Principles
 
 - **Privacy**: end-to-end encryption (MLS, RFC 9420); the server only stores and relays encrypted
-  blobs. No data is sold, no trackers, no analytics SDK.
+  blobs. No data is sold, no trackers, no analytics SDK. The optional "Physical activity" permission is used only
+  for the step count (stored on the phone; sent to your own desktop viewer only if you switch day summaries on).
 - **No Google**: no Google Play Services, no FCM (push via UnifiedPush/ntfy), no Google Maps
   (MapLibre + OpenStreetMap tiles), location via the standard Android API.
 - **Transparency**: 100% open source code (AGPLv3), self-hostable server, open formats

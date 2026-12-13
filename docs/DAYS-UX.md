@@ -16,7 +16,7 @@ Data contract: `DAYS.md`. Language: English, plain words, no jargon.
 
 ## Entry points
 
-Menu (existing top-right menu) gets two lines: "Days" and "Stats". The map screen is unchanged except:
+(Superseded by the bottom bar and the Journal, see As built U1 at the end.) Menu (existing top-right menu) gets two lines: "Days" and "Stats". The map screen is unchanged except:
 
 ```
 +------------------------------+

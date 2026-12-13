@@ -46,6 +46,22 @@
         android:textSize="13sp"
         android:visibility="gone" />
 
+    <!-- U4-2: today's steps, small and muted; hidden without the permission, without steps, or when switched off. -->
+    <TextView
+        android:id="@+id/tvStepsChip"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="12dp"
+        android:alpha="0.85"
+        android:background="@drawable/status_chip_background"
+        android:gravity="center_vertical"
+        android:minHeight="48dp"
+        android:paddingHorizontal="10dp"
+        android:textSize="12sp"
+        android:visibility="gone" />
+
     <!-- 3 status indicators at the top: location available, Murena account, shared group -->
     <LinearLayout
         android:id="@+id/llStatusIcons"

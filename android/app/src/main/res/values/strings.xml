@@ -159,7 +159,7 @@
     <!-- D2-3: steps permission (Android calls it "Physical activity") -->
     <string name="steps_row">Count your steps? Tap to see why and allow.</string>
     <string name="steps_perm_title">Count your steps</string>
-    <string name="steps_perm_message">To show the steps of each day, HopMap reads your phone\'s step counter. Android calls this permission "Physical activity".\n\nWhat HopMap does with it: it keeps only the number of steps per day, on this phone, encrypted, and deletes it with your trace. It also helps tell walking from driving. Nothing is sent anywhere and no Google service is involved.\n\nIf you say no, everything else keeps working; steps are just not shown.</string>
+    <string name="steps_perm_message">To show the steps of each day, HopMap reads your phone\'s step counter. Android calls this permission “Physical activity”.\n\nWhat it is for: the step count only (and a hint that tells walking from driving). HopMap keeps the number of steps per day on this phone, encrypted, and deletes it with your trace.\n\nWho can see it: only you. The steps leave this phone only if you switch on “Send day summaries to the desktop viewer”, and then only inside those summaries, sealed for your own computer. Never to a third party; no Google service is involved.\n\nIf you say no, everything else keeps working; steps are just not shown.</string>
     <string name="steps_perm_continue">Continue</string>
     <string name="steps_perm_not_now">No thanks</string>
     <string name="steps_perm_granted">Steps will appear from now on.</string>
@@ -233,7 +233,7 @@
     <string name="stats_all">All</string>
     <string name="act_pick_title">What was it?</string>
     <string name="act_pick_guess">Use the app\'s guess</string>
-    <string name="about_message">HopMap — end-to-end encrypted location sharing (MLS) on your Murena Workspace.\n\nVersion: %1$s (build %2$d)\nLicense: AGPLv3 — source: github.com/vipemee/hopmap</string>
+    <string name="about_message">HopMap — end-to-end encrypted location sharing (MLS) on your Murena Workspace.\n\nVersion: %1$s (build %2$d)\nLicense: AGPLv3 — source: github.com/vipemee/hopmap\n\nSteps: counted only if you allow “Physical activity”; kept on this phone.</string>
     <string name="delete_all_trace">Delete all my trace</string>
     <string name="export_backup">Export diagnostic backup (share…)</string>
     <string name="export_backup_title">Export diagnostic backup</string>
@@ -508,7 +508,7 @@
     <string name="tour_step_2">2. Create a group or join one with an invite link — group icon (top right, next to the person icon). As admin, add members by their Murena login or e-mail; each one gets a personal invitation link and accepts it with their own account.</string>
     <string name="tour_step_3">3. Press the round button at the bottom right to start recording your position. If you are in a group and agreed to share with it, your latest position is sent encrypted (MLS): only the group members can read it.</string>
     <string name="tour_step_4">4. Group members’ latest positions appear as dots on this map. Tap a dot for datetime, accuracy, motion type and “last seen” age.</string>
-    <string name="tour_step_5">5. Your full trace stays private: it is recorded encrypted in your own Murena space (and a local encrypted cache) — the group only ever sees your latest position. “My trace” (bottom left button) shows your history.</string>
+    <string name="tour_step_5">5. Your full trace stays private: it is recorded encrypted in your own Murena space (and a local encrypted cache) — the group only ever sees your latest position. The Journal (bottom bar) opens your Trace, your Days (a calendar of your trips) and your Stats. Steps are counted only if you allow “Physical activity”: the count stays on this phone.</string>
     <string name="status_loc">Location available</string>
     <string name="status_loc_off">Location unavailable (permission or GPS off) — tap to check</string>
     <string name="status_account">Murena account connected</string>

@@ -198,6 +198,10 @@ class MapActivity : AppCompatActivity() {
         // thread here — the one-time migration and the onboarding check run in the IO block
         // below (they caused the "App not responding" ANR, see hopmap.log StrictMode entries).
 
+        stepsChip = StepsChip(this, binding.tvStepsChip, uiScope)
+        binding.tvStepsChip.setOnClickListener {
+            startActivity(Intent(this, DayActivity::class.java).putExtra(DayActivity.EXTRA_DATE, java.time.LocalDate.now().toString()))
+        }
         binding.fabShare.setOnClickListener { toggleSharing() }
         // Two separate mode buttons: live position (refresh + focus) and trace.
         binding.fabFocus.setOnClickListener { showLive() }
@@ -693,10 +697,12 @@ class MapActivity : AppCompatActivity() {
     }
 
     private var pendingTrace = false
+    private lateinit var stepsChip: StepsChip
 
     override fun onResume() {
         super.onResume()
         JournalBar.bind(this, binding.bottomBar, R.id.nav_map)
+        stepsChip.start()
         refreshCarButton()
         if (::mapView.isInitialized) mapView.onResume()
         // Join pending admin approval: HomeActivity resumes it and will open
@@ -811,6 +817,7 @@ class MapActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        stepsChip.stop() // U4-2: the live step listener lives only while the Map is visible
         pollJob?.cancel()
         if (::mapView.isInitialized) mapView.onPause()
     }

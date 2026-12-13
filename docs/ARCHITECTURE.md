@@ -81,7 +81,7 @@ endpoint roots used for connectivity probing. All HopMap data lives under `HopMa
   notification (mandatory), permissions `ACCESS_FINE_LOCATION`, `ACCESS_BACKGROUND_LOCATION`,
   `FOREGROUND_SERVICE_LOCATION`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, and, only if the owner allows it
   from the Steps line (Days screen) or the Steps row (Settings), `ACTIVITY_RECOGNITION` ("Physical activity"): used for
-  nothing but the hardware step counter (daily step total stored encrypted on the phone, never sent) and the walking hint.
+  nothing but the hardware step counter (daily step total stored encrypted on the phone; it leaves the phone only inside the day summaries and only when the owner switched "Send day summaries to the desktop viewer" on, sealed with the desktop passphrase; never to a third party) and the walking hint. Android shows this permission as "Physical activity"; HopMap explains it in plain words before the system dialog, and never asks at first launch.
 - **Battery (ADR 10)**: **automatic adaptive interval** (stationary 5–15 min, walking 1–2 min,
   vehicle 15–30 s), distance filter, geofencing for zone alerts, motion detection via
   accelerometer, batched uploads via AlarmManager alarm, only the last location of each window is

@@ -732,6 +732,13 @@ class SettingsActivity : AppCompatActivity() {
             stepsRowView = this
         })
         refreshStepsRow()
+        // U4-2: the steps chip on the map (default on; needs the permission above).
+        container.addView(com.google.android.material.materialswitch.MaterialSwitch(this).apply {
+            text = getString(R.string.set_steps_chip)
+            textSize = 14f
+            isChecked = SecureStore.loadShowStepsChip(this@SettingsActivity)
+            setOnCheckedChangeListener { _, on -> uiScope.launch(Dispatchers.IO) { SecureStore.saveShowStepsChip(this@SettingsActivity, on) } }
+        })
         // A4-10: the engineering values live in a collapsed "Advanced" block, with a reset.
         container.addView(com.google.android.material.button.MaterialButton(
             this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle,

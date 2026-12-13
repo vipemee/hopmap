@@ -2,8 +2,17 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
-## Unreleased (vs 0.1.0-beta31; dev build 0.1.0-beta31-dev4)
+## Unreleased (vs 0.1.0-beta31; dev build 0.1.0-beta31-dev7)
 
+### Two screens: Map and Journal (U1; dev build 0.1.0-beta31-dev5)
+- A bottom bar with two entries, Map and Journal. The Journal has three big cards, Trace, Days and Stats, each with one live line (for example "Today: 3.2 km, 4,210 steps"). Days and Stats left the 3-dot menu and the My trace button left the map: the Trace card opens the map with your trace. Back goes Journal, then Map.
+
+### A calendar in Days (U2; dev build 0.1.0-beta31-dev6)
+- Days opens on a month calendar (the list is one tap away: List / Calendar). One dot per activity family and per day, always in the same place of the cell (walk, run, bike on the top row; car, public transport, other below), the colour of the activity, the size by the time spent (under 15 min, up to 1 h, up to 3 h, over 3 h). A day with a ring only was recorded without a trip; a day with nothing was not recorded. Tap a day for its card, tap again to open it. A legend sits under the calendar. TalkBack reads each day, for example "Yesterday, 12 December: Walk 1 h 14".
+
+### Steps: clearer permission text and a discreet count on the map (U4; dev build 0.1.0-beta31-dev7)
+- The text shown before Android asks for "Physical activity" now says what it is for (the step count only), where it stays (on your phone) and that it leaves the phone only inside the day summaries, if you switch those on, never to a third party. The help tour, About, the README and the architecture notes say the same.
+- A small muted chip on the map shows today's steps (tap = open today). It needs the permission and at least one step, never shows 0, and can be switched off in Settings ("Show today's steps on the map"). The step counter is listened to only while the map is on screen.
 ### The recording notification only shows up when you switch recording on (N1)
 - Android requires a notification while recording runs, so it cannot be removed, but it was posted again at every restart of the recording service. Now there are two notification channels: "Recording (started by you)", used only when you switch recording on, and "Recording (restarted automatically)", used for every other start (system restart, map reopened, boot): lowest importance, no sound, no pop-up, no status-bar icon. The log says why each start happened and why the previous process ended; the hourly line counts starts by cause (`service_starts=user:1,system_restart:2`). Unit-tested rule; checked with `adb dumpsys notification` (see checklist).
 

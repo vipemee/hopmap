@@ -1236,6 +1236,10 @@ object SecureStore {
     }
     fun loadStepsPromptDone(context: Context): Boolean = getBoolPref(context, "steps_prompt_done", false)
 
+    /** U4-2: show today's steps on the map (default on; the chip still needs the permission and a count above 0). */
+    fun loadShowStepsChip(context: Context): Boolean = getBoolPref(context, "show_steps_chip", true)
+    fun saveShowStepsChip(context: Context, v: Boolean) = putBoolPref(context, "show_steps_chip", v)
+
     /**
      * D2: adds daily steps (local date -> steps) to the encrypted day table. Always the REAL store: the
      * benchmark store of the debug build never receives step counts.
