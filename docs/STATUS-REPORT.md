@@ -45,7 +45,6 @@ with a watch answer. Nothing changed and promise still valid: no request at all.
   "gasp": null,
   "watch": { "req": "<id>", "state": "active", "until": 1797000600000, "answeredAt": 1797000020000 },
   "fix": { "t": 1797000020000, "lat": 0.0, "lon": 0.0, "accM": 5.0 },
-  "battery": { "pct": 41, "charging": false },
   "_pad": "  "
 }
 ```
@@ -70,7 +69,7 @@ status with `v` above 1.
 | `gasp` | last-gasp detail when `reason` is `last_gasp`: `battery_low`, `shutdown`, `location_off`, `permission_revoked`. |
 | `watch` | the answer to a watch request: `req` (echo of the request id), `state` one of `active`, `ended`, `refused`, `rate_limited`, `expired`, `until` (lease end), `answeredAt` (when the first fix of this lease was sent). |
 | `fix` | the fresh fix, ONLY while `watch.state = active` (a status written for a watch answer). Coordinates inside the sealed file; never in clear. Accepted by the F2/F8 rules, never coarse. The viewer shows it as the current position. |
-| `battery` | ONLY if the owner switched "Share battery level in the status" on (default OFF; per group in group mode). `pct` 0 to 100, `charging` boolean. |
+| `battery` | REMOVED (owner decision OD-2, 2026-12-13): the battery level is NEVER shared, with a group or with the owner's own viewer. A phone no longer writes this field and no setting turns it on. A reader MUST ignore it if an old phone still sends it (never display it, never store it). |
 
 ## 3. The declared quiet period
 
@@ -109,7 +108,7 @@ When several apply, the phone reports the most informative one in this order: `l
 `no_network` is set only after a real connection error (no route, DNS, timeout, reset) and ends at the first answer of the server of any kind (even an error status or a 304). A reader that does not know `upload_failing` or `detail` MUST treat the reason as an unknown problem and show the plain sentence (it must not say "no network").
 
 Last-gasp and recovery: the phone writes a status with `reason = last_gasp` and `gasp` = `battery_low` or `shutdown` when it receives low battery
-(the system low-battery broadcast, about 15 percent on most phones; setting `battery_low_pct` is the level shown), shutdown (best effort, a second or two); location switched off and a revoked permission are NOT gasps: they are the reasons `location_off` and `permission_missing` of every later status. (Previously planned: gasp values `location_off`, `permission_revoked`; readers still accept them.) The old sentence continues: location permission
+(the system low-battery broadcast, about 15 percent on most phones; the status says only "battery low", never a level), shutdown (best effort, a second or two); location switched off and a revoked permission are NOT gasps: they are the reasons `location_off` and `permission_missing` of every later status. (Previously planned: gasp values `location_off`, `permission_revoked`; readers still accept them.) The old sentence continues: location permission
 revoked, as long as it can still reach Murena; after the problem ends it writes a normal status.
 "Offline" cannot be announced in advance: on reconnect the phone writes `no_network` with `reasonSince` set to
 the start, then a normal status.
@@ -134,8 +133,8 @@ formatted by the reader (for example `02:10`, `~15 min`). Keys are the names the
 | `status_upload_failing` | Uploads have been failing since {since}; positions are kept on the phone and sent when it works again. |
 | `status_upload_failing_corrupt` | Uploads have been failing since {since}: a history file on the server is damaged; the phone is repairing it. Positions are kept on the phone. |
 | `status_upload_failing_refused` | Uploads have been failing since {since}: the server refused them. Positions are kept on the phone and sent when it works again. |
-| `status_last_gasp_battery_low` | Last message at {at}: battery low (about {pct} %). The phone may have switched off. |
-| `status_last_gasp_battery_low_nopct` | Last message at {at}: battery low. The phone may have switched off. (used when the status carries no battery level) |
+| `status_last_gasp_battery_low` | (LEGACY, no longer used by the phone: it carried a percentage; OD-2) |
+| `status_last_gasp_battery_low_nopct` | Last message at {at}: battery low. The phone may have switched off. (the only battery-low sentence; a reader uses it even if an old phone sent a `battery` field) |
 | `status_own_still` | Probably here, still since {since}; next check in about {minutes} min. (the phone's own screen only) |
 | `status_own_moving` | Moving; next position in about {seconds} s. (the phone's own screen only) |
 | `status_own_still_now` | Probably here, still since {since}; next check any moment. (the phone's own screen only; used instead of `status_own_still` when the next check is due in under a minute, so "about 0 min" never appears) |
@@ -165,7 +164,7 @@ Rules for the reader (MUST):
 
 The object of section 2 is the value of the optional property `hopmap_status` of the position GeoJSON feature
 properties, inside the MLS-encrypted `pos/<memberId>.bin`. `fix` is never present there (the position is the
-feature itself). `battery` follows the phone-wide switch "Share the battery level in the status" (default off); a per-group switch is not implemented yet. Old phones ignore the unknown property.
+feature itself). There is no `battery` (OD-2: never shared with a group; no phone-wide or per-group switch exists any more, the old stored switch is deleted at the first start of the new version). Old phones ignore the unknown property.
 
 ## 7. Phone map screen
 
@@ -185,8 +184,8 @@ The status is sealed like the other data; the server sees only that a small file
 multiple of 256 bytes) and the time. A reader (the paired viewer, or a group member) learns: whether the phone is
 still, walking or in a vehicle, since when it has been still, when it last measured, when it promises news, whether
 location, permission or recording are off, whether battery saver is on, that it lost the network and since when,
-and a last gasp (battery low, shutdown). It does NOT learn the battery level unless the owner switches on
-"Share the battery level in the status" (default off), and it never learns coordinates from the status, except the
+and a last gasp (battery low, shutdown). It NEVER learns the battery level (OD-2, 2026-12-13: no level, no
+charging state, no switch; only the yes/no facts "battery saver is on" and "battery low" as a last gasp), and it never learns coordinates from the status, except the
 single `fix` of a watch answer, which only the requester who asked can read (solo: sealed with the viewer passphrase;
 group: it is the position the members already share). The owner can refuse watch requests and can stop sharing with a
 group, which removes the group position and its status. Nothing in the status is written when no viewer is paired and

@@ -450,7 +450,6 @@
     <string name="status_upload_failing">Uploads have been failing since %1$s; positions are kept on the phone and sent when it works again.</string>
     <string name="status_upload_failing_corrupt">Uploads have been failing since %1$s: a history file on the server is damaged; the phone is repairing it. Positions are kept on the phone.</string>
     <string name="status_upload_failing_refused">Uploads have been failing since %1$s: the server refused them. Positions are kept on the phone and sent when it works again.</string>
-    <string name="status_last_gasp_battery_low">Last message at %1$s: battery low (about %2$d %%). The phone may have switched off.</string>
     <string name="status_last_gasp_battery_low_nopct">Last message at %1$s: battery low. The phone may have switched off.</string>
     <string name="status_last_gasp_shutdown">Last message at %1$s: the phone was shutting down.</string>
     <string name="status_last_gasp_location_off">Last message at %1$s: location was switched off.</string>
@@ -466,7 +465,6 @@
     <string name="set_watch_fix">Position every (seconds) while watched</string>
     <string name="set_watch_check">Look for a renewed request every (seconds) while watched</string>
     <string name="set_status_heartbeat">Status renewal while still (minutes)</string>
-    <string name="set_status_battery">Share the battery level in the status (default off)</string>
     <string name="watch_banner">Someone is watching: updating every %1$d s until %2$s</string>
     <string name="trace_stay">Stayed here from %1$s to %2$s</string>
     <string name="trace_gap_reason">Before this point: %1$s</string>
