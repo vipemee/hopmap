@@ -26,9 +26,16 @@ object MvSettings {
     val GNSS_FAST_SPEED = S("mv_gnss_fast_speed_mps", 10f, R.string.set_mv_gnss_fast_speed)
     val GNSS_STATION_GRACE = S("mv_gnss_station_grace_s", 300f, R.string.set_mv_gnss_grace)
 
+    // MV2
+    val SLOW_SPEED = S("mv_slow_speed_mps", 0.5f, R.string.set_mv_slow_speed)
+    val SLOW_FIXES = S("mv_slow_fixes", 2f, R.string.set_mv_slow_fixes)
+    val SLOW_WINDOW = S("mv_slow_window_s", 300f, R.string.set_mv_slow_window)
+    val FAST_DOWNGRADE = S("mv_fast_downgrade_s", 120f, R.string.set_mv_fast_downgrade)
+
     val ALL: List<S> = listOf(
         MAX_GPS_SPEED, MAX_GPS_SPEED_ACC, PROBATION, PROBATION_ACC, PROBATION_DELAY, BIKE_SPEED, BIKE_MAX_STEPS,
         FAR_ACC, FAR_SPEED, FAR_FACTOR, GNSS_FAST_SPEED, GNSS_STATION_GRACE,
+        SLOW_SPEED, SLOW_FIXES, SLOW_WINDOW, FAST_DOWNGRADE,
     )
 
     fun get(context: Context, s: S): Float = SecureStore.loadAdvFloat(context, s.key, s.def)

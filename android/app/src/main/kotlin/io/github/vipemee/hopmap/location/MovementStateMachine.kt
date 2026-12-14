@@ -68,6 +68,13 @@ class VehicleGate(
     val farMinSpeedMps: Float = 4f,
     /** MV1: the displacement from the previous fix must be at least this many times the sum of the two accuracies. */
     val farDisplacementFactor: Float = 5f,
+    /** MV2: a good GPS reading below this speed (m/s) is a "slow" reading. */
+    val slowSpeedMps: Float = 0.5f,
+    /** MV2: this many slow readings in a row (within [slowWindowMs]) shorten the downgrade delay to [fastDowngradeMs]. */
+    val slowFixes: Int = 2,
+    val slowWindowMs: Long = 300_000L,
+    /** MV2: downgrade delay (ms) once the slow readings agree; 0 = keep the normal delay. */
+    val fastDowngradeMs: Long = 120_000L,
 )
 
 /** B2-1: what the last [MovementStateMachine.evaluate] looked at (no coordinates), for the log and the event detail. */
@@ -95,6 +102,10 @@ class MovementStateMachine(
     /** B2-3: since when the speed between good fixes has been at walking level (0 = not), and the last time it said so. */
     var walkEvidenceSinceMs: Long = 0L,
     var walkEvidenceAtMs: Long = 0L,
+    /** MV2: consecutive slow good readings, the time of the last one, and the time of the previous evaluation (to freeze the downgrade timer). */
+    var slowHits: Int = 0,
+    var lastSlowAtMs: Long = 0L,
+    var lastEvalAtMs: Long = 0L,
 ) {
     /** B2-1: set by every [evaluate]. */
     var lastDecision: MovementDecision? = null
@@ -144,6 +155,7 @@ class MovementStateMachine(
         probation: Boolean = false,
     ): MovementState {
         probationWanted = false
+        lastEvalAtMs = nowMs
         var immediate = false
         var probationNote = ""
         val fresh = if (speedMps != null && speedMps >= 0f && speedAgeMs <= speedMaxAgeMs) speedMps else null
@@ -187,6 +199,14 @@ class MovementStateMachine(
                     }
                 }
             }
+        }
+        // MV2: two good GPS readings below the slow speed shorten the downgrade delay; any faster reading ends the run.
+        if (gate != null && fresh != null) {
+            val goodGps = (!gate.gpsOnly || speedProvider == "gps") && speedAccM != null && speedAccM > 0f && speedAccM <= gate.maxAccM
+            if (fresh < gate.slowSpeedMps && goodGps) {
+                slowHits = if (lastSlowAtMs > 0L && nowMs - lastSlowAtMs in 0..gate.slowWindowMs) slowHits + 1 else 1
+                lastSlowAtMs = nowMs
+            } else if (fresh >= gate.slowSpeedMps) slowHits = 0
         }
         fun note(c: String, impliedUsed: Float?) {
             lastDecision = MovementDecision(
@@ -256,6 +276,9 @@ class MovementStateMachine(
         }
         note(cand.label + (if (vehicleHeld) "(held)" else ""), null)
         if (cand == state) {
+            // MV2: a speedless fix inside the vehicle hold FREEZES a pending downgrade: it is "no information", it neither counts
+            // nor resets the candidate (the old rule reset it, so alternating GPS and fused fixes never downgraded).
+            if (vehicleHeld && gate != null && candidate != null) return state
             candidate = null
             candidateSinceMs = 0L
             return state
@@ -272,7 +295,8 @@ class MovementStateMachine(
             return state
         }
         // Asymmetric confirmation time: fast up, slow down.
-        val required = if (cand.ordinal > state.ordinal) upgradeConfirmMs else downgradeAfterMs
+        val fastDown = gate != null && gate.fastDowngradeMs > 0L && slowHits >= gate.slowFixes
+        val required = if (cand.ordinal > state.ordinal) upgradeConfirmMs else if (fastDown) minOf(downgradeAfterMs, gate!!.fastDowngradeMs) else downgradeAfterMs
         if (nowMs - candidateSinceMs >= required) {
             state = cand
             candidate = null

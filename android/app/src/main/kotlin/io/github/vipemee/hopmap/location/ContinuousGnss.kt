@@ -25,6 +25,7 @@ object ContinuousGnss {
     private var listener: LocationListener? = null
     private var params: Pair<Long, Float>? = null
     private var latest: Location? = null
+    private var latestGpsSpeed: Location? = null
     private val received = ArrayList<Location>()
 
     // F3-2 duty cycle state.
@@ -108,6 +109,7 @@ object ContinuousGnss {
         listener = null
         params = null
         UsageStats.global.continuousGnss(false)
+        latestGpsSpeed = null
         latest = null
         received.clear()
         LogFile.log(TAG, "continuous GNSS off")
@@ -126,6 +128,7 @@ object ContinuousGnss {
         if (!loc.hasAccuracy()) return
         latest = loc
         received += loc
+        if (loc.provider == LocationManager.GPS_PROVIDER && loc.hasSpeed()) latestGpsSpeed = loc
         // F3-2: speed/heading history for the steady rule, and the last time something moved.
         recent += GnssDutyCycle.Sample(if (loc.hasSpeed()) loc.speed else null, if (loc.hasBearing()) loc.bearing else null)
         while (recent.size > 20) recent.removeAt(0)
@@ -134,6 +137,11 @@ object ContinuousGnss {
         // Bounded: a cycle drains them; if cycles stall, keep only the newest ones.
         while (received.size > 1000) received.removeAt(0)
     }
+
+    /** MV2: the newest GPS fix that carries a speed (the cycle's own fix may be a fused one without), at most [maxAgeMs] old. */
+    @Synchronized
+    fun latestGpsSpeed(maxAgeMs: Long, nowMs: Long = System.currentTimeMillis()): Location? =
+        latestGpsSpeed?.takeIf { nowMs - it.time in 0..maxAgeMs }
 
     /** Newest fix, if newer than [afterMs] and at most [maxAgeMs] old. */
     @Synchronized

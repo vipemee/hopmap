@@ -97,6 +97,10 @@
     <string name="set_mv_far_factor">... and the distance covered is at least this many times its accuracy</string>
     <string name="set_mv_gnss_fast_speed">After a speed above this (m/s) a station stop does not close the continuous GPS</string>
     <string name="set_mv_gnss_grace">... for this long (s)</string>
+    <string name="set_mv_slow_speed">A good GPS reading below this speed is a slow reading (m/s)</string>
+    <string name="set_mv_slow_fixes">Slow readings in a row that shorten the downgrade delay</string>
+    <string name="set_mv_slow_window">Those readings must come within (s)</string>
+    <string name="set_mv_fast_downgrade">Downgrade delay after slow readings (s, 0 = keep the normal delay)</string>
     <string name="set_parking_median">Parking: drive median speed at least (km/h, 0 = off)</string>
     <string name="set_net_backoff">Wait after connection errors, minutes (comma list, empty = 1,2,5,15)</string>
     <string name="set_motion_cooldown">Motion trigger: at most one early cycle per (s)</string>

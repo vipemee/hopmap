@@ -12,4 +12,10 @@ Short note for the session that works on the phases plan (docs/PHASES.md) and fo
 
 MV1: probation on/off, probation accuracy and delay, bike speed and step limit, coarse-fix accuracy, speed and displacement factor, the GPS teleport limit, the continuous-GPS station grace. See `auth/MvSettings.kt`.
 
-(MV2 to MV6 are added to this note as they are done.)
+MV2: slow readings (speed, count, window) and the shortened downgrade delay.
+
+## Downgrade (MV2)
+
+A ride is labelled `vehicle` until two good GPS readings under 0.5 m/s are seen about 2 minutes apart (before: 5 minutes after the first slow reading, and not at all while fused fixes without speed kept arriving, up to the 15 minute hold). Phases that end a ride at the first non-vehicle point will end it earlier.
+
+(MV3 to MV6 are added to this note as they are done.)

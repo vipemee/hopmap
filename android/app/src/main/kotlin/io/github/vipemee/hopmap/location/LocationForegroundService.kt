@@ -224,7 +224,7 @@ class LocationForegroundService : Service() {
                     candidate = SecureStore.loadMovementCandidate(this)?.let { MovementState.fromLabel(it) },
                     candidateSinceMs = SecureStore.loadMovementCandidateSince(this),
                     lastVehicleSpeedAtMs = SecureStore.loadLastVehicleSpeedAtMs(this),
-                ).also { m -> SecureStore.loadMovementAux(this).let { a -> m.vehicleHits = a[0].toInt(); m.lastHitAtMs = a[1]; m.walkEvidenceSinceMs = a[2]; m.walkEvidenceAtMs = a[3] } }
+                ).also { m -> SecureStore.loadMovementAux(this).let { a -> m.vehicleHits = a[0].toInt(); m.lastHitAtMs = a[1]; m.walkEvidenceSinceMs = a[2]; m.walkEvidenceAtMs = a[3]; m.slowHits = a[4].toInt(); m.lastSlowAtMs = a[5]; m.lastEvalAtMs = a[6] } }
                 // Age of the speed = age of the fix that carries it (the stored "last speed at"
                 // was just rewritten by saveMovementState above, so it was always ~0).
                 val speedAgeMs = if (lastSpeed != null) {
@@ -239,6 +239,10 @@ class LocationForegroundService : Service() {
                 val prevState = machine.state
                 val gateNow = SecureStore.loadVehicleGate(this)
                 fun evalFix(l: android.location.Location, steps: Long?, ev: io.github.vipemee.hopmap.location.ImpliedSpeed.Evidence, d: MovementEvidence.Displacement?, probation: Boolean, since: Long) {
+                    // MV2: the cycle's own fix may be a fused one without a speed: prefer the latest continuous GPS fix that has one.
+                    val l0 = l
+                    val alt = if (!(l0.provider == "gps" && l0.hasSpeed())) ContinuousGnss.latestGpsSpeed(SecureStore.loadSpeedMaxAgeMs(this)) else null
+                    val l = alt ?: l0
                     val spd = if (l.hasSpeed()) l.speed else null
                     machine.evaluate(
                         moving = detector?.moving ?: true,

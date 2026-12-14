@@ -12,6 +12,11 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 - **The continuous GPS stays open at a station.** After a speed above 10 m/s it is not closed during the next 5 minutes of standing still.
 - All of it is in Advanced settings (Reset restores the defaults); the evidence is written in the movement log line.
 
+### The state follows the end of a ride sooner (MV2)
+- **A speedless fix no longer resets the downgrade timer.** After a ride the phone often gets a fused fix without speed between good GPS fixes. That used to keep "vehicle" for the whole 15 minute hold AND restart the 5 minute downgrade clock each time (rides were labelled vehicle up to 18 minutes after they ended). Now such a fix is "no information": it neither counts nor resets a pending downgrade.
+- **The newest continuous GPS speed is preferred** over the cycle's own fused fix when it has no speed.
+- **Two good slow readings shorten the delay.** Two good GPS readings under 0.5 m/s in a row shorten the downgrade from 5 minutes to 2 minutes (Advanced settings, Reset restores them). A red light of 2 minutes or more can now end the vehicle state; the next fast reading brings it back through the quick check of MV1.
+
 ## 0.1.0-beta32 (vs 0.1.0-beta31) (vs 0.1.0-beta31; dev build 0.1.0-beta31-dev8)
 
 ### Owner decisions of 2026-12-13 (OD-1, OD-2, OD-3; dev build 0.1.0-beta31-dev8)

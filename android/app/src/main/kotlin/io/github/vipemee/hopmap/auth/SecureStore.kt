@@ -1593,6 +1593,10 @@ object SecureStore {
         farMaxAccM = MvSettings.get(context, MvSettings.FAR_ACC),
         farMinSpeedMps = MvSettings.get(context, MvSettings.FAR_SPEED),
         farDisplacementFactor = MvSettings.get(context, MvSettings.FAR_FACTOR),
+        slowSpeedMps = MvSettings.get(context, MvSettings.SLOW_SPEED),
+        slowFixes = MvSettings.get(context, MvSettings.SLOW_FIXES).toInt().coerceAtLeast(1),
+        slowWindowMs = MvSettings.ms(context, MvSettings.SLOW_WINDOW),
+        fastDowngradeMs = MvSettings.ms(context, MvSettings.FAST_DOWNGRADE),
     )
     fun saveVehicleEvidenceMaxAccM(context: Context, v: Float) = putFloatPref(context, "vehicle_evidence_max_acc_m", v)
     fun saveVehicleEvidenceGpsOnly(context: Context, v: Long) = putLongPref(context, "vehicle_evidence_gps_only", v)
@@ -1605,11 +1609,12 @@ object SecureStore {
     fun loadMovementAux(context: Context): LongArray = longArrayOf(
         getLongPref(context, "vehicle_hits", 0L), getLongPref(context, "vehicle_last_hit_at", 0L),
         getLongPref(context, "walk_evidence_since", 0L), getLongPref(context, "walk_evidence_at", 0L),
+        getLongPref(context, "slow_hits", 0L), getLongPref(context, "slow_last_at", 0L), getLongPref(context, "last_eval_at", 0L),
     )
     fun saveMovementAux(context: Context, m: io.github.vipemee.hopmap.location.MovementStateMachine) {
         try {
             prefs(context).edit().putLong("vehicle_hits", m.vehicleHits.toLong()).putLong("vehicle_last_hit_at", m.lastHitAtMs)
-                .putLong("walk_evidence_since", m.walkEvidenceSinceMs).putLong("walk_evidence_at", m.walkEvidenceAtMs).apply()
+                .putLong("walk_evidence_since", m.walkEvidenceSinceMs).putLong("walk_evidence_at", m.walkEvidenceAtMs).putLong("slow_hits", m.slowHits.toLong()).putLong("slow_last_at", m.lastSlowAtMs).putLong("last_eval_at", m.lastEvalAtMs).apply()
         } catch (e: Exception) { Log.e(TAG, "movement aux", e) }
     }
 
