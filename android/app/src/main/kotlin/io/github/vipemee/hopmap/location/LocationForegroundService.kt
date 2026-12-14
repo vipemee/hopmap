@@ -369,6 +369,8 @@ class LocationForegroundService : Service() {
                 }
                 // RAW trace: every measurement, unfiltered (for investigation) — always the fresh fix.
                 SecureStore.saveOwnTracePointRaw(this, PositionGate.markRaw(geojson, verdict), retention)
+                // MV6: one short line per cycle in a ring that outlasts the text log (no coordinates)
+                io.github.vipemee.hopmap.util.CycleRing.record(this, io.github.vipemee.hopmap.util.CycleRing.format(System.currentTimeMillis(), loc.provider, if (loc.hasAccuracy()) loc.accuracy else null, verdict.name, if (noFixNow) "unknown" else machine.state.label), SecureStore.loadCycleRingLines(this))
                 if (verdict == io.github.vipemee.hopmap.location.PositionAcceptance.Verdict.ACCEPT) {
                     // LOCAL STORAGE IS ALWAYS WRITTEN (local-first): works with no account at all;
                     // Murena (when present) is only a backup of this local trace.
@@ -453,6 +455,7 @@ class LocationForegroundService : Service() {
                 if (geojson == null) {
                     val why = io.github.vipemee.hopmap.sync.CycleNotes.reasonOf(e)
                     io.github.vipemee.hopmap.sync.CycleNotes.skipped(this, why) // F5-2
+                    io.github.vipemee.hopmap.util.CycleRing.record(this, io.github.vipemee.hopmap.util.CycleRing.format(System.currentTimeMillis(), null, null, why, machine.state.label), SecureStore.loadCycleRingLines(this)) // MV6
                     if (why == GapReason.NO_FIX) noFixNow = noteFixOutcome(false).inNoFix // MV4: no fix at all counts as an unusable cycle
                 }
                 // No second getFreshLocation here (it cost another 15 s of GPS): if the fix

@@ -459,6 +459,15 @@ class SettingsActivity : AppCompatActivity() {
             if ("events" in selected) put("events", SecureStore.loadEvents(this@SettingsActivity)) // recording on/off, manual refreshes, with timestamps
             if ("log" in selected) {
                 put("diagnosticLog", logText)
+                // MV6: the phone's own state and the upload status, and the cycle outcomes of the day (no coordinates)
+                put("deviceState", JSONObject().apply {
+                    val b = io.github.vipemee.hopmap.util.BatteryInfo.read(this@SettingsActivity)
+                    put("batteryPercent", b.pct ?: JSONObject.NULL); put("plugged", b.plugged)
+                    put("statusReason", SecureStore.loadReasonCode(this@SettingsActivity))
+                    put("uploadFailingSinceMs", SecureStore.loadUploadFailingSince(this@SettingsActivity))
+                    put("queuedPositions", SecureStore.pendingPositionCount(this@SettingsActivity))
+                })
+                put("cycleOutcomes", io.github.vipemee.hopmap.util.CycleRing.read(this@SettingsActivity, SecureStore.loadCycleRingLines(this@SettingsActivity)))
                 // F1-3: counters of the current (not yet logged) hour; earlier hours are log lines.
                 put("usageCountersCurrentHour", io.github.vipemee.hopmap.util.UsageStats.global.snapshotJson())
                 // B2-6: the day list as the app shows it (no coordinates), to read a wrong guess against the raw trace.

@@ -34,4 +34,8 @@ A ride is labelled `vehicle` until two good GPS readings under 0.5 m/s are seen 
 
 No contract change. The offline queue leaves in one history batch file (before: one file per queued point, each trying `HHMM-0`, `-1`, `-2` ... until a free name; 251 of the 424 requests of one day were 412 answers). docs/UPLOAD-LAYOUT.md has a line about it. The hourly counters line gains `hist_batches` and `hist_names_taken`.
 
-(MV6 is added to this note as they are done.)
+## Logging (MV6)
+
+No contract change. Phone-side diagnostics only: the hourly counters line starts with `battery=NN% plugged=no|usb|ac|wireless`; the export header (`deviceState`) has battery, plugged, the status reason code, the failing-upload start and the queue size; `cycleOutcomes` is one line per cycle (time, provider, accuracy bucket, verdict, state, no coordinates, 1500 lines by default) that outlasts the text log; a GPS wait that ends without a GPS fix logs the satellites used and seen and the time to first fix; the repeated alarm lines are shown once per 5 minutes with a count.
+
+(Nothing more is added to this note as they are done.)

@@ -1124,6 +1124,8 @@ object SecureStore {
     fun loadExportLogLines(context: Context): Int = getLongPref(context, "export_log_lines", 3000L).toInt()
 
     /** F1-3: interval (ms) between two writes of the usage counters to the log. */
+    fun loadCycleRingLines(context: Context): Int = MvSettings.get(context, MvSettings.RING_LINES).toInt()
+    fun loadLogThrottleMs(context: Context): Long = MvSettings.ms(context, MvSettings.LOG_THROTTLE)
     fun loadStatsIntervalMs(context: Context): Long = getLongPref(context, "stats_interval_ms", 3_600_000L)
 
     /** A4-10: "Reset" of the Advanced settings block: back to the built-in defaults. */

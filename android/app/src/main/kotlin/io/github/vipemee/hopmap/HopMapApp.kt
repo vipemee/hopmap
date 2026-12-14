@@ -104,6 +104,7 @@ class HopMapApp : Application() {
                 // F1: log line cap and counter interval come from the settings (off the main thread).
                 LogFile.setLineMaxChars(SecureStore.loadLogLineMaxChars(this))
                 io.github.vipemee.hopmap.util.UsageStats.global.intervalMs = SecureStore.loadStatsIntervalMs(this)
+                io.github.vipemee.hopmap.util.UsageStats.global.extra = { io.github.vipemee.hopmap.util.BatteryInfo.describe(this) } // MV6
                 io.github.vipemee.hopmap.sync.StatusPublisher.installConnectivityEvidence(this)
                 io.github.vipemee.hopmap.sync.NetBackoff.installCallback(this)
                 if (SecureStore.migrateFixedUpload(this)) LogFile.log("HopMapApp", "fixed upload was OFF: switched to the paced schedule once (Settings, upload switch)")

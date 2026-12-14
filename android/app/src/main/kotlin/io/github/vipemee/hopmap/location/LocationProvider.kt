@@ -202,6 +202,8 @@ object LocationProvider {
                 LogFile.log(TAG, "requestLocationUpdates($p) failed: ${e.message}")
             }
         }
+        // MV6: what the GNSS chip saw during the wait, logged only when the wait ends without a GPS fix
+        val probe = if (LocationManager.GPS_PROVIDER in providers) GnssProbe.open(context, android.os.Handler(callbackLooper)) else null
         try {
             // B3-3: the cap is enforced by the clock, not only when another fix happens to arrive (a lone coarse fix used
             // to leave the wait open until the 15 s timeout).
@@ -212,6 +214,7 @@ object LocationProvider {
             }
         } finally {
             lm.removeUpdates(listener)
+            probe?.stop()?.let { gnss -> if (box[0]?.provider != LocationManager.GPS_PROVIDER) LogFile.log(TAG, "no GPS fix in ${System.currentTimeMillis() - t0} ms: $gnss") }
             UsageStats.global.gnssWindow(System.currentTimeMillis() - t0)
             UsageStats.global.locationCycle("fresh")
             val best = box[0]

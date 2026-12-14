@@ -107,6 +107,8 @@
     <string name="set_mv_park_soft_gap">Parking: a late timer between the drive and the walk is no gap when the points are at most this far apart (s)</string>
     <string name="set_mv_park_stopped">Parking: a still stop this long after the car came to rest also ends the drive (s, 0 = only a walk)</string>
     <string name="set_mv_nofix_cycles">No GPS signal after this many cycles with only coarse or non-GPS fixes</string>
+    <string name="set_mv_ring_lines">Cycle outcome list: number of cycles kept (no coordinates)</string>
+    <string name="set_mv_log_throttle">Log: show a repeated alarm line at most once per (s, 0 = every time)</string>
     <string name="set_mv_nofix_interval">Time between cycles while there is no GPS signal (s)</string>
     <string name="set_parking_median">Parking: drive median speed at least (km/h, 0 = off)</string>
     <string name="set_net_backoff">Wait after connection errors, minutes (comma list, empty = 1,2,5,15)</string>

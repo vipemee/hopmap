@@ -74,7 +74,8 @@ class SyncReceiver : BroadcastReceiver() {
                     graceMs = WatchMode.overdueGraceMs(appContext),
                 )
                 if (action == CycleDecision.Action.LEAVE_TO_SERVICE) {
-                    LogFile.log(TAG, "alarm: foreground service running, cycle left to it")
+                    // MV6: 255 of these in one log: the first is shown, the repeats are counted
+                    io.github.vipemee.hopmap.util.LogThrottles.alarm.pass("leave", SecureStore.loadLogThrottleMs(appContext))?.let { LogFile.log(TAG, "alarm: foreground service running, cycle left to it$it") }
                     return@launch
                 }
                 if (action == CycleDecision.Action.RUN_SERVICE_OVERDUE) {
@@ -551,7 +552,7 @@ object SyncScheduler {
             if (useAlarmClock) "setAlarmClock" else null,
             if (plan.whileIdle) "setAndAllowWhileIdle" else null,
         ).joinToString(" + ")
-        LogFile.log("SyncScheduler", "sync alarm scheduled (in ${(firstTrigger - now) / 1000} s, $kinds)")
+        io.github.vipemee.hopmap.util.LogThrottles.alarm.pass("scheduled", SecureStore.loadLogThrottleMs(context))?.let { LogFile.log("SyncScheduler", "sync alarm scheduled (in ${(firstTrigger - now) / 1000} s, $kinds)$it") } // MV6
     }
 
     fun cancel(context: Context) {

@@ -15,6 +15,8 @@ class UsageStats(
     private val sink: (String) -> Unit = { LogFile.log("UsageStats", it) },
     @Volatile var intervalMs: Long = 3_600_000L,
 ) {
+    /** MV6: extra text for the hourly line (the phone's battery level and plugged state); set once by the app. */
+    @Volatile var extra: () -> String = { "" }
     private var windowStartMs = nowMs()
     private var cycles = 0
     private var cyclesBySource = LinkedHashMap<String, Int>()
@@ -214,6 +216,7 @@ class UsageStats(
         accrueState(now)
         val sb = StringBuilder("hourly counters over ${(now - windowStartMs) / 60_000} min: ")
         sb.append("location_cycles=$cycles")
+        extra().let { if (it.isNotEmpty()) sb.append(' ').append(it) }
         if (cyclesBySource.isNotEmpty()) sb.append(cyclesBySource.entries.joinToString(prefix = " (", postfix = ")", separator = " ") { "${it.key}=${it.value}" })
         sb.append(" gnss_on_min=").append(fmt1(gnssTotalMs(now) / 60_000.0))
         sb.append(" alarm_wakes=$alarmWakes")

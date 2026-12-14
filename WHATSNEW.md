@@ -27,6 +27,9 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 ### "No GPS signal" instead of a wrong guess (MV4)
 - When the cycles run but only coarse or network positions arrive (3 in a row, setting), the phone no longer falls back on the accelerometer and says "walking": the movement is "unknown", the status says "No GPS signal since HH:MM", and the cycles slow down to one every 3 minutes (less GPS searching during a hole: about half the attempts). The first good fix afterwards carries the reason "there was no GPS signal" in the Days and trace views.
 
+### A log that explains the day (MV6)
+- The hourly counters line and the export now show the phone's battery level and whether it is plugged in. The export has the upload status and a list of the outcome of every recording cycle of the day (time, provider, accuracy class, verdict, state; no coordinates) that outlasts the text log. A GPS wait that ends without a GPS fix logs how many satellites were used and seen. The alarm scheduling lines (785 of the last 3000 log lines) are shown once per 5 minutes with a count, so the log covers a full day. Two new Advanced settings: ring size and log throttle.
+
 ### The upload "412 storm" is gone (MV5)
 - After a network loss the queued positions are sent as ONE history file (up to the batch cap) instead of one file per point, and the phone remembers the next free file name of the minute instead of trying -0, -1, -2 ... again for every file. In the owner's log 251 of 424 requests in one day were refused names (235 of them in 6 minutes); 20 queued points now cost 1 to 3 requests. The hourly counters line shows hist_batches and hist_names_taken.
 
