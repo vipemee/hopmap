@@ -17,6 +17,19 @@
 <h1>FindMe — What's new</h1>
 <p>Per-release novelties, by category. Newest first.</p>
 
+<h2>0.1.0-beta33 <span class="version">(vs 0.1.0-beta32)</span></h2>
+
+<div class="improvement">
+<h3>Improvements</h3>
+<ul>
+  <li><b>Bike, train and car are recognised sooner.</b> One credible fast GPS reading now triggers one extra fix a few seconds later and upgrades at once if it agrees (it used to wait for the next cycle, minutes later). A bike is recognised from 2.5 m/s when you take few steps, a poor-accuracy fix is accepted when the displacement clearly proves the speed (a train in a poor-signal area), and fast trains are no longer rejected as teleports.</li>
+  <li><b>The vehicle state ends sooner.</b> A fix without a speed no longer restarts the downgrade timer, and two slow good fixes end the vehicle state after 2 minutes instead of 5.</li>
+  <li><b>Parking is found again.</b> The false "gap" reason that cancelled it is gone, the walking can start up to an hour after you stop when you stay near the car, and the detection is retried at your first walking point.</li>
+  <li><b>No GPS signal is said plainly.</b> After 3 cycles with only coarse positions the phone reports "no GPS since HH:MM", the movement is "unknown" instead of "walking", and the cycles are spaced by 3 minutes until the signal is back.</li>
+  <li><b>Far fewer uploads after a network outage.</b> The queued positions leave in one batch, and a conflict answer is no longer treated as an error (one outage produced about 250 useless requests).</li>
+  <li><b>Better diagnostics</b> (no coordinates): the battery level and charging state in the hourly line and the export, a record of every recording cycle, the satellites seen when a GPS wait fails, and a log that now covers a whole day.</li>
+</ul>
+</div>
 <h2>0.1.0-beta32 <span class="version">(vs 0.1.0-beta31)</span></h2>
 
 <div class="feature">

@@ -2,7 +2,7 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
-## Unreleased (branch mv-fixes, dev builds 0.1.0-beta32-devN)
+## 0.1.0-beta33 (vs 0.1.0-beta32) (branch mv-fixes, dev builds 0.1.0-beta32-devN)
 
 ### Vehicle detection catches bikes and trains sooner (MV1)
 - **One credible reading is enough to ask again.** A single GPS reading of a vehicle speed (accurate to 15 m, 4 m/s or more, or 2.5 m/s or more with almost no steps) now makes the phone take ONE extra fix 12 seconds later; if it agrees, the state becomes "vehicle" at once instead of waiting for the next cycle (about 5 minutes later). Estimated cost: about 5 seconds of GPS per such event (a few per ride), nothing while still or walking.
