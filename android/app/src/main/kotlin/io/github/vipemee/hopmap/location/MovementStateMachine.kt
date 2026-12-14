@@ -75,6 +75,8 @@ class VehicleGate(
     val slowWindowMs: Long = 300_000L,
     /** MV2: downgrade delay (ms) once the slow readings agree; 0 = keep the normal delay. */
     val fastDowngradeMs: Long = 120_000L,
+    /** MV2: a speedless fix inside the vehicle hold leaves a pending downgrade alone (false = the older rule: it resets it). */
+    val freezePending: Boolean = true,
 )
 
 /** B2-1: what the last [MovementStateMachine.evaluate] looked at (no coordinates), for the log and the event detail. */
@@ -278,7 +280,7 @@ class MovementStateMachine(
         if (cand == state) {
             // MV2: a speedless fix inside the vehicle hold FREEZES a pending downgrade: it is "no information", it neither counts
             // nor resets the candidate (the old rule reset it, so alternating GPS and fused fixes never downgraded).
-            if (vehicleHeld && gate != null && candidate != null) return state
+            if (vehicleHeld && gate != null && gate.freezePending && candidate != null) return state
             candidate = null
             candidateSinceMs = 0L
             return state

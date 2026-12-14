@@ -316,7 +316,15 @@ class LocationForegroundService : Service() {
                 }
                 // Fixes the continuous request got since the last cycle: into the trace, so the
                 // drive is dense (raw always; filtered when accurate enough).
-                for (f in ContinuousGnss.drainBefore(loc.time)) {
+                val drainedFixes = ContinuousGnss.drainBefore(loc.time)
+                // MV3: a cycle that ran late is no recording gap when the fixes stored in between are dense (a ride with the continuous GNSS).
+                SecureStore.peekGapReason(this)?.let { pending ->
+                    if (pending in GapReason.SOFT && GapReason.coveredByFixes(drainedFixes.map { it.time } + loc.time, prevCycleTs, loc.time, SecureStore.loadDenseGapMs(this))) {
+                        SecureStore.savePendingGapReason(this, null)
+                        LogFile.log(TAG, "recording gap '$pending' dropped: ${drainedFixes.size} stored fixes cover the ${(loc.time - prevCycleTs) / 1000} s")
+                    }
+                }
+                for (f in drainedFixes) {
                     val g = LocationProvider.stampGeoJson(LocationProvider.buildGeoJson(f), SecureStore.loadLastIntervalMs(this), movement = MovementState.VEHICLE.label)
                     // F2: same acceptance rule as every other point (raw keeps it either way).
                     val v = PositionGate.check(this, g, MovementState.VEHICLE.label)
@@ -372,8 +380,17 @@ class LocationForegroundService : Service() {
                 } else if (verdict.accepted) {
                     SecureStore.saveOwnTracePoint(this, geojson, retention) // older GPS fix: trace only, sorted by time on load
                 }
-                // D5: the movement just became walking (the walking point is stored above): was it a parking?
-                if (machine.state == MovementState.WALKING && prevState != MovementState.WALKING) io.github.vipemee.hopmap.days.ParkingRecorder.onWalking(this)
+                // D5 + MV3: a drive just ended: look for the parking at the first ACCEPTED walking point (or after a still stop), a few times.
+                run {
+                    val pp = SecureStore.loadParkingPending(this)
+                    val d = io.github.vipemee.hopmap.days.ParkingTrigger.decide(
+                        io.github.vipemee.hopmap.days.ParkingTrigger.State(pp[0], pp[1].toInt(), pp[2]), prevState.label, machine.state.label,
+                        accepted, System.currentTimeMillis(), SecureStore.loadParkingParams(this),
+                    )
+                    var st = d.state
+                    if (d.run && io.github.vipemee.hopmap.days.ParkingRecorder.onWalking(this)) st = io.github.vipemee.hopmap.days.ParkingTrigger.recorded()
+                    SecureStore.saveParkingPending(this, st.pendingSinceMs, st.runs.toLong(), st.lastRunMs)
+                }
                 // Revised ADR 15: EVERY position is first recorded in the account's PRIVATE folder
                 // (HopMap/solo/) + the systematic local cache — this is the personal trace,
                 // identical in solo mode and in group mode.

@@ -49,6 +49,21 @@ object GapReason {
         val skipReason: String?,
     )
 
+    /** MV3: the "timer or alarm ran late" kinds, which say nothing about the fixes: the stored fixes decide whether there was a hole. */
+    val SOFT = setOf(ALARM_LATE, SERVICE_OVERDUE, TIMER_LATE)
+
+    /**
+     * MV3: true when the fixes stored between [fromMs] and [toMs] (the previous cycle and this one) leave no hole longer than
+     * [maxSpacingMs]: the cycle was late but the recording was not (the continuous GNSS of a ride keeps filling the trace).
+     */
+    fun coveredByFixes(fixTimesMs: List<Long>, fromMs: Long, toMs: Long, maxSpacingMs: Long): Boolean {
+        if (toMs <= fromMs || maxSpacingMs <= 0L) return false
+        val inside = fixTimesMs.filter { it in fromMs..toMs }.sorted()
+        var prev = fromMs
+        for (t in inside + toMs) { if (t - prev > maxSpacingMs) return false; prev = t }
+        return true
+    }
+
     fun isGap(i: Input): Boolean = i.expectedMs > 0 && i.gapMs > (i.expectedMs * i.factor).toLong()
 
     /** The code for this gap, or null when there is no gap. */

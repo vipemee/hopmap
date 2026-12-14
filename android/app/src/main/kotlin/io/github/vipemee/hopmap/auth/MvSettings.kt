@@ -32,10 +32,18 @@ object MvSettings {
     val SLOW_WINDOW = S("mv_slow_window_s", 300f, R.string.set_mv_slow_window)
     val FAST_DOWNGRADE = S("mv_fast_downgrade_s", 120f, R.string.set_mv_fast_downgrade)
 
+    // MV3
+    val PARK_NEAR_S = S("mv_parking_walk_near_s", 3600f, R.string.set_mv_park_near_s)
+    val PARK_NEAR_M = S("mv_parking_near_m", 150f, R.string.set_mv_park_near_m)
+    val DENSE_GAP = S("mv_dense_gap_s", 120f, R.string.set_mv_dense_gap)
+    val PARK_SOFT_GAP = S("mv_parking_soft_gap_s", 600f, R.string.set_mv_park_soft_gap)
+    val PARK_STOPPED = S("mv_parking_stopped_s", 180f, R.string.set_mv_park_stopped)
+
     val ALL: List<S> = listOf(
         MAX_GPS_SPEED, MAX_GPS_SPEED_ACC, PROBATION, PROBATION_ACC, PROBATION_DELAY, BIKE_SPEED, BIKE_MAX_STEPS,
         FAR_ACC, FAR_SPEED, FAR_FACTOR, GNSS_FAST_SPEED, GNSS_STATION_GRACE,
         SLOW_SPEED, SLOW_FIXES, SLOW_WINDOW, FAST_DOWNGRADE,
+        PARK_NEAR_S, PARK_NEAR_M, DENSE_GAP, PARK_SOFT_GAP, PARK_STOPPED,
     )
 
     fun get(context: Context, s: S): Float = SecureStore.loadAdvFloat(context, s.key, s.def)

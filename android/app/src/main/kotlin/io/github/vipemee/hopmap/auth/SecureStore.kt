@@ -1078,6 +1078,15 @@ object SecureStore {
     fun savePendingGapReason(context: Context, reason: String?) {
         try { prefs(context).edit().apply { if (reason == null) remove("pending_gap_reason") else putString("pending_gap_reason", reason) }.apply() } catch (e: Exception) { Log.e(TAG, "gap reason", e) }
     }
+    fun loadDenseGapMs(context: Context): Long = MvSettings.ms(context, MvSettings.DENSE_GAP)
+    fun peekGapReason(context: Context): String? = try { prefs(context).getString("pending_gap_reason", null) } catch (e: Exception) { null }
+
+    /** MV3: the pending parking detection (see days/ParkingTrigger): since when, runs so far, last run. */
+    fun loadParkingPending(context: Context): LongArray = longArrayOf(getLongPref(context, "parking_pending_since", 0L), getLongPref(context, "parking_pending_runs", 0L), getLongPref(context, "parking_pending_last", 0L))
+    fun saveParkingPending(context: Context, since: Long, runs: Long, last: Long) {
+        try { prefs(context).edit().putLong("parking_pending_since", since).putLong("parking_pending_runs", runs).putLong("parking_pending_last", last).apply() } catch (e: Exception) { Log.e(TAG, "parking pending", e) }
+    }
+
     /** Reads and clears the pending gap reason. */
     fun takeGapReason(context: Context): String? = try {
         val r = prefs(context).getString("pending_gap_reason", null)
@@ -1297,6 +1306,10 @@ object SecureStore {
             keep = getLongPref(context, "parking_keep", d.keep.toLong()).toInt().coerceAtLeast(1),
             lookbackMin = getLongPref(context, "parking_lookback_min", d.lookbackMin),
             minMedianKmh = getFloatPref(context, "parking_min_median_kmh", d.minMedianKmh.toFloat()).toDouble(),
+            walkNearS = MvSettings.get(context, MvSettings.PARK_NEAR_S).toLong(),
+            nearM = MvSettings.get(context, MvSettings.PARK_NEAR_M).toDouble(),
+            denseGapS = MvSettings.get(context, MvSettings.PARK_SOFT_GAP).toLong(),
+            stoppedConfirmS = MvSettings.get(context, MvSettings.PARK_STOPPED).toLong(),
         )
     }
     fun saveParkingMinMedianKmh(context: Context, v: Float) = putFloatPref(context, "parking_min_median_kmh", v)

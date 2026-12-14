@@ -60,6 +60,18 @@ class ParkingParams(
      * this (km/h): a state label that said "vehicle" for a walk (about 3 to 5 km/h) is not a drive. 0 = no check.
      */
     val minMedianKmh: Double = 10.0,
+    /** MV3: when the walk starts within [nearM] of the rest point, it may follow the rest by this long (s): people sit in the car, make a call. */
+    val walkNearS: Long = 3600,
+    /** MV3: the distance (m) from the rest point to the walking point below which [walkNearS] applies instead of [walkWithinS]. */
+    val nearM: Double = 150.0,
+    /**
+     * MV3: a F5 gap reason of the kind "the timer or the alarm ran late" (timer_late, service_overdue, alarm_late) is no gap between the drive and the walk
+     * when the FILTERED points around it are at most this far apart (s). The filtered trace is thinned in a vehicle, so this is wider than the 120 s that
+     * the service itself uses on the raw fixes to decide whether a cycle left a hole.
+     */
+    val denseGapS: Long = 600,
+    /** MV3: a "stopped" point at least this long after the rest time (s) also ends the drive, without a walk; 0 = only a walk does. */
+    val stoppedConfirmS: Long = 180,
 )
 
 object ParkingRule {
@@ -85,21 +97,29 @@ object ParkingRule {
     fun find(fixes: List<Fix>, p: ParkingParams): ParkingRecord? {
         val n = fixes.size
         if (n < 2) return null
-        fun gapBefore(i: Int) = i > 0 && (fixes[i].gapReason != null || (fixes[i].t - fixes[i - 1].t) / 1000 > p.hardGapS)
+        // MV3: a late timer or alarm is no gap when the stored fixes around it are dense (the continuous GNSS filled the cycle).
+        fun gapBefore(i: Int): Boolean {
+            if (i <= 0) return false
+            val dtS = (fixes[i].t - fixes[i - 1].t) / 1000
+            if (dtS > p.hardGapS) return true
+            val r = fixes[i].gapReason ?: return false
+            return !(r in SOFT_GAPS && dtS <= p.denseGapS)
+        }
         // W: the last walking point that follows a vehicle point; L: the vehicle point before it.
         var w = -1
         var l = -1
         var i = n - 1
+        var vehicleAfter = false // MV3: a still stop that the drive resumed from is no end of drive
         while (i >= 1 && l < 0) {
-            if (fixes[i].movement == "walking") {
+            if (fixes[i].movement == "walking" || (p.stoppedConfirmS > 0 && !vehicleAfter && fixes[i].movement == "stopped")) {
                 var j = i - 1
                 while (j >= 0 && fixes[j].movement != "vehicle" && fixes[j].movement != "walking") j-- // stopped points between
-                if (j >= 0 && fixes[j].movement == "vehicle") { w = firstWalkAfter(fixes, j); l = j }
+                if (j >= 0 && fixes[j].movement == "vehicle") { w = i; l = j }
             }
+            if (fixes[i].movement == "vehicle") vehicleAfter = true
             i--
         }
         if (l < 0 || w < 0) return null
-        for (k in l + 1..w) if (gapBefore(k)) return null
         // The run of vehicle points that ends at L, without crossing a gap.
         var start = l
         while (start > 0 && !gapBefore(start) && fixes[start - 1].movement == "vehicle") start--
@@ -127,7 +147,23 @@ object ParkingRule {
             if (kmh >= p.restKmh) break
             rest--
         }
-        if ((fixes[w].t - fixes[rest].t) / 1000 > p.walkWithinS) return null
+        // MV3: the end of the drive is the first walking point after L, or the first stopped point that has lasted [stoppedConfirmS] since the rest.
+        var end = -1
+        var k = l + 1
+        while (k < n) {
+            val mv = fixes[k].movement
+            if (mv == "walking") { end = k; break }
+            if (mv == "stopped" && p.stoppedConfirmS > 0 && (fixes[k].t - fixes[rest].t) / 1000 >= p.stoppedConfirmS) { end = k; break }
+            if (mv == "vehicle") break
+            k++
+        }
+        if (end < 0) return null
+        for (g in l + 1..end) if (gapBefore(g)) return null
+        if (fixes[end].movement == "walking") {
+            val near = Geo.distanceM(fixes[rest].lat, fixes[rest].lon, fixes[end].lat, fixes[end].lon) < p.nearM
+            val within = if (near) maxOf(p.walkWithinS, p.walkNearS) else p.walkWithinS
+            if ((fixes[end].t - fixes[rest].t) / 1000 > within) return null
+        }
         for (k in rest..l) {
             val f = fixes[k]
             if (f.acc <= p.goodAccM) return ParkingRecord(fixes[rest].t, f.lat, f.lon, f.acc, fixes[start].t, false)
@@ -135,11 +171,7 @@ object ParkingRule {
         return null
     }
 
-    private fun firstWalkAfter(fixes: List<Fix>, l: Int): Int {
-        var k = l + 1
-        while (k < fixes.size && fixes[k].movement != "walking") k++
-        return if (k < fixes.size) k else -1
-    }
+    private val SOFT_GAPS = setOf("timer_late", "service_overdue", "alarm_late")
 
     /** The record of a manual mark: the place the owner chose, the time of the mark. */
     /**

@@ -17,6 +17,13 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 - **The newest continuous GPS speed is preferred** over the cycle's own fused fix when it has no speed.
 - **Two good slow readings shorten the delay.** Two good GPS readings under 0.5 m/s in a row shorten the downgrade from 5 minutes to 2 minutes (Advanced settings, Reset restores them). A red light of 2 minutes or more can now end the vehicle state; the next fast reading brings it back through the quick check of MV1.
 
+### Parking is found after a wait, a late timer or a missed walk (MV3)
+- **A late timer no longer cancels a parking.** A recording gap labelled "timer late", "service overdue" or "alarm late" between the end of the drive and the walk is ignored by the parking rule when the points around it are at most 10 minutes apart; and a cycle that ran late is no longer flagged at all when the fixes stored in between (the continuous GPS of a ride) are less than 2 minutes apart. Real holes (location off, phone restarted, no fix) still prevent a parking.
+- **Waiting in the car is allowed.** When the walk starts within 150 m of where the car stopped, it may follow by up to an hour (before: 10 minutes).
+- **A long still stop is a parking too.** A "stopped" state lasting 3 minutes after the car came to rest records the parking without waiting for a walk.
+- **The detection is retried.** It runs at the first ACCEPTED walking point (not on whatever fix the state change happened on), or after the 3 minute stop, and a few times at most.
+- **Replay of the owner's beta export (counts only):** 0 parking records before, 2 for the two rides of 14 December (rest points 08:31 and 18:48) now.
+
 ## 0.1.0-beta32 (vs 0.1.0-beta31) (vs 0.1.0-beta31; dev build 0.1.0-beta31-dev8)
 
 ### Owner decisions of 2026-12-13 (OD-1, OD-2, OD-3; dev build 0.1.0-beta31-dev8)

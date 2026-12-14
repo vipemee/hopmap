@@ -101,6 +101,11 @@
     <string name="set_mv_slow_fixes">Slow readings in a row that shorten the downgrade delay</string>
     <string name="set_mv_slow_window">Those readings must come within (s)</string>
     <string name="set_mv_fast_downgrade">Downgrade delay after slow readings (s, 0 = keep the normal delay)</string>
+    <string name="set_mv_park_near_s">Parking: a walk that starts within 150 m of the rest point may follow it by up to (s)</string>
+    <string name="set_mv_park_near_m">Parking: that distance counts as near (m)</string>
+    <string name="set_mv_dense_gap">A late timer is no recording gap when the stored fixes are at most this far apart (s)</string>
+    <string name="set_mv_park_soft_gap">Parking: a late timer between the drive and the walk is no gap when the points are at most this far apart (s)</string>
+    <string name="set_mv_park_stopped">Parking: a still stop this long after the car came to rest also ends the drive (s, 0 = only a walk)</string>
     <string name="set_parking_median">Parking: drive median speed at least (km/h, 0 = off)</string>
     <string name="set_net_backoff">Wait after connection errors, minutes (comma list, empty = 1,2,5,15)</string>
     <string name="set_motion_cooldown">Motion trigger: at most one early cycle per (s)</string>

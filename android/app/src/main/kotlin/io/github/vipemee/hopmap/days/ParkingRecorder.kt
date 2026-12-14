@@ -17,22 +17,24 @@ object ParkingRecorder {
      * Called by the location service when the movement state becomes "walking". Reads the recent filtered trace,
      * applies the rule and stores a new record when there is one. Counts only in the log, never coordinates.
      */
-    fun onWalking(context: Context, nowMs: Long = System.currentTimeMillis()) {
+    fun onWalking(context: Context, nowMs: Long = System.currentTimeMillis()): Boolean {
         try {
             val p = SecureStore.loadParkingParams(context)
             val store = SecureStore.parkingStore(context)
             val rows = store.loadTraceRowsBetween(TraceStore.KIND_FILTERED, nowMs - p.lookbackMin * 60_000L, nowMs + 60_000L)
             val fixes = rows.mapNotNull { FixParser.parse(it) }.sortedBy { it.t }
             val rec = ParkingRule.find(fixes, p)
-            if (rec == null) { LogFile.log(TAG, "no parking from ${fixes.size} points"); return }
-            if (rec.at <= SecureStore.loadParkingLastAt(context)) return // already recorded (or forgotten)
+            if (rec == null) { LogFile.log(TAG, "no parking from ${fixes.size} points"); return false }
+            if (rec.at <= SecureStore.loadParkingLastAt(context)) return true // already recorded (or forgotten): nothing more to look for
             store.saveParking(rec.at, rec.toJson(), p.keep)
             SecureStore.saveParkingLastAt(context, rec.at)
             SecureStore.logEvent(context, "parking_recorded", "")
             io.github.vipemee.hopmap.sync.DaysUploadRunner.markDirty(context)
             LogFile.log(TAG, "parking recorded from ${fixes.size} points")
+            return true
         } catch (e: Exception) {
             LogFile.log(TAG, "detection failed: ${e.message}")
+            return false
         }
     }
 

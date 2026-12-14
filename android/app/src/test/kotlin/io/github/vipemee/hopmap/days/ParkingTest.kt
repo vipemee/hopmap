@@ -69,9 +69,11 @@ class ParkingTest {
         s.move(20, 50.0, "vehicle")
         s.move(15, 0.0, "vehicle") // 15 minutes at rest: beyond the 10 minutes of the setting
         s.move(3, 4.5, "walking")
-        assertNull(ParkingRule.find(s.fixes, p))
+        // MV3: the walk starts at the car (within 150 m): up to an hour is allowed; the old 10 minutes still apply with the near rule off.
+        assertNotNull(ParkingRule.find(s.fixes, p))
+        assertNull(ParkingRule.find(s.fixes, ParkingParams(walkNearS = 0)))
         // The same trace with a longer allowance (it is a setting).
-        assertNotNull(ParkingRule.find(s.fixes, ParkingParams(walkWithinS = 1200)))
+        assertNotNull(ParkingRule.find(s.fixes, ParkingParams(walkNearS = 0, walkWithinS = 1200)))
     }
 
     @Test
