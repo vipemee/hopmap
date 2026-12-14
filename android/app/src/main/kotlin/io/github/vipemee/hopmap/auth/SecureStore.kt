@@ -398,6 +398,25 @@ object SecureStore {
         emptyMap()
     }
 
+    /** U7-2: the look (index in AnimalStyles, 0..7) the owner chose for this phone; 0 (the frog) until chosen. Stored on the phone only. */
+    fun loadOwnStyle(context: Context): Int = try { prefs(context).getInt("own_style", 0).takeIf { it in 0..7 } ?: 0 } catch (e: Exception) { 0 }
+
+    fun saveOwnStyle(context: Context, index: Int) { prefs(context).edit().putInt("own_style", index.coerceIn(0, 7)).apply() }
+
+    /**
+     * U7-3: when this phone joined [groupId] (epoch ms), sent as `hopmap_joined`. A group joined before this version has no record:
+     * the first call stores "now", so the order of such members follows the first launch of this version (stated in the contract).
+     */
+    fun loadGroupJoinedAt(context: Context, groupId: String): Long {
+        val key = "group_joined_at_" + groupId.lowercase()
+        val p = prefs(context)
+        val v = p.getLong(key, 0L)
+        if (v > 0L) return v
+        val now = System.currentTimeMillis()
+        p.edit().putLong(key, now).apply()
+        return now
+    }
+
     /** Devices hidden from a group's map through the "Phones and people" panel. */
     fun loadHiddenDevices(context: Context, groupId: String): Set<String> =
         prefs(context).getStringSet("hidden_devices_" + groupId.lowercase(), emptySet())?.toSet() ?: emptySet()
@@ -2098,7 +2117,7 @@ object SecureStore {
         try {
             // U7-1: the animal table and the hidden phones of the group go with it; the "no group" table is never fed from a group.
             loadGroupSession(context)?.groupId?.lowercase()?.let { g ->
-                prefs(context).edit().remove("member_styles_$g").remove("hidden_devices_$g").apply()
+                prefs(context).edit().also { ed -> io.github.vipemee.hopmap.ui.StyleKeys.purgeKeys(g).forEach { ed.remove(it) }; ed.remove("group_joined_at_$g") }.apply()
             }
             prefs(context).edit()
                 .remove(KEY_GROUP_SERVER)

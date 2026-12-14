@@ -107,6 +107,7 @@ class MapActivity : AppCompatActivity() {
     private var ownSnippetBase = ""
     private var ownStatusText: String? = null
     private var ownStatusBadge = false
+    private var drawnOwnStyle = -1
 
     /** One line of the "Phones and people" panel: a device shown (or hidden) on the map. */
     private data class DeviceRow(val key: String, val styleIdx: Int, val ll: LatLng, val ts: Long, val label: String)
@@ -710,6 +711,7 @@ class MapActivity : AppCompatActivity() {
         JournalBar.bind(this, binding.bottomBar, R.id.nav_map)
         stepsChip.start()
         refreshCarButton()
+        if (!traceMode && lastPoints.length() > 0 && SecureStore.loadOwnStyle(this) != drawnOwnStyle) drawPoints(lastPoints) // U7-2: a new choice in Settings shows at once
         if (::mapView.isInitialized) mapView.onResume()
         // Join pending admin approval: HomeActivity resumes it and will open
         // the map as soon as the Welcome arrives. SecureStore reads off the main thread.
@@ -1687,9 +1689,25 @@ class MapActivity : AppCompatActivity() {
             deviceRows.clear()
             hiddenDevices = SecureStore.loadHiddenDevices(this, gid)
             val density = resources.displayMetrics.density
+            // U7-2/U7-3: my own choice, and in a group the wishes of the others with the "joined first keeps it" rule.
+            val solo = gid.isEmpty()
+            val ownChoice = SecureStore.loadOwnStyle(this)
+            drawnOwnStyle = ownChoice
+            val resolved: Map<String, Int> = if (solo) emptyMap() else {
+                val entries = LinkedHashMap<String, StyleAssignment.Entry>()
+                for ((userKey, i) in newestByUser.entries.sortedBy { it.value }) {
+                    val sk = StyleKeys.styleKeyOf(userKey)
+                    if (sk in entries) continue
+                    val props = points.getJSONObject(i).optJSONObject("properties")
+                    entries[sk] = if (sk == StyleKeys.SELF) StyleAssignment.Entry(sk, ownChoice, SecureStore.loadGroupJoinedAt(this, gid))
+                    else StyleAssignment.Entry(sk, StyleAssignment.desiredOf(props, AnimalStyles.STYLES.size), StyleAssignment.joinedOf(props))
+                }
+                StyleAssignment.resolve(entries.values.toList(), styles, AnimalStyles.STYLES.size)
+            }
             for ((userKey, i) in newestByUser.entries.sortedBy { it.value }) {
                 val styleKey = StyleKeys.styleKeyOf(userKey)
-                val styleIdx = StyleKeys.styleFor(styleKey, styles, gid.isEmpty(), AnimalStyles.STYLES.size)
+                val styleIdx = if (solo) StyleKeys.styleFor(styleKey, styles, true, AnimalStyles.STYLES.size, ownChoice)
+                else resolved[styleKey] ?: StyleKeys.styleFor(styleKey, styles, false, AnimalStyles.STYLES.size)
                 if (styles[styleKey] != styleIdx) {
                     styles[styleKey] = styleIdx
                     stylesChanged = true

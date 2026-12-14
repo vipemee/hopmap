@@ -11,6 +11,10 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 - **The "Someone is watching" chip stays on the map**: being watched is never hidden behind a touch.
 - Contract: new optional field `lastFixSrc` in the status, new sentence rows in docs/STATUS-REPORT.md.
 
+### My icon: choose your look, shared with the group (U7-2 to U7-5)
+- **Settings > My icon** shows the eight looks as drawn on the map (name, silhouette and colour); the current one is marked with a word, the ones already used in your group are greyed with a note. The choice is stored on the phone and applies at once to your marker and the lists; in solo mode too.
+- **The group sees it.** The chosen look travels as a small optional property of your position (`hopmap_style`, with `hopmap_joined`); old apps ignore it and keep their automatic look. If two people choose the same look, the member who joined first keeps it; the other keeps the choice on their own phone but everyone, including that phone, draws them with the first free look. Documented in docs/STATUS-REPORT.md section 10.
+
 ## 0.1.0-beta33 (vs 0.1.0-beta32) (branch mv-fixes, dev builds 0.1.0-beta32-devN)
 
 ### Vehicle detection catches bikes and trains sooner (MV1)

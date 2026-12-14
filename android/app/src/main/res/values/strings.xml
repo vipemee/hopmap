@@ -467,6 +467,12 @@
     <string name="status_probably_still">Probably here, still since %1$s; last check %2$s.</string>
     <string name="status_probably_moving">Probably moving; last check %1$s.</string>
     <string name="map_warning_prefix">Warning:</string>
+    <string name="set_my_icon">My icon</string>
+    <string name="set_my_icon_row">My icon: %1$s (tap to change)</string>
+    <string name="my_icon_current">current</string>
+    <string name="my_icon_taken">already used in your group</string>
+    <string name="my_icon_note">Greyed icons are already used by someone in your group. If two people choose the same one, the member who joined the group first keeps it.</string>
+    <string name="my_icon_not_granted">Your choice is already taken in the group: the others see you as %1$s. Your choice is kept on this phone.</string>
     <string name="map_description">Map. %1$s</string>
     <string name="map_description_warning">Map. Warning: %1$s</string>
     <string name="status_night_quiet">Here, still since %1$s (night mode, checked %2$s).</string>

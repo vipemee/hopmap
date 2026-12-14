@@ -20,9 +20,12 @@ object StyleKeys {
     fun styleKeyOf(userKey: String): String = if (userKey.startsWith("pt:")) "pt" else userKey
 
     /** The style index for [styleKey]: the stored one, but my own phone in SOLO mode is always 0; else the first free one. */
-    fun styleFor(styleKey: String, stored: Map<String, Int>, solo: Boolean, count: Int): Int {
-        if (styleKey == SELF && (solo || stored[styleKey] == null)) return 0
+    fun styleFor(styleKey: String, stored: Map<String, Int>, solo: Boolean, count: Int, ownChoice: Int = 0): Int {
+        if (styleKey == SELF && (solo || stored[styleKey] == null)) return ownChoice
         stored[styleKey]?.let { return it }
         return (0 until count).firstOrNull { it !in stored.values } ?: (stored.size % count)
     }
+
+    /** U7-5: the stored keys that belong to ONE group (its style table and its hidden phones); the own choice is not among them. */
+    fun purgeKeys(groupId: String): List<String> = listOf("member_styles_" + groupId.lowercase(), "hidden_devices_" + groupId.lowercase())
 }

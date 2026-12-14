@@ -104,7 +104,7 @@ class GroupSync(
             val root = session.webdavBase
             // Stamp the publisher's account hash so receivers can show one dot per user
             // even when several devices (per-device memberIds) publish under one account.
-            val stampedCurrent = stampLoginHash(currentGeojson)
+            val stampedCurrent = stampLoginHash(context, currentGeojson)
             // Local cache of our own position/trace in plaintext: after an MLS state restore,
             // we can no longer decrypt our own blobs (transient sentKeys on the lib side).
             SecureStore.saveOwnLastPosition(context, stampedCurrent)
@@ -152,7 +152,7 @@ class GroupSync(
         if (!SecureStore.isGroupSharingEnabled(context, session.groupId)) return
         PublishSerializer.lock.lock()
         try {
-            val stamped = StatusPublisher.stampStatus(context, stampLoginHash(current)) // F10: optional hopmap_status property
+            val stamped = StatusPublisher.stampStatus(context, stampLoginHash(context, current)) // F10: optional hopmap_status property
             val blob = engine.encryptApplicationMessage(
                 io.github.vipemee.hopmap.util.Padding.padJson(stamped, SecureStore.loadPadBucketPosition(context)).toByteArray(Charsets.UTF_8),
             )
@@ -198,12 +198,15 @@ class GroupSync(
     }
 
     /** Adds the publisher's sha256(login) as a private property, so one user's several devices dedupe to one dot. */
-    private fun stampLoginHash(geojson: String): String {
+    private fun stampLoginHash(context: Context, geojson: String): String {
         val login = (creds as? DavCredentials.Account)?.login ?: return geojson
         return try {
             val o = JSONObject(geojson)
             val p = o.optJSONObject("properties") ?: JSONObject().also { o.put("properties", it) }
             p.put("_login_hash", io.github.vipemee.hopmap.mls.GroupRepository.memberHash(session.groupId, login))
+            // U7-3: the look this phone wants and when it joined (optional properties, ignored by old apps and readers).
+            p.put(io.github.vipemee.hopmap.ui.StyleAssignment.PROP_STYLE, SecureStore.loadOwnStyle(context))
+            p.put(io.github.vipemee.hopmap.ui.StyleAssignment.PROP_JOINED, SecureStore.loadGroupJoinedAt(context, session.groupId))
             o.toString()
         } catch (e: Exception) {
             geojson

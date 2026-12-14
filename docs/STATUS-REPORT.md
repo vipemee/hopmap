@@ -186,6 +186,26 @@ Fresh or late: fresh = "Here, still since HH:MM (checked HH:MM, GPS)."; late (pa
 = "Probably here, still since HH:MM; last check HH:MM." The own phone judges late against its own next check
 plus the slack of section 3.
 
+## 10. Optional look of a phone in a group: `hopmap_style` and `hopmap_joined` (U7-3, V-U2)
+
+The position GeoJSON feature of a group (inside the MLS-encrypted `pos/<memberId>.bin`) already carries private properties
+next to the coordinates: `_login_hash` (sha256 of the account login with the group id, so one person's phones
+are told apart from other people), `hopmap_status` (section 6) and now two more. All are optional; an old app or a reader that
+does not know them ignores them and keeps its automatic assignment of the eight looks.
+
+| Property | Meaning |
+|---|---|
+| `hopmap_style` | integer 0..7: the look the owner chose in "My icon", an index in the table of eight looks (0 frog, 1 toad, 2 tadpole, 3 tree frog, 4 red frog, 5 teal toad, 6 pink tadpole, 7 slate tree frog; silhouette AND colour differ, which is the colour-blind rule). A value outside 0..7 or not a number = no wish. |
+| `hopmap_joined` | epoch milliseconds: when this phone joined the group (the creator: when it created it). Used only to order members for the clash rule. A phone that joined before the property existed has no record and sends the moment of its first stamp with the new version (later than the truth). |
+
+Clash rule (the same for every reader, from the payload alone): order the phones that appear on the map by `hopmap_joined`
+ascending (absent = last), ties by phone key. Walk that order; a wish is granted when no earlier phone has it. Phones without a wish, and the
+losers of a clash, keep the style the reader stored for them when it is still free, else take the first free style (all eight used: a style is
+reused). So the member who joined first keeps the style; the other keeps their choice on their own phone, but every reader draws them with
+another style, and the phone itself draws its own marker with the style the others see (two identical markers never appear on one screen).
+The phone's picker greys the looks used by other phones in the group and says so. Solo mode (no group) sends nothing: the own marker uses the
+chosen look locally. The viewer: draw `hopmap_style` when present and granted by the rule, keep its automatic assignment otherwise.
+
 ## 8. What the viewer agent must do (summary)
 
 1. Read `status.sealed` with a conditional GET, open it (WATCH-REQUEST.md section 2.1), keep the highest `seq`.

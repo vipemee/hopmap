@@ -636,6 +636,21 @@ class SettingsActivity : AppCompatActivity() {
             adv.addView(tv)
             adv.addView(et)
         }
+        // U7-2: My icon (not in Advanced): the current look is drawn at the left of the row.
+        container.addView(android.widget.TextView(this).apply {
+            textSize = 14f; minimumHeight = (48 * resources.displayMetrics.density).toInt()
+            gravity = android.view.Gravity.CENTER_VERTICAL; isClickable = true; isFocusable = true
+            compoundDrawablePadding = (8 * resources.displayMetrics.density).toInt()
+            fun refresh() {
+                val i = SecureStore.loadOwnStyle(this@SettingsActivity)
+                text = getString(R.string.set_my_icon_row, AnimalStyles.style(i).name)
+                setCompoundDrawablesRelativeWithIntrinsicBounds(
+                    android.graphics.drawable.BitmapDrawable(resources, AnimalStyles.bitmap(i, resources.displayMetrics.density * 0.9f)), null, null, null,
+                )
+            }
+            refresh()
+            setOnClickListener { MyIconDialog.show(this@SettingsActivity) { refresh() } }
+        })
         // A1-12: fixed upload schedule (privacy of movement timing vs. delay).
         container.addView(com.google.android.material.materialswitch.MaterialSwitch(this).apply {
             text = getString(R.string.set_fixed_upload)
