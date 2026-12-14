@@ -478,6 +478,14 @@ Owner: "the notification occurs too often; it should be displayed only when re-a
 - [x] (od2 branch, dev8; CLARIFIED by the owner: group never gets the level, the solo status of the own viewer keeps it; tests only) OD-2. Never share the battery level with the group: remove it from the group payload and from the status sentences sent to members (check docs/STATUS-REPORT.md and say what stays for the owner's own solo status); remove any related setting or switch, migrate stored values, tests, WHATSNEW.
 - [x] (od2 branch, dev8, phone side; tests only, viewer mirrors itself) OD-3. No 'Not recorded' rows anywhere (phone Days timeline and viewer): a silent period is simply not drawn as a row; the gap reason stays available in the trace view, the find-a-moment answer and the status sentence; keep the stored gap flags in the data (contract unchanged); update docs/DAYS-UX.md, tests, WHATSNEW; the viewer mirrors.
 - [ ] OD-4. Viewer: Days tab opens on the calendar (default), list one click away; dot sizes stay four steps; keep the phone's gap wording.
+## ST1. Status text only on touch, warning badge, "Here / Probably here" (owner decisions 2026-12-14)
+- [ ] ST1-1. The status sentence (still, moving, next check) leaves the always-visible map line and appears ONLY in the popup of the marker the owner touches (phone and, in the viewer, V-ST1). The wording of the sentences stays (docs/STATUS-REPORT.md).
+- [ ] ST1-2. A PROBLEM (no network, no GPS, uploads failing, location off, permission missing, recording off, overdue, battery saver) shows a small warning badge on the marker, visible without touching; the full sentence stays in the popup. No banner.
+- [ ] ST1-3. Wording: "Here, still since HH:MM (checked HH:MM, GPS)." when the last check is within the expected interval; "Probably here, still since HH:MM; last check HH:MM." only when the check is late; the position source (GPS, network, fused) is shown in the popup. Update docs/STATUS-REPORT.md sentence rows, strings, tests; the viewer mirrors (V-ST1) with the same rule (late = past the announced next-news time).
+- [ ] ST1-4. Tests: fresh vs late sentence, badge only for problem codes, nothing always-visible for normal status, TalkBack text of the badge; device check with a UI dump.
+
+## Owner decisions 2026-12-14 (manager)
+- q5 no push (checking every 5 minutes stays). q11 default data mode Full. q12 battery and data modes = two separate choices on one Modes screen (Priority 3, M1-M3). q10 (default battery preset) stays open until the day-long battery measurement. U7-2..U7-5 (My icon picker shared with the group) are in the next batch.
 ---
 
 # PRIORITY 3 (LATER, not started) - Use modes: battery, free fixes from other apps, data (owner idea 2026-12-12)
