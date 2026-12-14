@@ -69,9 +69,9 @@ class StatusReportTest {
     @Test fun stillOvernightAsDeclaredIsProbablyHereNotStale() {
         val s = status(t0 + 6 * 60 * min, declared = 30 * min) // checked at "04:30"
         val sent = StatusSentence.compose(s, t0 + 6 * 60 * min + 40 * min) // read 40 minutes later: inside the slack
-        assertEquals("status_still", sent.key)
+        assertEquals("status_here_still_nosrc", sent.key)
         assertEquals(Kind.ANNOUNCED, sent.kind)
-        assertEquals(3, sent.args.size)
+        assertEquals(2, sent.args.size)
     }
 
     @Test fun silenceBeyondThePromiseOfAMovingPhoneIsOverdueAndNeverAPosition() {
@@ -83,9 +83,9 @@ class StatusReportTest {
         assertEquals("vehicle", (late.args[2] as StatusSentence.Arg.Text).s)
     }
 
-    @Test fun anOverdueStillPhoneSaysLastKnownStillAtThisPlace() {
+    @Test fun aLateStillPhoneSaysProbablyHereWithTheLastCheck() {
         val s = status(t0, declared = 30 * min)
-        assertEquals("status_overdue_still", StatusSentence.compose(s, t0 + 5 * 60 * min).key)
+        assertEquals("status_probably_still", StatusSentence.compose(s, t0 + 5 * 60 * min).key)
     }
 
     @Test fun locationSwitchedOffIsAReportedProblemEvenWhenOverdue() {
@@ -111,30 +111,69 @@ class StatusReportTest {
         assertEquals("status_unknown_old_phone", StatusSentence.unknownOldPhone(t0).key)
     }
 
-    @Test fun theOwnScreenSaysProbablyHereStillSinceWithTheNextCheck() {
-        val s = status(t0 + 60 * min)
-        val sent = StatusSentence.compose(s, t0 + 60 * min, own = true, nextCheckMs = t0 + 75 * min)
-        assertEquals("status_own_still", sent.key)
-        assertEquals(15L, (sent.args[1] as StatusSentence.Arg.Num).n)
+    @Test fun theOwnScreenSaysHereStillWhenFreshAndProbablyHereWhenTheCheckIsLate() {
+        val s = status(t0 + 60 * min, declared = 5 * min) // slack = max(2 min, 75 %) = 3 min 45 s
+        val fresh = StatusSentence.compose(s, t0 + 60 * min, own = true, nextCheckMs = t0 + 65 * min, checkedMs = t0 + 59 * min)
+        assertEquals("status_here_still_nosrc", fresh.key)
+        assertEquals(Kind.ANNOUNCED, fresh.kind)
+        assertEquals(t0 + 59 * min, (fresh.args[1] as StatusSentence.Arg.Time).ms)
+        // Past the announced check but inside the slack: still fresh.
+        assertEquals(Kind.ANNOUNCED, StatusSentence.compose(s, t0 + 68 * min, own = true, nextCheckMs = t0 + 65 * min, checkedMs = t0 + 60 * min).kind)
+        // Past the announced check plus the slack: late.
+        val late = StatusSentence.compose(s, t0 + 70 * min, own = true, nextCheckMs = t0 + 65 * min, checkedMs = t0 + 60 * min)
+        assertEquals("status_probably_still", late.key)
+        assertEquals(Kind.OVERDUE, late.kind)
+        assertEquals(t0 + 60 * min, (late.args[1] as StatusSentence.Arg.Time).ms)
+        // Unknown next check (0): never late.
+        assertEquals(Kind.ANNOUNCED, StatusSentence.compose(s, t0 + 600 * min, own = true).kind)
         val moving = StatusSentence.compose(status(t0, state = "walking", reason = StatusReport.NONE), t0, own = true, nextCheckMs = t0 + 20_000L)
         assertEquals("status_own_moving", moving.key)
-        assertNotNull(moving)
+        assertEquals("status_probably_moving", StatusSentence.compose(status(t0, state = "walking", reason = StatusReport.NONE, declared = 5 * min), t0 + 60 * min, own = true, nextCheckMs = t0 + 5 * min).key)
     }
 
-    @Test fun theOwnScreenNeverSaysAboutZeroMinutes() {
-        val s = status(t0 + 60 * min)
-        for (left in listOf(-5 * min, 0L, 1L, 30_000L, 59_999L)) {
-            val sent = StatusSentence.compose(s, t0 + 60 * min, own = true, nextCheckMs = t0 + 60 * min + left)
-            assertEquals("status_own_still_now", sent.key)
-            assertEquals(1, sent.args.size)
+    @Test fun theSourceOfThePositionIsNamedWhenKnown() {
+        val s = status(t0, declared = 5 * min)
+        val withSrc = StatusSentence.compose(s, t0, providerHint = "gps")
+        assertEquals("status_here_still", withSrc.key)
+        assertEquals("GPS", (withSrc.args[2] as StatusSentence.Arg.Text).s)
+        assertEquals("network", (StatusSentence.compose(s, t0, providerHint = "network").args[2] as StatusSentence.Arg.Text).s)
+        assertEquals("fused", (StatusSentence.compose(s, t0, providerHint = "fused").args[2] as StatusSentence.Arg.Text).s)
+        assertEquals("an unknown provider is left out", "status_here_still_nosrc", StatusSentence.compose(s, t0, providerHint = "mystery").key)
+        assertEquals("status_here_still_nosrc", StatusSentence.compose(s, t0).key)
+        // The field of the status itself wins over the hint and survives the JSON round trip; old statuses have none.
+        val back = StatusReport.fromJson(StatusReport.toJson(statusWithSrc(t0, "gps")))!!
+        assertEquals("gps", back.lastFixSrc)
+        assertEquals("GPS", (StatusSentence.compose(back, t0, providerHint = "network").args[2] as StatusSentence.Arg.Text).s)
+        assertNull(StatusReport.fromJson(StatusReport.toJson(status(t0)))!!.lastFixSrc)
+    }
+
+    @Test fun aReaderCallsItLateOnlyPastTheAnnouncedNextNewsTime() {
+        val s = status(t0, declared = 5 * min)
+        assertEquals("status_here_still_nosrc", StatusSentence.compose(s, s.nextNewsBy).key)
+        val late = StatusSentence.compose(s, s.nextNewsBy + 1)
+        assertEquals("status_probably_still", late.key)
+        assertEquals(Kind.OVERDUE, late.kind)
+        assertEquals(t0, (late.args[0] as StatusSentence.Arg.Time).ms)
+        assertEquals(t0, (late.args[1] as StatusSentence.Arg.Time).ms)
+    }
+
+    @Test fun theBadgeAppearsOnlyForProblemsAndLateStatuses() {
+        val problems = listOf(
+            StatusReport.NO_NETWORK, StatusReport.NO_GPS_FIX, StatusReport.UPLOAD_FAILING, StatusReport.LOCATION_OFF,
+            StatusReport.PERMISSION_MISSING, StatusReport.RECORDING_DISABLED, StatusReport.BATTERY_SAVER, StatusReport.LAST_GASP,
+        )
+        for (r in problems) assertTrue("badge for $r", StatusSentence.needsBadge(StatusSentence.compose(status(t0, reason = r, declared = 5 * min), t0 + min)))
+        assertTrue("badge when overdue", StatusSentence.needsBadge(StatusSentence.compose(status(t0, declared = 5 * min), t0 + 60 * min)))
+        for (r in listOf(StatusReport.STILL, StatusReport.NIGHT_QUIET, StatusReport.NONE)) {
+            assertFalse("no badge for $r", StatusSentence.needsBadge(StatusSentence.compose(status(t0, reason = r, declared = 5 * min), t0 + min)))
         }
-        val one = StatusSentence.compose(s, t0 + 60 * min, own = true, nextCheckMs = t0 + 61 * min)
-        assertEquals("status_own_still", one.key)
-        assertEquals(1L, (one.args[1] as StatusSentence.Arg.Num).n)
-        val due = StatusSentence.compose(status(t0, state = "walking", reason = StatusReport.NONE), t0, own = true, nextCheckMs = t0 - 5_000L)
-        assertEquals("status_own_moving_now", due.key)
-        val two = StatusSentence.compose(status(t0, state = "walking", reason = StatusReport.NONE), t0, own = true, nextCheckMs = t0 + 1_200L)
-        assertEquals(2L, (two.args[0] as StatusSentence.Arg.Num).n)
+        assertFalse("no badge while moving", StatusSentence.needsBadge(StatusSentence.compose(status(t0, state = "walking", reason = StatusReport.NONE, declared = 5 * min), t0 + min)))
+        assertFalse("no badge on the own screen", StatusSentence.needsBadge(StatusSentence.compose(status(t0, declared = 5 * min), t0, own = true, nextCheckMs = t0 + 5 * min)))
+    }
+
+    private fun statusWithSrc(at: Long, src: String): StatusReport.Status {
+        val b = status(at, declared = 5 * min)
+        return StatusReport.Status(b.seq, b.at, b.app, b.state, b.stillSince, b.lastFixAt, b.lastFixAccM, b.declaredMs, b.nextNewsBy, b.mode, b.reason, b.reasonSince, b.gasp, b.watch, b.fix, b.battery, b.detail, src)
     }
 
     // ---- OD-2 (clarified): the battery level never reaches a group; the owner's own solo status keeps it ----

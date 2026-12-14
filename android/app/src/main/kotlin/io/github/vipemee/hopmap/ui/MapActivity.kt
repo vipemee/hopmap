@@ -102,6 +102,12 @@ class MapActivity : AppCompatActivity() {
     private var map: MapLibreMap? = null
     private val markers = mutableListOf<Marker>()
 
+    /** ST1: the status of THIS phone, shown only in the popup of its own marker (and as a badge when it is a problem). */
+    private var ownMarker: Marker? = null
+    private var ownSnippetBase = ""
+    private var ownStatusText: String? = null
+    private var ownStatusBadge = false
+
     /** One line of the "Phones and people" panel: a device shown (or hidden) on the map. */
     private data class DeviceRow(val key: String, val styleIdx: Int, val ll: LatLng, val ts: Long, val label: String)
     private val deviceRows = mutableListOf<DeviceRow>()
@@ -776,25 +782,45 @@ class MapActivity : AppCompatActivity() {
         }
     }
 
-    /** F10 + F6: the sentence about this phone ("Probably here, still since 02:10; next check in about 15 min") and the watch banner. */
+    /**
+     * F10 + F6 + ST1: computes the sentence about this phone (it is NOT shown on the map any more: only in the popup of the own
+     * marker, plus a warning badge on it for a problem) and keeps the "someone is watching" chip, which stays visible on purpose.
+     */
     private suspend fun updateStatusLine() {
         try {
             val now = System.currentTimeMillis()
             val st = io.github.vipemee.hopmap.sync.StatusPublisher.build(this, now)
-            val sentence = io.github.vipemee.hopmap.sync.StatusSentence.compose(st, now, own = true, nextCheckMs = SecureStore.loadNextFixDueTs(this))
-            val lines = ArrayList<String>()
-            lines += renderSentence(sentence)
+            val sentence = io.github.vipemee.hopmap.sync.StatusSentence.compose(
+                st, now, own = true, nextCheckMs = SecureStore.loadNextFixDueTs(this), checkedMs = SecureStore.loadLastCycleTs(this),
+            )
+            val text = renderSentence(sentence)
+            val badge = io.github.vipemee.hopmap.sync.StatusSentence.needsBadge(sentence)
             val ws = io.github.vipemee.hopmap.sync.WatchMode.state(this)
-            if (io.github.vipemee.hopmap.sync.WatchMode.active(this, now)) {
-                lines += getString(R.string.watch_banner, (SecureStore.loadWatchFixIntervalMs(this) / 1000).toInt(), formatClock(ws.leaseUntil))
-            }
+            val banner = if (io.github.vipemee.hopmap.sync.WatchMode.active(this, now)) {
+                getString(R.string.watch_banner, (SecureStore.loadWatchFixIntervalMs(this) / 1000).toInt(), formatClock(ws.leaseUntil))
+            } else null
             withContext(Dispatchers.Main) {
-                binding.tvStatusLine.text = lines.joinToString("\n")
-                binding.tvStatusLine.visibility = if (traceMode) android.view.View.GONE else android.view.View.VISIBLE
+                val badgeChanged = badge != ownStatusBadge
+                ownStatusText = text
+                ownStatusBadge = badge
+                // Only the transparency chip stays on the map; the status sentence does not.
+                binding.tvStatusLine.text = banner ?: ""
+                binding.tvStatusLine.visibility = if (banner != null && !traceMode) android.view.View.VISIBLE else android.view.View.GONE
+                // TalkBack cannot reach markers: the map itself carries the sentence.
+                binding.mapContainer.contentDescription = getString(if (badge) R.string.map_description_warning else R.string.map_description, text)
+                if (badgeChanged && !traceMode && lastPoints.length() > 0) drawPoints(lastPoints) // the badge is part of the icon
+                else ownMarker?.let { it.snippet = ownSnippetBase + "\n" + (if (badge) getString(R.string.map_warning_prefix) + " " else "") + text }
             }
         } catch (e: Exception) {
             LogFile.log(TAG, "status line: ${LogFile.brief(e)}")
         }
+    }
+
+    /** ST1: the sentence of a group member from the `hopmap_status` of its position (the same rule as the viewer), or null when it has none. */
+    private fun memberSentence(p: org.json.JSONObject?): io.github.vipemee.hopmap.sync.StatusSentence.Sentence? {
+        val o = p?.optJSONObject("hopmap_status") ?: return null
+        val st = io.github.vipemee.hopmap.sync.StatusReport.fromJson(o.toString()) ?: return null
+        return io.github.vipemee.hopmap.sync.StatusSentence.compose(st, System.currentTimeMillis(), providerHint = p.optString("provider", "").ifEmpty { null })
     }
 
     private fun formatClock(ms: Long): String =
@@ -1103,6 +1129,7 @@ class MapActivity : AppCompatActivity() {
         for (polygon in polygons) m.removePolygon(polygon)
         for (line in lines) m.removePolyline(line)
         markers.clear()
+        ownMarker = null
         polygons.clear()
         lines.clear()
         clearHeatmapLayers()
@@ -1708,9 +1735,18 @@ class MapActivity : AppCompatActivity() {
                     p.optString(io.github.vipemee.hopmap.location.PositionPolicy.PROP_LAST_FIX_TS, "").takeIf { it.isNotEmpty() }
                         ?.let { snippet.append(" · ").append(getString(R.string.map_last_fix, formatLocalTs(it))) }
                 }
+                // ST1: the status sentence only in the popup of the touched marker; a problem adds a small warning badge.
+                val isOwn = styleKey == StyleKeys.SELF
+                val memberSentence = if (isOwn) null else memberSentence(p)
+                val statusText = if (isOwn) ownStatusText else memberSentence?.let { renderSentence(it) }
+                val badge = if (isOwn) ownStatusBadge else memberSentence?.let { io.github.vipemee.hopmap.sync.StatusSentence.needsBadge(it) } == true
+                if (isOwn) ownSnippetBase = snippet.toString()
+                if (statusText != null) snippet.append("\n").append(if (badge) getString(R.string.map_warning_prefix) + " " else "").append(statusText)
                 val icon = org.maplibre.android.annotations.IconFactory.getInstance(this)
-                    .fromBitmap(AnimalStyles.bitmap(styleIdx, density * 1.4f))
-                markers.add(m.addMarker(MarkerOptions().position(ll).title(AnimalStyles.style(styleIdx).name + " · " + title).snippet(snippet.toString()).icon(icon)))
+                    .fromBitmap(AnimalStyles.bitmap(styleIdx, density * 1.4f, badge = badge))
+                val marker = m.addMarker(MarkerOptions().position(ll).title(AnimalStyles.style(styleIdx).name + " · " + title).snippet(snippet.toString()).icon(icon))
+                markers.add(marker)
+                if (isOwn) ownMarker = marker
 
                 // Heading arrow: when the fix carries a bearing, a small triangle is drawn
                 // under the pin, pointing in the direction of movement.

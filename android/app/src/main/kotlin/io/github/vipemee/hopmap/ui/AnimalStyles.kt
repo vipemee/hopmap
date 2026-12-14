@@ -44,16 +44,27 @@ object AnimalStyles {
 
     /** Marker bitmap of one style. [px] = pixels per box unit (density-aware: use ~ density * 1.3). */
     @Synchronized
-    fun bitmap(index: Int, px: Float, dimmed: Boolean = false): Bitmap {
-        val key = "${Math.floorMod(index, STYLES.size)}@${px}${if (dimmed) "d" else ""}"
+    fun bitmap(index: Int, px: Float, dimmed: Boolean = false, badge: Boolean = false): Bitmap {
+        val key = "${Math.floorMod(index, STYLES.size)}@${px}${if (dimmed) "d" else ""}${if (badge) "w" else ""}"
         cache[key]?.let { return it }
         val bmp = Bitmap.createBitmap((BOX_W * px).toInt(), (BOX_H * px).toInt(), Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         c.scale(px, px)
         c.translate(18f, 14f) // origin of the viewer's box
         draw(c, style(index), dimmed)
+        if (badge) drawWarningBadge(c)
         cache[key] = bmp
         return bmp
+    }
+
+    /** ST1-2: a small amber disc with a dark "!" in the top right corner: a shape and a mark, not a colour alone. */
+    private fun drawWarningBadge(c: Canvas) {
+        circle(c, 11f, -6.5f, 6f, Color.parseColor("#FFB300"), Color.parseColor("#3E2723"))
+        val t = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#3E2723"); textSize = 10f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+        }
+        c.drawText("!", 11f, -3.2f, t)
     }
 
     private fun fillPaint(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; this.color = color }

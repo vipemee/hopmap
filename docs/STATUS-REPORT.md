@@ -37,6 +37,7 @@ with a watch answer. Nothing changed and promise still valid: no request at all.
   "stillSince": 1796980000000,
   "lastFixAt": 1796999000000,
   "lastFixAccM": 6.5,
+  "lastFixSrc": "gps",
   "declaredMs": 1800000,
   "nextNewsBy": 1797003200000,
   "mode": "normal",
@@ -62,6 +63,7 @@ status with `v` above 1.
 | `state` | `still`, `walking`, `vehicle` (the movement state machine) or `unknown` (MV4: while there is no usable GPS fix, see `no_gps_fix`). A reader that does not know a value MUST show it as "unknown", never as movement. |
 | `stillSince` | when the state became `still` (only with `state = still`). |
 | `lastFixAt`, `lastFixAccM` | time and accuracy (m) of the last accepted fix (not its coordinates). |
+| `lastFixSrc` | optional (ST1-3): the provider of that fix, `gps`, `network` or `fused`; a reader that does not know the value or finds none omits the source from the sentence (`status_here_still_nosrc`). In a group the position's own `provider` property may serve as a fallback. |
 | `declaredMs` | the promise: "the next news within this long after `at`", the interval the phone itself plans (section 3). |
 | `nextNewsBy` | `at + declaredMs + slack`: the latest time news is expected, the slack covering what Android allows. A reader says "overdue" only after this time. |
 | `mode` | `normal`, `watched` (a watch lease is active) or `night` (night mode, F9-6, slots of 15 min). |
@@ -94,7 +96,7 @@ status with `v` above 1.
 | Code | When the phone sets it | Sentence key |
 |---|---|---|
 | `none` | normal operation | (moving, or fresh) |
-| `still` | still since `stillSince`, location works, announced quiet | `status_still` |
+| `still` | still since `stillSince`, location works, announced quiet | `status_here_still`, `status_here_still_nosrc` (late: `status_probably_still`) |
 | `night_quiet` | still and night mode is shortening the schedule | `status_night_quiet` |
 | `location_off` | the system location switch is off | `status_location_off` |
 | `no_gps_fix` | MV4: the cycles run but only coarse or non-GPS fixes arrive (3 cycles in a row by default, setting): no GPS signal. `state` is `unknown`, `reasonSince` = when the first of those cycles ran; the cycles back off to 3 minutes. Ends with the first usable fix. | `status_no_gps_fix` |
@@ -122,11 +124,13 @@ formatted by the reader (for example `02:10`, `~15 min`). Keys are the names the
 
 | Key | English text |
 |---|---|
-| `status_still` | Probably here: still since {since}. Checked {at}, next news expected by {next}. |
-| `status_night_quiet` | Probably here: night mode, still since {since}. Checked {at}, next news expected by {next}. |
+| `status_here_still` | Here, still since {since} (checked {at}, {source}). `{source}` is `GPS`, `network` or `fused`, from `lastFixSrc` (ST1-3). Used while NOT late. |
+| `status_here_still_nosrc` | Here, still since {since} (checked {at}). Same, when the source is absent or unknown (older phone). |
+| `status_probably_still` | Probably here, still since {since}; last check {at}. Used when LATE: `now > nextNewsBy` (the announced next-news time). Replaces `status_overdue_still`. |
+| `status_probably_moving` | Probably moving; last check {at}. (the phone's own screen only, when its own next check is late) |
+| `status_night_quiet` | Here, still since {since} (night mode, checked {at}). |
 | `status_moving` | Moving, updated {ago} ago. |
 | `status_overdue` | No news since {at} (expected every {every}). Last known: {laststate}. It may be in a tunnel or without network. Do not assume this is the current position. |
-| `status_overdue_still` | No news since {at} (expected every {every}). Last known: still at this place since {since}. |
 | `status_location_off` | Location is switched off on this phone since {since}. |
 | `status_permission_missing` | HopMap has no location permission on this phone since {since}. |
 | `status_recording_disabled` | Recording is switched off on this phone since {since}. |
@@ -138,9 +142,7 @@ formatted by the reader (for example `02:10`, `~15 min`). Keys are the names the
 | `status_upload_failing_refused` | Uploads have been failing since {since}: the server refused them. Positions are kept on the phone and sent when it works again. |
 | `status_last_gasp_battery_low` | Last message at {at}: battery low (about {pct} %). The phone may have switched off. |
 | `status_last_gasp_battery_low_nopct` | Last message at {at}: battery low. The phone may have switched off. (used when the status carries no battery level) |
-| `status_own_still` | Probably here, still since {since}; next check in about {minutes} min. (the phone's own screen only) |
 | `status_own_moving` | Moving; next position in about {seconds} s. (the phone's own screen only) |
-| `status_own_still_now` | Probably here, still since {since}; next check any moment. (the phone's own screen only; used instead of `status_own_still` when the next check is due in under a minute, so "about 0 min" never appears) |
 | `status_own_moving_now` | Moving; next position any moment. (the phone's own screen only; used instead of `status_own_moving` when under a second remains) |
 | `status_last_gasp_shutdown` | Last message at {at}: the phone was shutting down. |
 | `status_last_gasp_location_off` | Last message at {at}: location was switched off. |
@@ -155,9 +157,10 @@ formatted by the reader (for example `02:10`, `~15 min`). Keys are the names the
 Rules for the reader (MUST):
 
 1. The sentence is chosen by the first matching case: a status newer than the last news with a `reason` other than
-   `none`/`still`/`night_quiet`, then overdue (`now > nextNewsBy`), then `still`/`night_quiet`, then `moving`.
-2. "Overdue" always carries the do-not-assume line; the last known state (`laststate`: moving, walking, still,
-   at a speed if known) comes from the last status, never from silence.
+   `none`/`still`/`night_quiet`, then late (`now > nextNewsBy`), then `still`/`night_quiet`, then `moving`.
+2. Late: a still phone gets `status_probably_still` (it says "Probably" and the last check time); any other
+   state keeps `status_overdue` with the do-not-assume line, and the last known state (`laststate`: moving,
+   walking, at a speed if known) comes from the last status, never from silence. A late status also gets the warning badge (section 7).
 3. A phone without status (old version, no `status.sealed` / no `hopmap_status`): show `status_unknown_old_phone`
    and keep today's "last seen" behaviour. Never "phone dead".
 4. A reason reported by the phone (location off, permission, recording disabled, last gasp, battery saver) is shown
@@ -171,8 +174,17 @@ feature itself). There is NO `battery` here (OD-2: the battery level never reach
 
 ## 7. Phone map screen
 
-The phone shows the same sentence for its own state on the map screen (keys prefixed `status_` in
-`strings.xml`), and for group members from their `hopmap_status`.
+ST1 (owner decisions 2026-12-14): the status sentence is NOT a permanent line on the map. It appears ONLY in the
+popup of the marker the owner touches (own marker: the phone's own state; a group member's marker: from their
+`hopmap_status`; the viewer: the marker or row of the phone). A small warning badge (an amber disc with "!") is
+drawn on the marker, without touching, when the sentence is a PROBLEM (`no_network`, `no_gps_fix`,
+`upload_failing`, `location_off`, `permission_missing`, `recording_disabled`, `battery_saver`, `last_gasp`) or LATE
+(`now > nextNewsBy`); a normal status shows nothing. No banner. The map's accessibility description carries the
+own sentence ("Warning: ..." for a problem), because markers are not reachable by a screen reader. The one thing
+that stays visible on the map is the transparency chip "Someone is watching ..." while a watch lease is active.
+Fresh or late: fresh = "Here, still since HH:MM (checked HH:MM, GPS)."; late (past the announced next-news time)
+= "Probably here, still since HH:MM; last check HH:MM." The own phone judges late against its own next check
+plus the slack of section 3.
 
 ## 8. What the viewer agent must do (summary)
 

@@ -2,6 +2,15 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## Unreleased (branch st1-u7, dev builds 0.1.0-beta33-devN)
+
+### The status is told when you touch the marker, with a warning badge for problems (ST1)
+- **No more status line on the map.** The sentence about this phone ("Here, still since 14:10 (checked 14:25, GPS).") appears only in the popup of the marker you touch; the same for a group member's marker, from the status they share.
+- **A small amber badge with "!" on the marker** when something needs attention: no network, no GPS, uploads failing, location off, permission missing, recording off, battery saver, or a late status. Nothing is drawn when all is well. TalkBack reads the sentence from the map itself ("Map. Warning: ...").
+- **"Here" or "Probably here".** While the phone checks in on time: "Here, still since 14:10 (checked 14:25, GPS)." When the announced next check is late: "Probably here, still since 14:10; last check 14:25." The position source (GPS, network, fused) is shown; older phones simply leave it out.
+- **The "Someone is watching" chip stays on the map**: being watched is never hidden behind a touch.
+- Contract: new optional field `lastFixSrc` in the status, new sentence rows in docs/STATUS-REPORT.md.
+
 ## 0.1.0-beta33 (vs 0.1.0-beta32) (branch mv-fixes, dev builds 0.1.0-beta32-devN)
 
 ### Vehicle detection catches bikes and trains sooner (MV1)
