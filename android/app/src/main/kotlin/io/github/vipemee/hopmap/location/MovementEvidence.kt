@@ -18,9 +18,19 @@ object MovementEvidence {
         windowSize = SecureStore.loadImpliedWindow(context),
         gapMs = SecureStore.loadImpliedGapMs(context),
         gapMaxSpanMs = SecureStore.loadImpliedGapMaxMs(context),
-        maxSpeedMps = SecureStore.loadMaxSpeedMps(context),
+        maxSpeedMps = maxOf(SecureStore.loadMaxSpeedMps(context), SecureStore.loadMaxGpsSpeedMps(context)),
         minPairs = SecureStore.loadImpliedMinPairs(context),
     )
+
+    /** MV1: distance, accuracy sum and time between a fix and the last ACCEPTED fix (no coordinates leave this class). */
+    class Displacement(val distM: Float, val accSumM: Float, val dtMs: Long)
+
+    fun displacement(context: Context, geojson: String): Displacement? = try {
+        val fix = PositionGate.parse(geojson)
+        val last = PositionGate.lastAccepted(context)
+        if (fix == null || last == null || fix.accM == null || last.accM == null || fix.timeMs <= last.timeMs) null
+        else Displacement(PositionAcceptance.distanceM(last, fix).toFloat(), fix.accM + last.accM, fix.timeMs - last.timeMs)
+    } catch (e: Exception) { null }
 
     /** Evidence from [geojson] (the fresh fix, not yet stamped with the new state). Never throws. */
     @Synchronized

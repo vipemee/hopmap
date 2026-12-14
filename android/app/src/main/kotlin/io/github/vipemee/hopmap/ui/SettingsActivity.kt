@@ -919,6 +919,7 @@ class SettingsActivity : AppCompatActivity() {
         numRow(R.string.set_vehicle_confirm_window, gate.confirmWindowMs / 1000.0) { SecureStore.saveVehicleConfirmWindowMs(this, (it * 1000).toLong()) }
         numRow(R.string.set_vehicle_hold_override, gate.holdOverrideMs / 1000.0) { SecureStore.saveVehicleHoldOverrideMs(this, (it * 1000).toLong()) }
         numRow(R.string.set_vehicle_implied_span, gate.impliedMinSpanMs / 1000.0) { SecureStore.saveVehicleImpliedMinSpanMs(this, (it * 1000).toLong()) }
+        for (s in io.github.vipemee.hopmap.auth.MvSettings.ALL) numRow(s.label, io.github.vipemee.hopmap.auth.MvSettings.get(this, s).toDouble()) { io.github.vipemee.hopmap.auth.MvSettings.put(this, s, it.toFloat()) }
         numRow(R.string.set_thin_dist, SecureStore.loadTraceThinMinDistM(this).toDouble()) {
             SecureStore.saveTraceThinMinDistM(this, it.toFloat())
         }

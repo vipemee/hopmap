@@ -29,6 +29,8 @@ object PositionGate {
         duplicateWindowMs = SecureStore.loadDuplicateWindowMs(context),
         duplicateDistM = SecureStore.loadDuplicateDistM(context).toDouble(),
         outOfOrderToleranceMs = SecureStore.loadOutOfOrderToleranceMs(context),
+        maxGpsSpeedMps = SecureStore.loadMaxGpsSpeedMps(context),
+        maxGpsSpeedAccM = SecureStore.loadMaxGpsSpeedAccM(context),
     )
 
     /**
@@ -50,6 +52,9 @@ object PositionGate {
         if (commit) SecureStore.saveAcceptanceState(context, stateToJson(PositionAcceptance.advance(state, fix, verdict)))
         return verdict
     }
+
+    /** The last fix the acceptance rule accepted, or null. */
+    fun lastAccepted(context: Context): PositionAcceptance.Fix? = stateFromJson(SecureStore.loadAcceptanceState(context)).last
 
     /** The RAW copy of a rejected point: same content plus the reason. */
     fun markRaw(geojson: String, verdict: PositionAcceptance.Verdict): String {

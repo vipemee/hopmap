@@ -85,6 +85,18 @@
     <string name="set_vehicle_confirm_window">Those readings must come within (s)</string>
     <string name="set_vehicle_hold_override">Walking speed this long ends the vehicle hold (s, 0 = never)</string>
     <string name="set_vehicle_implied_span">Speed between fixes counts only over at least (s)</string>
+    <string name="set_mv_max_gps_speed">A good GPS fix may imply up to this speed before it is a teleport (m/s)</string>
+    <string name="set_mv_max_gps_speed_acc">A fix counts as good for that limit at this accuracy (m)</string>
+    <string name="set_mv_probation">One credible vehicle reading asks for an extra fix (1 = yes, 0 = no)</string>
+    <string name="set_mv_probation_acc">A credible reading comes from a fix at least this accurate (m)</string>
+    <string name="set_mv_probation_delay">The extra fix is taken after (s)</string>
+    <string name="set_mv_bike_speed">Bike speed with few steps (m/s, 0 = off)</string>
+    <string name="set_mv_bike_steps">Few steps means under (steps per second)</string>
+    <string name="set_mv_far_acc">A coarse GPS fix counts as vehicle evidence up to (m, 0 = off)</string>
+    <string name="set_mv_far_speed">... when its speed is at least (m/s)</string>
+    <string name="set_mv_far_factor">... and the distance covered is at least this many times its accuracy</string>
+    <string name="set_mv_gnss_fast_speed">After a speed above this (m/s) a station stop does not close the continuous GPS</string>
+    <string name="set_mv_gnss_grace">... for this long (s)</string>
     <string name="set_parking_median">Parking: drive median speed at least (km/h, 0 = off)</string>
     <string name="set_net_backoff">Wait after connection errors, minutes (comma list, empty = 1,2,5,15)</string>
     <string name="set_motion_cooldown">Motion trigger: at most one early cycle per (s)</string>

@@ -27,6 +27,10 @@ object GnssDutyCycle {
         val steadyBearingDeg: Float = 10f,
         val stationarySpeedMps: Float = 0.8f,
         val stationaryStopMs: Long = 60_000L,
+        /** MV1: after a speed above this (m/s) a station dwell (a train, a tram) does not close the request... */
+        val fastSpeedMps: Float = 10f,
+        /** ...for this long (ms): the next departure is covered by the open request. */
+        val stationGraceMs: Long = 300_000L,
     )
 
     private fun bearingDiff(a: Float, b: Float): Float {
@@ -48,8 +52,9 @@ object GnssDutyCycle {
     }
 
     /** True when the request should be closed: nothing moved faster than the threshold for [Params.stationaryStopMs]. */
-    fun shouldStopStationary(lastMovingAtMs: Long, nowMs: Long, p: Params): Boolean =
-        p.relaxEnabled && lastMovingAtMs > 0L && nowMs - lastMovingAtMs >= p.stationaryStopMs
+    fun shouldStopStationary(lastMovingAtMs: Long, nowMs: Long, p: Params, lastFastAtMs: Long = 0L): Boolean =
+        p.relaxEnabled && lastMovingAtMs > 0L && nowMs - lastMovingAtMs >= p.stationaryStopMs &&
+            !(lastFastAtMs > 0L && p.stationGraceMs > 0L && nowMs - lastFastAtMs < p.stationGraceMs)
 
     /** A regular-cycle fix re-opens a request closed by the stationary rule when it shows movement. */
     fun movedAgain(speedMps: Float?, p: Params): Boolean = speedMps != null && speedMps >= p.stationarySpeedMps

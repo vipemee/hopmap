@@ -40,6 +40,9 @@ object PositionAcceptance {
         val duplicateDistM: Double,
         /** A fix older than the last accepted one by more than this (ms) is out of order. */
         val outOfOrderToleranceMs: Long,
+        /** MV1: implied speed (m/s) above this is a teleport for a GPS fix of at most [maxGpsSpeedAccM] metres (a train does 38 m/s). */
+        val maxGpsSpeedMps: Float = 100f,
+        val maxGpsSpeedAccM: Float = 30f,
     )
 
     /** What the rule remembers between two fixes. */
@@ -101,7 +104,8 @@ object PositionAcceptance {
         val lastAcc = last.accM ?: 0f
         if (!(fix.gps && !last.gps) && abs(dtMs) > 0 && d > lastAcc + acc) {
             val speed = d / (abs(dtMs) / 1000.0)
-            if (speed > p.maxSpeedMps) return Verdict.REJECT_TELEPORT
+            val limit = if (fix.gps && acc <= p.maxGpsSpeedAccM) maxOf(p.maxSpeedMps, p.maxGpsSpeedMps) else p.maxSpeedMps
+            if (speed > limit) return Verdict.REJECT_TELEPORT
             if (!fix.gps && movement != MovementState.VEHICLE && speed > p.nonGpsMaxSpeedMps) return Verdict.REJECT_TELEPORT
         }
         return if (older && -dtMs > p.outOfOrderToleranceMs) Verdict.ACCEPT_OLDER else Verdict.ACCEPT

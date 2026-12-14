@@ -183,6 +183,7 @@ class LocationForegroundService : Service() {
             val cycleStartTs = System.currentTimeMillis()
             // F5-2: the gap check compares with the PREVIOUS cycle, so it runs before the time is overwritten.
             SyncScheduler.checkRecordingGap(this, cycleStartTs)
+            val prevCycleTs = SecureStore.loadLastCycleTs(this) // MV1: for the steps per second of this cycle
             SecureStore.saveLastCycleTs(this, cycleStartTs)
             var geojson: String? = null
             var accepted = false
@@ -232,29 +233,69 @@ class LocationForegroundService : Service() {
                     Long.MAX_VALUE
                 }
                 // F11: speed between successive good fixes + average speed over a gap.
-                val evidence = MovementEvidence.observe(this, LocationProvider.buildGeoJson(loc))
+                val locGeo = LocationProvider.buildGeoJson(loc)
+                val disp = MovementEvidence.displacement(this, locGeo) // MV1: before observe/check advance anything
+                val evidence = MovementEvidence.observe(this, locGeo)
                 val prevState = machine.state
-                machine.evaluate(
-                    moving = detector?.moving ?: true,
-                    speedMps = lastSpeed,
-                    speedAgeMs = speedAgeMs,
-                    nowMs = System.currentTimeMillis(),
-                    vehicleSpeedMps = SecureStore.loadVehicleSpeedMps(this),
-                    walkingSpeedMps = SecureStore.loadWalkingSpeedMps(this),
-                    speedMaxAgeMs = SecureStore.loadSpeedMaxAgeMs(this),
-                    upgradeConfirmMs = SecureStore.loadMovementUpgradeConfirmMs(this),
-                    downgradeAfterMs = SecureStore.loadMovementDowngradeAfterMs(this),
-                    stepsDelta = stepsDelta,
-                    vehicleHoldMs = SecureStore.loadVehicleHoldMs(this),
-                    impliedSpeedMps = evidence.speedMps,
-                    impliedPairs = evidence.pairs,
-                    gapSpeedMps = evidence.gapSpeedMps,
-                    impliedMinPairs = SecureStore.loadImpliedMinPairs(this),
-                    speedAccM = if (loc.hasAccuracy()) loc.accuracy else null,
-                    speedProvider = loc.provider,
-                    impliedSpanMs = evidence.spanMs,
-                    gate = SecureStore.loadVehicleGate(this),
-                )
+                val gateNow = SecureStore.loadVehicleGate(this)
+                fun evalFix(l: android.location.Location, steps: Long?, ev: io.github.vipemee.hopmap.location.ImpliedSpeed.Evidence, d: MovementEvidence.Displacement?, probation: Boolean, since: Long) {
+                    val spd = if (l.hasSpeed()) l.speed else null
+                    machine.evaluate(
+                        moving = detector?.moving ?: true,
+                        speedMps = spd,
+                        speedAgeMs = if (spd != null) (System.currentTimeMillis() - l.time).coerceAtLeast(0L) else Long.MAX_VALUE,
+                        nowMs = System.currentTimeMillis(),
+                        vehicleSpeedMps = SecureStore.loadVehicleSpeedMps(this),
+                        walkingSpeedMps = SecureStore.loadWalkingSpeedMps(this),
+                        speedMaxAgeMs = SecureStore.loadSpeedMaxAgeMs(this),
+                        upgradeConfirmMs = SecureStore.loadMovementUpgradeConfirmMs(this),
+                        downgradeAfterMs = SecureStore.loadMovementDowngradeAfterMs(this),
+                        stepsDelta = steps,
+                        vehicleHoldMs = SecureStore.loadVehicleHoldMs(this),
+                        impliedSpeedMps = ev.speedMps,
+                        impliedPairs = ev.pairs,
+                        gapSpeedMps = ev.gapSpeedMps,
+                        impliedMinPairs = SecureStore.loadImpliedMinPairs(this),
+                        speedAccM = if (l.hasAccuracy()) l.accuracy else null,
+                        speedProvider = l.provider,
+                        impliedSpanMs = ev.spanMs,
+                        gate = gateNow,
+                        stepsPerS = steps?.let { it * 1000f / (System.currentTimeMillis() - since).coerceAtLeast(1_000L) },
+                        displacementM = d?.distM, displacementAccSumM = d?.accSumM, displacementDtMs = d?.dtMs ?: 0L,
+                        probation = probation,
+                    )
+                }
+                evalFix(loc, stepsDelta, evidence, disp, false, prevCycleTs.takeIf { it > 0L } ?: (System.currentTimeMillis() - 60_000L))
+                // MV1: ONE credible vehicle reading asks for ONE extra fix a few seconds later; it upgrades at once if it agrees.
+                if (machine.probationWanted) {
+                    try {
+                        kotlinx.coroutines.delay(gateNow.probationDelayMs)
+                        val loc2 = LocationProvider.getFreshLocation(this)
+                        if (loc2.time > loc.time) {
+                            val g2 = LocationProvider.buildGeoJson(loc2)
+                            val d2 = MovementEvidence.displacement(this, g2)
+                            val ev2 = MovementEvidence.observe(this, g2)
+                            val steps2 = StepCounter.sampleDelta(this)
+                            val t2 = System.currentTimeMillis()
+                            evalFix(loc2, steps2, ev2, d2, true, t2 - gateNow.probationDelayMs)
+                            LogFile.log(TAG, "vehicle probation: extra fix ${(loc2.time - loc.time) / 1000} s later, result ${machine.lastDecision?.describe()}")
+                            // The extra fix is a normal point of the trace (raw always, filtered when accepted).
+                            val g2s = LocationProvider.stampGeoJson(g2, SecureStore.loadLastIntervalMs(this), movement = machine.state.label)
+                            val v2 = PositionGate.check(this, g2s)
+                            SecureStore.saveOwnTracePointRaw(this, PositionGate.markRaw(g2s, v2), retention)
+                            if (v2.accepted && loc2.hasAccuracy() && loc2.accuracy < SecureStore.loadGoodAccuracyM(this)) {
+                                for (t in io.github.vipemee.hopmap.trace.TraceRecorder.offer(this, g2s, vehicle = machine.state == MovementState.VEHICLE)) {
+                                    SecureStore.saveOwnTracePoint(this, t, retention)
+                                    if (io.github.vipemee.hopmap.sync.UploadPacer.enabled(this)) io.github.vipemee.hopmap.sync.UploadPacer.defer(this, t)
+                                }
+                            }
+                        }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        LogFile.log(TAG, "vehicle probation: no extra fix (${LogFile.brief(e)})")
+                    }
+                }
                 SecureStore.saveMovementAux(this, machine)
                 SecureStore.saveMovementClass(this, machine.state.label, machine.candidate?.label, machine.candidateSinceMs)
                 SecureStore.saveLastVehicleSpeedAtMs(this, machine.lastVehicleSpeedAtMs)

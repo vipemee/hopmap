@@ -52,18 +52,34 @@ class VehicleGate(
     val holdOverrideMs: Long = 120_000L,
     /** The speed between good fixes counts as vehicle evidence only over a window at least this long (ms); 0 = no minimum. */
     val impliedMinSpanMs: Long = 15_000L,
+    /** MV1: one credible reading (see [probationMaxAccM]) asks for ONE extra fix and upgrades at once if it agrees. */
+    val probation: Boolean = true,
+    /** MV1: a probation reading must come from a fix at least this accurate (m). */
+    val probationMaxAccM: Float = 15f,
+    /** MV1: the extra fix is taken this long after the credible reading (ms). */
+    val probationDelayMs: Long = 12_000L,
+    /** MV1: bike speed (m/s) accepted when the steps are few (< [bikeMaxStepsPerS]); 0 = off (only the vehicle speed counts). */
+    val bikeSpeedMps: Float = 2.5f,
+    /** MV1: steps per second below which a speed between the bike and the vehicle threshold is not a walk or a run. */
+    val bikeMaxStepsPerS: Float = 0.3f,
+    /** MV1: a vehicle reading from a fix up to this accuracy (m) counts when the displacement proves it; 0 = off. */
+    val farMaxAccM: Float = 100f,
+    /** MV1: the doppler speed (m/s) a coarse fix must show to count through its displacement. */
+    val farMinSpeedMps: Float = 4f,
+    /** MV1: the displacement from the previous fix must be at least this many times the sum of the two accuracies. */
+    val farDisplacementFactor: Float = 5f,
 )
 
 /** B2-1: what the last [MovementStateMachine.evaluate] looked at (no coordinates), for the log and the event detail. */
 class MovementDecision(
     val speedMps: Float?, val speedAccM: Float?, val speedProvider: String?, val speedUsed: String,
     val impliedMps: Float?, val impliedPairs: Int, val impliedSpanMs: Long, val gapMps: Float?,
-    val holdAgeS: Long?, val hits: Int, val steps: Long?, val candidate: String, val moving: Boolean,
+    val holdAgeS: Long?, val hits: Int, val steps: Long?, val candidate: String, val moving: Boolean, val probation: String = "",
 ) {
     fun describe(): String {
         fun f(v: Float?) = if (v == null) "-" else String.format(java.util.Locale.US, "%.1f", v)
         return "gps_speed=${f(speedMps)}@${speedProvider ?: "-"}/${speedAccM?.let { Math.round(it) } ?: "-"}m(${speedUsed}) implied=${f(impliedMps)}(${impliedPairs}p,${impliedSpanMs / 1000}s) " +
-            "gap=${f(gapMps)} hold_age=${holdAgeS?.let { "${it}s" } ?: "-"} hits=$hits cand=$candidate steps=${steps ?: "-"} moving=$moving"
+            "gap=${f(gapMps)} hold_age=${holdAgeS?.let { "${it}s" } ?: "-"} hits=$hits cand=$candidate steps=${steps ?: "-"} moving=$moving${if (probation.isEmpty()) "" else " probation=$probation"}"
     }
 }
 
@@ -82,6 +98,10 @@ class MovementStateMachine(
 ) {
     /** B2-1: set by every [evaluate]. */
     var lastDecision: MovementDecision? = null
+        private set
+
+    /** MV1: the last [evaluate] saw one credible vehicle reading: the caller takes ONE extra fix and evaluates again with probation = true. */
+    var probationWanted: Boolean = false
         private set
 
     /**
@@ -114,23 +134,57 @@ class MovementStateMachine(
         speedProvider: String? = null,
         impliedSpanMs: Long = 0L,
         gate: VehicleGate? = null,
+        /** MV1: steps per second since the previous cycle; null = unknown (no permission, first cycle). */
+        stepsPerS: Float? = null,
+        /** MV1: distance and accuracy sum between this fix and the previous accepted one, and the time between them. */
+        displacementM: Float? = null,
+        displacementAccSumM: Float? = null,
+        displacementDtMs: Long = 0L,
+        /** MV1: this evaluation is the ONE extra fix a probation asked for. */
+        probation: Boolean = false,
     ): MovementState {
+        probationWanted = false
+        var immediate = false
+        var probationNote = ""
         val fresh = if (speedMps != null && speedMps >= 0f && speedAgeMs <= speedMaxAgeMs) speedMps else null
+        // MV1: with few steps, a speed between the bike and the vehicle threshold is a bike, not a walk (two good fixes must agree).
+        val stepsOk = stepsPerS != null && gate != null && stepsPerS < gate.bikeMaxStepsPerS
+        val vThr = if (gate != null && gate.bikeSpeedMps > 0f && gate.bikeSpeedMps < vehicleSpeedMps && stepsOk) gate.bikeSpeedMps else vehicleSpeedMps
         // B2-2: a vehicle-level reading counts only from a good GPS fix and only when confirmed; anything else is
         // "no usable speed" (it neither upgrades nor arms the hold). A slow reading is always usable and breaks a run of hits.
         var speedUsed = if (fresh == null) "none" else "used"
         val speed: Float? = when {
             fresh == null -> null
-            gate == null || fresh < vehicleSpeedMps -> { if (gate != null) vehicleHits = 0; fresh }
+            gate == null || fresh < vThr -> { if (gate != null) vehicleHits = 0; fresh }
             else -> {
-                val qualifies = (!gate.gpsOnly || speedProvider == "gps") && speedAccM != null && speedAccM > 0f && speedAccM <= gate.maxAccM
+                val isGps = !gate.gpsOnly || speedProvider == "gps"
+                val goodGps = isGps && speedAccM != null && speedAccM > 0f && speedAccM <= gate.maxAccM
+                // MV1: a coarse GPS fix (train, 90 m) counts when the doppler speed AND the displacement prove the ride.
+                val far = !goodGps && isGps && gate.farMaxAccM > 0f && speedAccM != null && speedAccM > 0f && speedAccM <= gate.farMaxAccM &&
+                    fresh >= gate.farMinSpeedMps && displacementM != null && displacementAccSumM != null && displacementDtMs > 0L &&
+                    displacementM >= gate.farDisplacementFactor * displacementAccSumM &&
+                    displacementM / (displacementDtMs / 1000f) >= gate.farMinSpeedMps
                 val impliedAgrees = impliedSpeedMps != null && impliedPairs >= impliedMinPairs && impliedSpeedMps >= vehicleSpeedMps &&
                     (gate.impliedMinSpanMs <= 0L || impliedSpanMs >= gate.impliedMinSpanMs)
-                if (!qualifies) { speedUsed = "ignored:not_good_gps"; null }
+                if (!goodGps && !far) { speedUsed = "ignored:not_good_gps"; null }
+                else if (far) { vehicleHits = gate.confirmFixes; lastHitAtMs = nowMs; speedUsed = "confirmed"; probationNote = "far"; immediate = true; fresh }
                 else {
                     vehicleHits = if (lastHitAtMs > 0L && nowMs - lastHitAtMs in 0..gate.confirmWindowMs) vehicleHits + 1 else 1
                     lastHitAtMs = nowMs
-                    if (vehicleHits >= gate.confirmFixes || impliedAgrees) { speedUsed = "confirmed"; fresh } else { speedUsed = "unconfirmed"; null }
+                    if (vehicleHits >= gate.confirmFixes || impliedAgrees) {
+                        speedUsed = "confirmed"; if (probation && vehicleHits >= gate.confirmFixes) probationNote = "agreed"
+                        immediate = probation && vehicleHits >= gate.confirmFixes
+                        fresh
+                    } else {
+                        speedUsed = "unconfirmed"
+                        // MV1: a credible single reading asks for one extra fix; nothing is asked when already in a vehicle.
+                        if (gate.probation && !probation && state != MovementState.VEHICLE && speedProvider == "gps" &&
+                            speedAccM != null && speedAccM > 0f && speedAccM <= gate.probationMaxAccM) {
+                            probationWanted = true
+                            probationNote = "asked"
+                        }
+                        null
+                    }
                 }
             }
         }
@@ -139,10 +193,10 @@ class MovementStateMachine(
                 speedMps = fresh ?: speedMps, speedAccM = speedAccM, speedProvider = speedProvider, speedUsed = speedUsed,
                 impliedMps = impliedSpeedMps, impliedPairs = impliedPairs, impliedSpanMs = impliedSpanMs, gapMps = gapSpeedMps,
                 holdAgeS = if (lastVehicleSpeedAtMs > 0L) (nowMs - lastVehicleSpeedAtMs) / 1000 else null,
-                hits = vehicleHits, steps = stepsDelta, candidate = c, moving = moving,
+                hits = vehicleHits, steps = stepsDelta, candidate = c, moving = moving, probation = probationNote,
             )
         }
-        if (speed != null && speed >= vehicleSpeedMps) lastVehicleSpeedAtMs = nowMs
+        if (speed != null && speed >= vThr) lastVehicleSpeedAtMs = nowMs
         // F11: average speed over a gap (GPS lost, then a good fix again) at vehicle level: the
         // ride is already sustained, so the upgrade is immediate. It never downgrades.
         if (gapSpeedMps != null && gapSpeedMps >= vehicleSpeedMps) {
@@ -178,7 +232,7 @@ class MovementStateMachine(
             nowMs - lastVehicleSpeedAtMs in 0..vehicleHoldMs
         val cand = when {
             vehicleHeld -> MovementState.VEHICLE
-            speed != null && speed >= vehicleSpeedMps -> MovementState.VEHICLE
+            speed != null && speed >= vThr -> MovementState.VEHICLE
             // F11 cross-check: a GPS speed reading that the fixes do not confirm (jitter) is noise.
             speed != null && speed >= walkingSpeedMps && implied != null && implied < walkingSpeedMps -> MovementState.STOPPED
             speed != null && speed >= walkingSpeedMps -> MovementState.WALKING
@@ -209,6 +263,13 @@ class MovementStateMachine(
         if (candidate != cand) {
             candidate = cand
             candidateSinceMs = nowMs
+        }
+        // MV1: a probation that agreed, or a coarse fix proven by its displacement, upgrades at once (no 60 s wait).
+        if (immediate && cand == MovementState.VEHICLE) {
+            state = cand
+            candidate = null
+            candidateSinceMs = 0L
+            return state
         }
         // Asymmetric confirmation time: fast up, slow down.
         val required = if (cand.ordinal > state.ordinal) upgradeConfirmMs else downgradeAfterMs

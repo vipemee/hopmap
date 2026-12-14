@@ -2,6 +2,16 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## Unreleased (branch mv-fixes, dev builds 0.1.0-beta32-devN)
+
+### Vehicle detection catches bikes and trains sooner (MV1)
+- **One credible reading is enough to ask again.** A single GPS reading of a vehicle speed (accurate to 15 m, 4 m/s or more, or 2.5 m/s or more with almost no steps) now makes the phone take ONE extra fix 12 seconds later; if it agrees, the state becomes "vehicle" at once instead of waiting for the next cycle (about 5 minutes later). Estimated cost: about 5 seconds of GPS per such event (a few per ride), nothing while still or walking.
+- **Bikes at 2.5 m/s.** With few steps (under 0.3 per second) two good readings of 2.5 m/s or more count as a bike; with steps or without a step count the threshold stays 4 m/s. Walking speeds (the highest seen in the owner's data is 1.4 m/s) never qualify.
+- **A coarse GPS fix can prove a ride.** A fix up to 100 m accuracy counts as vehicle evidence when its speed is 4 m/s or more AND the distance from the previous fix is at least 5 times the sum of the two accuracies and agrees with that speed (a train with 90 m accuracy at 38 m/s).
+- **No more teleports at train speed.** A GPS fix accurate to 30 m or better may imply up to 100 m/s before it is rejected (it was 40 m/s); other fixes keep 40 m/s.
+- **The continuous GPS stays open at a station.** After a speed above 10 m/s it is not closed during the next 5 minutes of standing still.
+- All of it is in Advanced settings (Reset restores the defaults); the evidence is written in the movement log line.
+
 ## 0.1.0-beta32 (vs 0.1.0-beta31) (vs 0.1.0-beta31; dev build 0.1.0-beta31-dev8)
 
 ### Owner decisions of 2026-12-13 (OD-1, OD-2, OD-3; dev build 0.1.0-beta31-dev8)

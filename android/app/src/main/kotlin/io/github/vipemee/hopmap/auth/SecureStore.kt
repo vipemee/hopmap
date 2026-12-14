@@ -1129,6 +1129,7 @@ object SecureStore {
                 "stats_fast_percentile", "stats_slow_percentile", "progress_show_after_ms",
                 "parking_walk_within_s", "parking_min_drive_s", "parking_min_drive_m", "parking_rest_kmh", "parking_keep", "parking_lookback_min", "parking_min_median_kmh", "return_advance_m", "return_simplify_m", "return_fix_interval_ms", "return_off_path_m", "return_max_waypoints", "return_lookahead",
             )) e.remove(k)
+            for (s in io.github.vipemee.hopmap.auth.MvSettings.ALL) e.remove(s.key)
             e.commit()
         } catch (ex: Exception) {
             Log.e(TAG, "Failed to reset the advanced settings", ex)
@@ -1163,6 +1164,8 @@ object SecureStore {
         steadyBearingDeg = getFloatPref(context, "gnss_steady_bearing_deg", 10f),
         stationarySpeedMps = getFloatPref(context, "gnss_stationary_speed_mps", 0.8f),
         stationaryStopMs = getLongPref(context, "gnss_stationary_stop_ms", 60_000L),
+        fastSpeedMps = MvSettings.get(context, MvSettings.GNSS_FAST_SPEED),
+        stationGraceMs = MvSettings.ms(context, MvSettings.GNSS_STATION_GRACE),
     )
     fun saveGnssRelaxEnabled(context: Context, on: Boolean) { try { prefs(context).edit().putBoolean("gnss_relax_enabled", on).apply() } catch (e: Exception) { Log.e(TAG, "gnss relax", e) } }
     fun saveGnssSteadyIntervalMs(context: Context, ms: Long) = putLongPref(context, "gnss_steady_interval_ms", ms)
@@ -1387,6 +1390,9 @@ object SecureStore {
         try { prefs(context).edit().putLong(key, v).apply() } catch (e: Exception) { Log.e(TAG, "Failed to store $key", e) }
     }
 
+    fun loadAdvFloat(context: Context, key: String, def: Float): Float = getFloatPref(context, key, def)
+    fun saveAdvFloat(context: Context, key: String, v: Float) = putFloatPref(context, key, v)
+
     private fun getFloatPref(context: Context, key: String, def: Float): Float =
         try { prefs(context).getFloat(key, def) } catch (e: Exception) { def }
 
@@ -1444,6 +1450,8 @@ object SecureStore {
     /** Implied speed (m/s) above which a jump between two fixes is a teleport artefact. */
     fun saveMaxSpeedMps(context: Context, v: Float) = putFloatPref(context, KEY_MAX_SPEED_MPS, v)
     fun loadMaxSpeedMps(context: Context): Float = getFloatPref(context, KEY_MAX_SPEED_MPS, 40f)
+    fun loadMaxGpsSpeedMps(context: Context): Float = MvSettings.get(context, MvSettings.MAX_GPS_SPEED)
+    fun loadMaxGpsSpeedAccM(context: Context): Float = MvSettings.get(context, MvSettings.MAX_GPS_SPEED_ACC)
 
     /** Extra margin (m) added to the accuracy circles in the stationary-jump check. */
     fun saveStationaryMarginM(context: Context, v: Float) = putFloatPref(context, KEY_STATIONARY_MARGIN_M, v)
@@ -1577,6 +1585,14 @@ object SecureStore {
         confirmWindowMs = getLongPref(context, "vehicle_confirm_window_ms", 180_000L),
         holdOverrideMs = getLongPref(context, "vehicle_hold_override_ms", 120_000L),
         impliedMinSpanMs = getLongPref(context, "vehicle_implied_min_span_ms", 15_000L),
+        probation = MvSettings.flag(context, MvSettings.PROBATION),
+        probationMaxAccM = MvSettings.get(context, MvSettings.PROBATION_ACC),
+        probationDelayMs = MvSettings.ms(context, MvSettings.PROBATION_DELAY),
+        bikeSpeedMps = MvSettings.get(context, MvSettings.BIKE_SPEED),
+        bikeMaxStepsPerS = MvSettings.get(context, MvSettings.BIKE_MAX_STEPS),
+        farMaxAccM = MvSettings.get(context, MvSettings.FAR_ACC),
+        farMinSpeedMps = MvSettings.get(context, MvSettings.FAR_SPEED),
+        farDisplacementFactor = MvSettings.get(context, MvSettings.FAR_FACTOR),
     )
     fun saveVehicleEvidenceMaxAccM(context: Context, v: Float) = putFloatPref(context, "vehicle_evidence_max_acc_m", v)
     fun saveVehicleEvidenceGpsOnly(context: Context, v: Long) = putLongPref(context, "vehicle_evidence_gps_only", v)

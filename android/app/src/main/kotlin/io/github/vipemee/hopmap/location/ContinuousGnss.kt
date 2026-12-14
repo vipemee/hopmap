@@ -31,6 +31,7 @@ object ContinuousGnss {
     private val recent = ArrayList<GnssDutyCycle.Sample>()
     private var duty = GnssDutyCycle.Params()
     private var lastMovingAtMs = 0L
+    private var lastFastAtMs = 0L
     private var suspendedStationary = false
 
     @Synchronized
@@ -47,11 +48,12 @@ object ContinuousGnss {
         if (suspendedStationary) return
         if (listener == null) {
             lastMovingAtMs = nowMs // the clock of the stationary rule starts when the request opens
+            lastFastAtMs = 0L
             recent.clear()
             start(context, baseMs, minDistanceM)
             return
         }
-        if (GnssDutyCycle.shouldStopStationary(lastMovingAtMs, nowMs, dutyParams)) {
+        if (GnssDutyCycle.shouldStopStationary(lastMovingAtMs, nowMs, dutyParams, lastFastAtMs)) {
             suspendedStationary = true
             stop(context)
             suspendedStationary = true // stop() clears the flag: set it again after closing
@@ -128,6 +130,7 @@ object ContinuousGnss {
         recent += GnssDutyCycle.Sample(if (loc.hasSpeed()) loc.speed else null, if (loc.hasBearing()) loc.bearing else null)
         while (recent.size > 20) recent.removeAt(0)
         if (loc.hasSpeed() && loc.speed >= duty.stationarySpeedMps) lastMovingAtMs = System.currentTimeMillis()
+        if (loc.hasSpeed() && loc.speed >= duty.fastSpeedMps) lastFastAtMs = System.currentTimeMillis()
         // Bounded: a cycle drains them; if cycles stall, keep only the newest ones.
         while (received.size > 1000) received.removeAt(0)
     }

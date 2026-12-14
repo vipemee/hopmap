@@ -1,0 +1,15 @@
+# Movement, parking, gap and upload fixes (PRIORITY 0c, branch mv-fixes)
+
+Short note for the session that works on the phases plan (docs/PHASES.md) and for the viewer agent. What changes in what the phone STORES about movement. No coordinates in this file.
+
+## Movement states
+
+- The stored `movement` property of a point stays `stopped`, `walking` or `vehicle`. MV4 adds a fourth value, `unknown`, written while no usable GPS fix exists (see below). A reader that does not know a value MUST treat it as `walking`-like "no information" and never as proof of movement.
+- Transitions to `vehicle` come earlier: one credible reading plus one extra fix 12 s later (probation), a bike speed of 2.5 m/s with few steps, a coarse fix proven by its displacement (MV1). Transitions from `vehicle` to `stopped` come earlier too (MV2, below). Phases built from the state labels will see rides start and end up to several minutes closer to the real times than in beta32.
+- The cycles of a ride can contain one extra stored point (the probation fix), about 12 s after the cycle fix.
+
+## Settings added (all Advanced, Reset restores them)
+
+MV1: probation on/off, probation accuracy and delay, bike speed and step limit, coarse-fix accuracy, speed and displacement factor, the GPS teleport limit, the continuous-GPS station grace. See `auth/MvSettings.kt`.
+
+(MV2 to MV6 are added to this note as they are done.)
