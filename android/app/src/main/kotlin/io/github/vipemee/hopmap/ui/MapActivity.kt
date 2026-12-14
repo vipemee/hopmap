@@ -991,9 +991,7 @@ class MapActivity : AppCompatActivity() {
         val solo = SoloSync.prepare(this@MapActivity, dav, account, base, SecureStore.getOrCreateMemberId(this@MapActivity))
         try {
             // Flushed raw points go to the history only — never overwrite the displayed position.
-            PositionOutbox.flush(this@MapActivity) { pending ->
-                solo.publishPosition(this@MapActivity, pending, currentGeojson = SecureStore.loadOwnLastPosition(this@MapActivity) ?: pending)
-            }
+            PositionOutbox.flushBatched(this@MapActivity, SecureStore.loadFixedUploadBatchMax(this@MapActivity)) { pts -> solo.publishSlot(this@MapActivity, pts, null) } // MV5
         } catch (e: Exception) {
             LogFile.log(TAG, "flush outbox solo: ${e.message}")
         }

@@ -215,9 +215,7 @@ class SyncReceiver : BroadcastReceiver() {
                                 SecureStore.getOrCreateMemberId(appContext),
                             )
                             // Flushed raw points go to the history only — never overwrite the displayed position.
-                            PositionOutbox.flush(appContext) { pending ->
-                                solo.publishPosition(appContext, pending, currentGeojson = SecureStore.loadOwnLastPosition(appContext) ?: pending)
-                            }
+                            PositionOutbox.flushBatched(appContext, SecureStore.loadFixedUploadBatchMax(appContext)) { pts -> solo.publishSlot(appContext, pts, null) } // MV5
                             solo.purgeRetention(SecureStore.loadUserRetentionDays(appContext))
                             io.github.vipemee.hopmap.pairing.Pairing.resealViewerIfDue(appContext, solo)
                             // Daemon mode: if sharing is active, the wake-up also

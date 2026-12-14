@@ -191,18 +191,24 @@ internal fun putHistBatch(
     nowMs: Long,
     tag: String,
     maxNames: Int = 50,
+    /** MV5: the first name to try (the suffix after the last batch of this minute): a taken name is not asked for again. */
+    startN: Int = 0,
 ): String {
     require(blobsB64.isNotEmpty())
     val body = JSONObject().put("v", 1).put("points", JSONArray(blobsB64)).toString().toByteArray(Charsets.UTF_8)
     var madeFolder = false
-    var n = 0
+    var n = startN.coerceAtLeast(0)
+    var taken = 0
     while (true) {
         val rel = histBatchPath(nowMs, n)
         try {
             dav.putConditional("$histUrl/$rel", body, creds, ifMatch = null)
+            io.github.vipemee.hopmap.util.UsageStats.global.histBatch(taken)
             return rel
         } catch (e: WebDavClient.PreconditionFailedException) {
+            // MV5: a taken name is normal (a 412 is no error): the next free name is tried, and remembered by the caller.
             n++
+            taken++
             if (n >= maxNames) throw e
         } catch (e: WebDavClient.ConflictException) {
             if (madeFolder) throw e
@@ -285,4 +291,13 @@ internal fun listHistFiles(dav: WebDavClient, histUrl: String, creds: DavCredent
         }
     }
     return out
+}
+
+/** MV5: which history batch name to try first, so that the names of one minute are not asked for again and again. */
+internal object HistNames {
+    /** The suffix to start with: the remembered next one when the last batch was written in this same UTC minute, else 0. */
+    fun startFor(nowMs: Long, hintMinute: Long, hintNext: Int): Int = if (hintMinute == nowMs / 60_000L && hintNext > 0) hintNext else 0
+
+    /** The `<n>` of a relative batch path `<day>/<HHMM>-<n>.bin`, or null. */
+    fun suffixOf(rel: String): Long? = Regex("-(\\d+)\\.bin$").find(rel)?.groupValues?.get(1)?.toLongOrNull()
 }

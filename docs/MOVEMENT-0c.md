@@ -30,4 +30,8 @@ A ride is labelled `vehicle` until two good GPS readings under 0.5 m/s are seen 
 - While the state is `unknown` the movement state machine is NOT fed (no accelerometer guess, no state change): the stored class stays what it was, only the status, the raw points of those cycles (property `movement` = `unknown`, rejected points) and the events `no_gps_fix` / `gps_back` say it. Filtered points never carry `unknown`: a rejected fix is not in the filtered trace.
 - Cycles back off to 3 minutes while there is no signal (never faster than the state's own interval). GPS cost: the cycles used to run every 64 to 119 s and each tried the GPS for up to the fix timeout; at 180 s about 40 to 60 percent fewer GPS attempts during a hole (a 23 minute hole: about 8 attempts instead of 15 to 20). Nothing more is spent.
 
-(MV5 and MV6 are added to this note as they are done.)
+## Upload (MV5)
+
+No contract change. The offline queue leaves in one history batch file (before: one file per queued point, each trying `HHMM-0`, `-1`, `-2` ... until a free name; 251 of the 424 requests of one day were 412 answers). docs/UPLOAD-LAYOUT.md has a line about it. The hourly counters line gains `hist_batches` and `hist_names_taken`.
+
+(MV6 is added to this note as they are done.)

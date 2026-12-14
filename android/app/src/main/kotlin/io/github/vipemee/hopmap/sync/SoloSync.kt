@@ -227,7 +227,10 @@ class SoloSync private constructor(
     private fun writeHist(context: Context, blobs: List<String>, day: String = dayStamp(), excludeTs: Set<Long> = emptySet()) {
         if (blobs.isEmpty()) return
         if (SecureStore.loadHistLayout(context) == 2) {
-            val rel = putHistBatch(dav, "$root/hist", creds, blobs, System.currentTimeMillis(), TAG)
+            val nowMs = System.currentTimeMillis()
+            val hint = SecureStore.loadHistNameHint(context)
+            val rel = putHistBatch(dav, "$root/hist", creds, blobs, nowMs, TAG, startN = HistNames.startFor(nowMs, hint[0], hint[1].toInt()))
+            HistNames.suffixOf(rel)?.let { SecureStore.saveHistNameHint(context, nowMs / 60_000L, it + 1L) }
             LogFile.log(TAG, "hist batch written ($rel, ${blobs.size} point(s))")
         } else {
             appendHistPoints(dav, "$root/hist/$day.bin", creds, blobs, TAG, SecureStore.loadHistAppendMaxAttempts(context), repairFor(context, day, excludeTs))

@@ -47,6 +47,35 @@ object PositionOutbox {
         }
     }
 
+    /**
+     * MV5: the queued positions leave in BATCHES (one history file per [batchMax] points), never one file per point. The old
+     * [flush] published each queued point on its own: 20 points meant 20 history files, each one trying the names
+     * HHMM-0, -1, -2 ... until a free one (quadratic: 251 of 424 requests of one day were 412 answers).
+     * [publish] writes one batch and throws on failure (the rest stays queued). Returns the number of points sent.
+     */
+    fun flushBatched(context: Context, batchMax: Int, publish: (points: List<String>) -> Unit): Int {
+        PublishSerializer.lock.lock()
+        try {
+            var sent = 0
+            while (true) {
+                val batch = SecureStore.pendingPositionBatch(context, batchMax.coerceAtLeast(1))
+                if (batch.isEmpty()) break
+                try {
+                    publish(batch.map { it.second })
+                } catch (e: Exception) {
+                    LogFile.log(TAG, "batched flush stopped (class=${UploadFailure.classify(e).code}): ${LogFile.brief(e)}")
+                    break
+                }
+                for ((id, _) in batch) SecureStore.removePendingPosition(context, id)
+                sent += batch.size
+            }
+            if (sent > 0) LogFile.log(TAG, "$sent pending position(s) re-sent in batches")
+            return sent
+        } finally {
+            PublishSerializer.lock.unlock()
+        }
+    }
+
     /** Number of positions pending upload. */
     fun pendingCount(context: Context): Int = SecureStore.pendingPositionCount(context)
 

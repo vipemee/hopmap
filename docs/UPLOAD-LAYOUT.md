@@ -58,6 +58,7 @@ hist/<YYYY-MM-DD>/<HHMM>-<n>.bin
   retry after a crash) increment `<n>` and retry. A file is NEVER read back, modified or
   overwritten: no GET-modify-PUT, no `If-Match` loop. The day folder is created with MKCOL
   (405 = exists is fine); a PUT answering 409 means the folder is missing: MKCOL, retry once.
+- MV5 (phone behaviour, the contract is unchanged): the points queued while offline leave as ONE batch (up to the batch cap), not one file per point, and the phone remembers the next free `<n>` of the current minute so a taken name is not asked for again. A 412 is a normal answer (name taken), not an error.
 - A batch is removed from the phone queue only after a 2xx answer. If the answer is lost after
   the server stored the file, the next slot uploads the same points again under a new name;
   readers MUST therefore deduplicate by point timestamp (they already do: the trace is keyed

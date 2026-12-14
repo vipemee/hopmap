@@ -1088,6 +1088,11 @@ object SecureStore {
     fun loadNoFixIntervalMs(context: Context): Long = MvSettings.ms(context, MvSettings.NOFIX_INTERVAL)
     /** Since when there is no GPS signal (0 = there is). */
     fun loadNoGpsSince(context: Context): Long { val a = loadNoFix(context); return if (loadNoFixCycles(context) in 1..a[0].toInt()) a[1] else 0L }
+    /** MV5: the minute (epoch minutes) of the last history batch and the next free suffix of that minute. */
+    fun loadHistNameHint(context: Context): LongArray = longArrayOf(getLongPref(context, "hist_name_minute", 0L), getLongPref(context, "hist_name_next", 0L))
+    fun saveHistNameHint(context: Context, minute: Long, next: Long) {
+        try { prefs(context).edit().putLong("hist_name_minute", minute).putLong("hist_name_next", next).apply() } catch (e: Exception) { Log.e(TAG, "hist name hint", e) }
+    }
     fun peekGapReason(context: Context): String? = try { prefs(context).getString("pending_gap_reason", null) } catch (e: Exception) { null }
 
     /** MV3: the pending parking detection (see days/ParkingTrigger): since when, runs so far, last run. */

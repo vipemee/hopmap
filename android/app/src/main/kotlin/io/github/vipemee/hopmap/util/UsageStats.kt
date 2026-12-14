@@ -28,6 +28,8 @@ class UsageStats(
     private var coarseFixes = 0 // B3-3: cycles whose best fix was coarser than the maximum accuracy
     private var wastedGnssMs = 0L // B3-3: GPS-on time of those cycles
     private var backedOffSlots = 0 // B3-2: upload slots skipped by the network backoff
+    private var histBatches = 0 // MV5: history batch files written
+    private var histNamesTaken = 0 // MV5: conditional PUTs answered 412 (the name was taken)
     private val serviceStarts = LinkedHashMap<String, Int>() // N1: foreground service starts by cause
     private val http = LinkedHashMap<String, LongArray>() // kind -> [count, bytesOut, bytesIn]
     private val stateMs = LinkedHashMap<String, Long>()
@@ -120,6 +122,13 @@ class UsageStats(
         }
     }
 
+    /** MV5: one history batch file was written; [namesTaken] names answered 412 before a free one was found. */
+    @Synchronized fun histBatch(namesTaken: Int) {
+        maybeFlush()
+        histBatches++
+        histNamesTaken += namesTaken
+    }
+
     /** F9-7: a slot that really uploaded something (counted once per slot, not per request). */
     @Synchronized fun uploadSlot() {
         maybeFlush()
@@ -192,7 +201,7 @@ class UsageStats(
         alarmWakes = 0
         rawCoarseNotStored = 0
         thinnedOut = 0
-        motionAccepted = 0; motionSuppressed = 0; coarseFixes = 0; wastedGnssMs = 0L; backedOffSlots = 0; serviceStarts.clear()
+        motionAccepted = 0; motionSuppressed = 0; coarseFixes = 0; wastedGnssMs = 0L; backedOffSlots = 0; histBatches = 0; histNamesTaken = 0; serviceStarts.clear()
         http.clear()
         stateMs.clear()
         if (currentState != null) stateSinceMs = now
@@ -213,6 +222,7 @@ class UsageStats(
         if (motionAccepted + motionSuppressed > 0) sb.append(" motion_triggers=$motionAccepted motion_suppressed=$motionSuppressed")
         if (coarseFixes > 0) sb.append(" coarse_fix_cycles=$coarseFixes wasted_gnss_s=${wastedGnssMs / 1000}")
         if (backedOffSlots > 0) sb.append(" slots_backed_off=$backedOffSlots")
+        if (histBatches > 0 || histNamesTaken > 0) sb.append(" hist_batches=$histBatches hist_names_taken=$histNamesTaken")
         if (serviceStarts.isNotEmpty()) sb.append(" service_starts=").append(serviceStarts.entries.joinToString(",") { "${it.key}:${it.value}" })
         val failed = http.entries.filter { it.key.endsWith("(failed)") }.sumOf { it.value[0] }
         if (failed > 0) sb.append(" http_failed=$failed")
@@ -238,6 +248,7 @@ class UsageStats(
             put("motionTriggers", motionAccepted); put("motionSuppressed", motionSuppressed)
             put("coarseFixCycles", coarseFixes); put("wastedGnssSeconds", wastedGnssMs / 1000)
             put("slotsBackedOff", backedOffSlots)
+            put("histBatches", histBatches); put("histNamesTaken", histNamesTaken)
             put("http", JSONObject().also { h ->
                 for ((k, a) in http) h.put(k, JSONObject().put("count", a[0]).put("bytesOut", a[1]).put("bytesIn", a[2]))
             })

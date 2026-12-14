@@ -438,9 +438,7 @@ class LocationForegroundService : Service() {
                     // Offline: the queue is flushed to the private folder first.
                     // Flushed raw points go to the history only: the displayed current
                     // position must NOT be overwritten by an unchecked point (PositionPolicy).
-                    PositionOutbox.flush(this) { pending ->
-                        solo!!.publishPosition(this, pending, currentGeojson = SecureStore.loadOwnLastPosition(this) ?: pending)
-                    }
+                    PositionOutbox.flushBatched(this, SecureStore.loadFixedUploadBatchMax(this)) { pts -> solo!!.publishSlot(this, pts, null) } // MV5: one batch, not one file per point
                     solo!!.publishPosition(this, geojson, currentGeojson = current)
                     solo!!.purgeRetention(SecureStore.loadUserRetentionDays(this))
                     io.github.vipemee.hopmap.pairing.Pairing.resealViewerIfDue(this, solo!!)
