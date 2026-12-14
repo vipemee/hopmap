@@ -24,6 +24,8 @@ object GapReason {
     const val RECORDING_OFF = "recording_off"
     /** The cycles ran but no acceptable fix came (indoors, no GNSS). */
     const val NO_FIX = "no_fix"
+    /** MV4: cycles ran but only coarse or non-GPS fixes came (no GPS signal): the first usable fix afterwards carries this reason. */
+    const val NO_GPS_FIX = "no_gps_fix"
     const val UNKNOWN = "unknown"
 
     /** Codes a cycle can report when it is skipped on purpose (`cycle_skipped` event). */

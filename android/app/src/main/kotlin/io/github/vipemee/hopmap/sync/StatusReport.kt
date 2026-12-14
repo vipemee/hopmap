@@ -17,6 +17,7 @@ object StatusReport {
     const val STILL = "still"
     const val NIGHT_QUIET = "night_quiet"
     const val LOCATION_OFF = "location_off"
+    const val NO_GPS_FIX = "no_gps_fix"
     const val NO_NETWORK = "no_network"
     const val UPLOAD_FAILING = "upload_failing"
     const val BATTERY_SAVER = "battery_saver"
@@ -25,7 +26,7 @@ object StatusReport {
     const val LAST_GASP = "last_gasp"
 
     /** Reporting priority, most informative first. */
-    val PRIORITY = listOf(LAST_GASP, PERMISSION_MISSING, LOCATION_OFF, RECORDING_DISABLED, BATTERY_SAVER, NO_NETWORK, UPLOAD_FAILING, NIGHT_QUIET, STILL, NONE)
+    val PRIORITY = listOf(LAST_GASP, PERMISSION_MISSING, LOCATION_OFF, RECORDING_DISABLED, BATTERY_SAVER, NO_GPS_FIX, NO_NETWORK, UPLOAD_FAILING, NIGHT_QUIET, STILL, NONE)
 
     // modes
     const val NORMAL = "normal"
@@ -66,6 +67,7 @@ object StatusReport {
     fun stateOf(movementLabel: String): String = when (movementLabel) {
         "stopped" -> "still"
         "vehicle" -> "vehicle"
+        "unknown" -> "unknown"
         else -> "walking"
     }
 
@@ -75,6 +77,8 @@ object StatusReport {
         val locationOff: Boolean = false,
         val recordingDisabled: Boolean = false,
         val batterySaver: Boolean = false,
+        /** MV4: only coarse or non-GPS fixes for several cycles in a row. */
+        val noGpsFix: Boolean = false,
         val noNetwork: Boolean = false,
         /** Uploads fail although the server answers (a damaged file on the server, a refusal): never "no network". */
         val uploadFailing: Boolean = false,
@@ -89,6 +93,7 @@ object StatusReport {
         i.locationOff -> LOCATION_OFF
         i.recordingDisabled -> RECORDING_DISABLED
         i.batterySaver -> BATTERY_SAVER
+        i.noGpsFix -> NO_GPS_FIX
         i.noNetwork -> NO_NETWORK
         i.uploadFailing -> UPLOAD_FAILING
         i.nightMode && i.still -> NIGHT_QUIET

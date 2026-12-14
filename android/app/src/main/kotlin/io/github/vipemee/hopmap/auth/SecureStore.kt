@@ -1079,6 +1079,15 @@ object SecureStore {
         try { prefs(context).edit().apply { if (reason == null) remove("pending_gap_reason") else putString("pending_gap_reason", reason) }.apply() } catch (e: Exception) { Log.e(TAG, "gap reason", e) }
     }
     fun loadDenseGapMs(context: Context): Long = MvSettings.ms(context, MvSettings.DENSE_GAP)
+    /** MV4: the no-GPS state: consecutive unusable cycles and when the streak began (0 = none). */
+    fun loadNoFix(context: Context): LongArray = longArrayOf(getLongPref(context, "no_fix_streak", 0L), getLongPref(context, "no_fix_since", 0L))
+    fun saveNoFix(context: Context, streak: Int, since: Long) {
+        try { prefs(context).edit().putLong("no_fix_streak", streak.toLong()).putLong("no_fix_since", since).apply() } catch (e: Exception) { Log.e(TAG, "no fix", e) }
+    }
+    fun loadNoFixCycles(context: Context): Int = MvSettings.get(context, MvSettings.NOFIX_CYCLES).toInt()
+    fun loadNoFixIntervalMs(context: Context): Long = MvSettings.ms(context, MvSettings.NOFIX_INTERVAL)
+    /** Since when there is no GPS signal (0 = there is). */
+    fun loadNoGpsSince(context: Context): Long { val a = loadNoFix(context); return if (loadNoFixCycles(context) in 1..a[0].toInt()) a[1] else 0L }
     fun peekGapReason(context: Context): String? = try { prefs(context).getString("pending_gap_reason", null) } catch (e: Exception) { null }
 
     /** MV3: the pending parking detection (see days/ParkingTrigger): since when, runs so far, last run. */

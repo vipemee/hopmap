@@ -11,7 +11,7 @@ package io.github.vipemee.hopmap.sync
  * - `status_overdue`: at (time), every (duration), last state (text)
  * - `status_overdue_still`: at (time), every (duration), since (time)
  * - `status_location_off`, `status_permission_missing`, `status_recording_disabled`, `status_battery_saver`,
- *   `status_no_network`, `status_upload_failing`, `status_upload_failing_corrupt`, `status_upload_failing_refused`: since (time)
+ *   `status_no_network`, `status_no_gps_fix`, `status_upload_failing`, `status_upload_failing_corrupt`, `status_upload_failing_refused`: since (time)
  * - `status_last_gasp_battery_low`: at (time), percent (number); the other `status_last_gasp_*`: at (time)
  * - `status_own_still`: since (time), minutes to the next check (number, always 1 or more); `status_own_still_now`: since (time),
  *   used when the next check is due in under a minute; `status_own_moving`: seconds (number, 1 or more); `status_own_moving_now`: no argument
@@ -33,7 +33,7 @@ object StatusSentence {
 
     private val PROBLEMS = setOf(
         StatusReport.LOCATION_OFF, StatusReport.PERMISSION_MISSING, StatusReport.RECORDING_DISABLED,
-        StatusReport.BATTERY_SAVER, StatusReport.NO_NETWORK, StatusReport.UPLOAD_FAILING, StatusReport.LAST_GASP,
+        StatusReport.BATTERY_SAVER, StatusReport.NO_GPS_FIX, StatusReport.NO_NETWORK, StatusReport.UPLOAD_FAILING, StatusReport.LAST_GASP,
     )
 
     /**

@@ -31,7 +31,7 @@ q7 (open, proposed yes) and is OFF by default.
   mode is `mode_user` if not null, otherwise `mode_guess`; every statistic and export uses the effective mode.
   A reader MUST accept an unknown mode string and show it as "Other" (never fail).
 - Gap reasons are the F5 codes (`process_restarted`, `alarm_late`, `service_overdue`, `timer_late`, `location_off`,
-  `permission_missing`, `recording_off`, `no_fix`, `unknown`); `gap_movement` is the F11 value stored on the first
+  `permission_missing`, `recording_off`, `no_fix`, `no_gps_fix` (MV4: only coarse or non-GPS fixes for several cycles), `unknown`); `gap_movement` is the F11 value stored on the first
   point after the gap (string, optional). Unknown reason strings are shown as "unknown".
 
 ## 3. Day summary

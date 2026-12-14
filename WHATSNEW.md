@@ -24,6 +24,9 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 - **The detection is retried.** It runs at the first ACCEPTED walking point (not on whatever fix the state change happened on), or after the 3 minute stop, and a few times at most.
 - **Replay of the owner's beta export (counts only):** 0 parking records before, 2 for the two rides of 14 December (rest points 08:31 and 18:48) now.
 
+### "No GPS signal" instead of a wrong guess (MV4)
+- When the cycles run but only coarse or network positions arrive (3 in a row, setting), the phone no longer falls back on the accelerometer and says "walking": the movement is "unknown", the status says "No GPS signal since HH:MM", and the cycles slow down to one every 3 minutes (less GPS searching during a hole: about half the attempts). The first good fix afterwards carries the reason "there was no GPS signal" in the Days and trace views.
+
 ## 0.1.0-beta32 (vs 0.1.0-beta31) (vs 0.1.0-beta31; dev build 0.1.0-beta31-dev8)
 
 ### Owner decisions of 2026-12-13 (OD-1, OD-2, OD-3; dev build 0.1.0-beta31-dev8)

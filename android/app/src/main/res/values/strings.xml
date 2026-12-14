@@ -106,6 +106,8 @@
     <string name="set_mv_dense_gap">A late timer is no recording gap when the stored fixes are at most this far apart (s)</string>
     <string name="set_mv_park_soft_gap">Parking: a late timer between the drive and the walk is no gap when the points are at most this far apart (s)</string>
     <string name="set_mv_park_stopped">Parking: a still stop this long after the car came to rest also ends the drive (s, 0 = only a walk)</string>
+    <string name="set_mv_nofix_cycles">No GPS signal after this many cycles with only coarse or non-GPS fixes</string>
+    <string name="set_mv_nofix_interval">Time between cycles while there is no GPS signal (s)</string>
     <string name="set_parking_median">Parking: drive median speed at least (km/h, 0 = off)</string>
     <string name="set_net_backoff">Wait after connection errors, minutes (comma list, empty = 1,2,5,15)</string>
     <string name="set_motion_cooldown">Motion trigger: at most one early cycle per (s)</string>
@@ -468,6 +470,7 @@
     <string name="status_recording_disabled">Recording is switched off on this phone since %1$s.</string>
     <string name="status_battery_saver">Battery saver is on since %1$s: updates may be late.</string>
     <string name="status_no_network">The phone had no network from %1$s; positions are kept on the phone and sent when it reconnects.</string>
+    <string name="status_no_gps_fix">No GPS signal since %1$s: the phone only gets coarse positions, so the movement is unknown. Positions are kept when it finds the signal again.</string>
     <string name="status_upload_failing">Uploads have been failing since %1$s; positions are kept on the phone and sent when it works again.</string>
     <string name="status_upload_failing_corrupt">Uploads have been failing since %1$s: a history file on the server is damaged; the phone is repairing it. Positions are kept on the phone.</string>
     <string name="status_upload_failing_refused">Uploads have been failing since %1$s: the server refused them. Positions are kept on the phone and sent when it works again.</string>
@@ -498,6 +501,7 @@
     <string name="gap_reason_location_off">location was switched off</string>
     <string name="gap_reason_permission_missing">the location permission was missing</string>
     <string name="gap_reason_recording_off">recording was switched off</string>
+    <string name="gap_reason_no_gps_fix">there was no GPS signal (only coarse positions)</string>
     <string name="gap_reason_no_fix">no usable position could be measured</string>
     <string name="gap_reason_unknown">reason unknown</string>
     <string name="set_stopped_alarm_clock">Wake exactly while stopped (shows an alarm icon, costs battery): use only if the phone sleeps too long</string>

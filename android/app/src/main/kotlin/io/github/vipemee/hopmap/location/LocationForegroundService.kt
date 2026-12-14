@@ -187,6 +187,7 @@ class LocationForegroundService : Service() {
             SecureStore.saveLastCycleTs(this, cycleStartTs)
             var geojson: String? = null
             var accepted = false
+            var noFixNow = false // MV4: no GPS signal for several cycles: the movement state is unknown, the state machine is not fed
             var thinnedUpload: List<String>? = null // F4-3: points to queue instead of the fresh fix (vehicle state)
             var machine = MovementStateMachine()
             try {
@@ -234,10 +235,14 @@ class LocationForegroundService : Service() {
                 }
                 // F11: speed between successive good fixes + average speed over a gap.
                 val locGeo = LocationProvider.buildGeoJson(loc)
-                val disp = MovementEvidence.displacement(this, locGeo) // MV1: before observe/check advance anything
-                val evidence = MovementEvidence.observe(this, locGeo)
+                // MV4: a cycle with only a coarse or non-GPS fix is unusable; after a few in a row the phone says so instead of guessing walking.
+                val preVerdict = try { PositionGate.check(this, locGeo, SecureStore.loadMovementClass(this), commit = false) } catch (e: Exception) { null }
+                noFixNow = noteFixOutcome(NoGpsFix.usable(preVerdict)).inNoFix
+                var evidence = ImpliedSpeed.Evidence()
                 val prevState = machine.state
                 val gateNow = SecureStore.loadVehicleGate(this)
+                val disp = if (noFixNow) null else MovementEvidence.displacement(this, locGeo) // MV1: before observe/check advance anything
+                if (!noFixNow) evidence = MovementEvidence.observe(this, locGeo)
                 fun evalFix(l: android.location.Location, steps: Long?, ev: io.github.vipemee.hopmap.location.ImpliedSpeed.Evidence, d: MovementEvidence.Displacement?, probation: Boolean, since: Long) {
                     // MV2: the cycle's own fix may be a fused one without a speed: prefer the latest continuous GPS fix that has one.
                     val l0 = l
@@ -269,7 +274,7 @@ class LocationForegroundService : Service() {
                         probation = probation,
                     )
                 }
-                evalFix(loc, stepsDelta, evidence, disp, false, prevCycleTs.takeIf { it > 0L } ?: (System.currentTimeMillis() - 60_000L))
+                if (!noFixNow) evalFix(loc, stepsDelta, evidence, disp, false, prevCycleTs.takeIf { it > 0L } ?: (System.currentTimeMillis() - 60_000L))
                 // MV1: ONE credible vehicle reading asks for ONE extra fix a few seconds later; it upgrades at once if it agrees.
                 if (machine.probationWanted) {
                     try {
@@ -344,7 +349,7 @@ class LocationForegroundService : Service() {
                     SecureStore.logEvent(this, "movement_state", detail)
                     SecureStore.saveOwnTraceEvent(this, "movement_state", detail, retention)
                 }
-                geojson = LocationProvider.stampGeoJson(LocationProvider.buildGeoJson(loc), SecureStore.loadLastIntervalMs(this), movement = machine.state.label, steps = stepsDelta, gapMovement = MovementEvidence.gapClass(this, evidence), gapReason = SecureStore.takeGapReason(this))
+                geojson = LocationProvider.stampGeoJson(LocationProvider.buildGeoJson(loc), SecureStore.loadLastIntervalMs(this), movement = if (noFixNow) "unknown" else machine.state.label, steps = stepsDelta, gapMovement = MovementEvidence.gapClass(this, evidence), gapReason = if (noFixNow) null else SecureStore.takeGapReason(this))
                 // Display policy: if the new fix is less accurate than the previous one and the
                 // previous point is inside the new accuracy circle, the new point still goes to
                 // the history but the previous position stays the displayed current one.
@@ -447,7 +452,11 @@ class LocationForegroundService : Service() {
                 // Network unavailable: the position goes to the local queue, re-sent later.
                 LogFile.log(TAG, "cycle error (position queued): ${e.message}")
                 io.github.vipemee.hopmap.sync.NetBackoff.noteFailure(this, e)
-                if (geojson == null) io.github.vipemee.hopmap.sync.CycleNotes.skipped(this, io.github.vipemee.hopmap.sync.CycleNotes.reasonOf(e)) // F5-2
+                if (geojson == null) {
+                    val why = io.github.vipemee.hopmap.sync.CycleNotes.reasonOf(e)
+                    io.github.vipemee.hopmap.sync.CycleNotes.skipped(this, why) // F5-2
+                    if (why == GapReason.NO_FIX) noFixNow = noteFixOutcome(false).inNoFix // MV4: no fix at all counts as an unusable cycle
+                }
                 // No second getFreshLocation here (it cost another 15 s of GPS): if the fix
                 // itself failed there is nothing to queue, the next cycle retries.
                 if (geojson != null && accepted) {
@@ -460,7 +469,7 @@ class LocationForegroundService : Service() {
             // the foreground loop keeps the daemon alive while the app process lives.
             // The alarm interval follows the same movement state as this loop.
             io.github.vipemee.hopmap.sync.StatusPublisher.answerIfWatched(this) // F6: the watch answer, then re-arm
-            val interval = io.github.vipemee.hopmap.sync.WatchMode.capInterval(this, AdaptiveInterval.next(this, machine.state, SecureStore.loadIntervalPresets(this)))
+            val interval = io.github.vipemee.hopmap.sync.WatchMode.capInterval(this, AdaptiveInterval.next(this, machine.state, SecureStore.loadIntervalPresets(this)).let { if (noFixNow) maxOf(it, SecureStore.loadNoFixIntervalMs(this)) else it })
             SecureStore.saveLastIntervalMs(this, interval)
             SecureStore.saveNextFixDueTs(this, System.currentTimeMillis() + interval)
             SyncScheduler.enqueue(this) // after the due time is stored: the alarm is armed for it
@@ -494,6 +503,28 @@ class LocationForegroundService : Service() {
                 }
             }
         }
+    }
+
+    /** MV4: feeds the no-GPS tracker with this cycle's outcome, persists it, writes the events, and stamps the recovery gap reason. */
+    private fun noteFixOutcome(usable: Boolean): NoGpsFix.Step {
+        val prev = SecureStore.loadNoFix(this)
+        val minCycles = SecureStore.loadNoFixCycles(this)
+        val step = NoGpsFix.advance(NoGpsFix.State(prev[0].toInt(), prev[1]), usable, System.currentTimeMillis(), minCycles)
+        SecureStore.saveNoFix(this, step.state.streak, step.state.sinceMs)
+        val retention = SecureStore.loadUserRetentionDays(this)
+        if (step.becameActive) {
+            val d = "cycles=${step.state.streak} since=${step.state.sinceMs / 1000}"
+            LogFile.log(TAG, "no GPS signal: $d (only coarse or non-GPS fixes), movement state unknown, cycles every ${SecureStore.loadNoFixIntervalMs(this) / 1000} s")
+            SecureStore.logEvent(this, "no_gps_fix", d)
+            SecureStore.saveOwnTraceEvent(this, "no_gps_fix", d, retention)
+        }
+        if (step.recovered) {
+            LogFile.log(TAG, "GPS signal back after ${prev[0]} unusable cycles")
+            SecureStore.logEvent(this, "gps_back", "cycles=${prev[0]}")
+            SecureStore.saveOwnTraceEvent(this, "gps_back", "cycles=${prev[0]}", retention)
+            SecureStore.savePendingGapReason(this, GapReason.NO_GPS_FIX) // stamped on the first point after the hole
+        }
+        return step
     }
 
     private fun shutdown() {

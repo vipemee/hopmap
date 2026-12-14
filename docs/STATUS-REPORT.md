@@ -59,7 +59,7 @@ status with `v` above 1.
 | `seq` | counter, increases with every write (a reader keeps the highest and ignores older, e.g. a replayed file). |
 | `at` | when the phone wrote it ("checked at"). |
 | `app` | app version string. |
-| `state` | `still`, `walking` or `vehicle` (the movement state machine). |
+| `state` | `still`, `walking`, `vehicle` (the movement state machine) or `unknown` (MV4: while there is no usable GPS fix, see `no_gps_fix`). A reader that does not know a value MUST show it as "unknown", never as movement. |
 | `stillSince` | when the state became `still` (only with `state = still`). |
 | `lastFixAt`, `lastFixAccM` | time and accuracy (m) of the last accepted fix (not its coordinates). |
 | `declaredMs` | the promise: "the next news within this long after `at`", the interval the phone itself plans (section 3). |
@@ -97,6 +97,7 @@ status with `v` above 1.
 | `still` | still since `stillSince`, location works, announced quiet | `status_still` |
 | `night_quiet` | still and night mode is shortening the schedule | `status_night_quiet` |
 | `location_off` | the system location switch is off | `status_location_off` |
+| `no_gps_fix` | MV4: the cycles run but only coarse or non-GPS fixes arrive (3 cycles in a row by default, setting): no GPS signal. `state` is `unknown`, `reasonSince` = when the first of those cycles ran; the cycles back off to 3 minutes. Ends with the first usable fix. | `status_no_gps_fix` |
 | `no_network` | the last upload attempt failed for lack of network (written on reconnect: "offline from .. to ..", `reasonSince` = start) | `status_no_network` |
 | `upload_failing` | uploads fail although the server answers (a damaged file on the server, an error status, a refusal): NOT a lack of network. Optional `detail` = `corrupt` (a history file on the server is damaged, the phone moves it aside and rebuilds it) or `refused` (the server answered with an error or refused the login); no `detail` = some other failure. `reasonSince` = start of the failures. Ends with the first slot that writes its history. | `status_upload_failing`, `status_upload_failing_corrupt`, `status_upload_failing_refused` |
 | `battery_saver` | the system battery saver is on (updates may be late) | `status_battery_saver` |
@@ -105,7 +106,7 @@ status with `v` above 1.
 | `last_gasp` | the last message before an expected silence; `gasp` says why | `status_last_gasp_<gasp>` |
 
 When several apply, the phone reports the most informative one in this order: `last_gasp`, `permission_missing`,
-`location_off`, `recording_disabled`, `battery_saver`, `no_network`, `upload_failing`, `night_quiet`, `still`, `none`.
+`location_off`, `recording_disabled`, `battery_saver`, `no_gps_fix`, `no_network`, `upload_failing`, `night_quiet`, `still`, `none`.
 `no_network` is set only after a real connection error (no route, DNS, timeout, reset) and ends at the first answer of the server of any kind (even an error status or a 304). A reader that does not know `upload_failing` or `detail` MUST treat the reason as an unknown problem and show the plain sentence (it must not say "no network").
 
 Last-gasp and recovery: the phone writes a status with `reason = last_gasp` and `gasp` = `battery_low` or `shutdown` when it receives low battery
@@ -130,6 +131,7 @@ formatted by the reader (for example `02:10`, `~15 min`). Keys are the names the
 | `status_permission_missing` | HopMap has no location permission on this phone since {since}. |
 | `status_recording_disabled` | Recording is switched off on this phone since {since}. |
 | `status_battery_saver` | Battery saver is on since {since}: updates may be late. |
+| `status_no_gps_fix` | No GPS signal since {since}: the phone only gets coarse positions, so the movement is unknown. Positions are kept when it finds the signal again. |
 | `status_no_network` | The phone had no network from {since}; positions are kept on the phone and sent when it reconnects. |
 | `status_upload_failing` | Uploads have been failing since {since}; positions are kept on the phone and sent when it works again. |
 | `status_upload_failing_corrupt` | Uploads have been failing since {since}: a history file on the server is damaged; the phone is repairing it. Positions are kept on the phone. |

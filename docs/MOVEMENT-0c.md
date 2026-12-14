@@ -23,4 +23,11 @@ A ride is labelled `vehicle` until two good GPS readings under 0.5 m/s are seen 
 - `gap_reason` values `timer_late`, `service_overdue` and `alarm_late` are not written on the first point of a cycle that ran late when the continuous GNSS stored fixes less than 120 s apart in between (36 such false flags in the owner's day). The contract is unchanged: the property stays optional and a reader that sees one still treats it as a gap.
 - The parking record contract (docs/DAYS.md section 5) is unchanged; records appear sooner (3 minutes after the car stopped, or at the first accepted walking point), and for rides whose walk started up to an hour after the stop.
 
-(MV4 to MV6 are added to this note as they are done.)
+## No GPS signal (MV4)
+
+- New gap reason `no_gps_fix` (docs/DAYS.md section 2): on the first usable fix after at least 3 cycles with only coarse or non-GPS fixes. Old readers show it as "unknown" (the contract already says so).
+- New status reason `no_gps_fix` and status `state` value `unknown` (docs/STATUS-REPORT.md); sentence key `status_no_gps_fix` with {since}. The viewer mirrors these later (see the report).
+- While the state is `unknown` the movement state machine is NOT fed (no accelerometer guess, no state change): the stored class stays what it was, only the status, the raw points of those cycles (property `movement` = `unknown`, rejected points) and the events `no_gps_fix` / `gps_back` say it. Filtered points never carry `unknown`: a rejected fix is not in the filtered trace.
+- Cycles back off to 3 minutes while there is no signal (never faster than the state's own interval). GPS cost: the cycles used to run every 64 to 119 s and each tried the GPS for up to the fix timeout; at 180 s about 40 to 60 percent fewer GPS attempts during a hole (a 23 minute hole: about 8 attempts instead of 15 to 20). Nothing more is spent.
+
+(MV5 and MV6 are added to this note as they are done.)

@@ -79,6 +79,7 @@ object DayText {
         "process_restarted" -> "the app was restarted"
         "alarm_late", "service_overdue", "timer_late" -> "the phone was asleep"
         "no_fix" -> "no position found"
+        "no_gps_fix" -> "there was no GPS signal"
         else -> "reason unknown"
     }
 

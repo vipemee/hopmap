@@ -29,7 +29,7 @@ object StatusPublisher {
     class Facts(
         val permissionMissing: Boolean, val locationOff: Boolean, val recordingDisabled: Boolean,
         val batterySaver: Boolean, val offlineSince: Long, val gasp: String?,
-        val uploadFailingSince: Long = 0L, val uploadFailingDetail: String = "",
+        val uploadFailingSince: Long = 0L, val uploadFailingDetail: String = "", val noGpsSince: Long = 0L,
     )
 
     fun facts(context: Context): Facts {
@@ -38,13 +38,13 @@ object StatusPublisher {
         val locOff = try { !lm.isLocationEnabled } catch (e: Exception) { false }
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         return Facts(perm, locOff, !SecureStore.loadSharingActive(context), pm.isPowerSaveMode, SecureStore.loadOfflineSince(context), SecureStore.loadGasp(context),
-            SecureStore.loadUploadFailingSince(context), SecureStore.loadUploadFailingDetail(context))
+            SecureStore.loadUploadFailingSince(context), SecureStore.loadUploadFailingDetail(context), SecureStore.loadNoGpsSince(context))
     }
 
     /** Builds the status now. [fix] is attached only for a watch answer. */
     fun build(context: Context, nowMs: Long, fix: StatusReport.Fix? = null, forGroup: Boolean = false): StatusReport.Status {
         val f = facts(context)
-        val state = StatusReport.stateOf(SecureStore.loadMovementClass(context))
+        val state = StatusReport.stateOf(if (f.noGpsSince > 0L) "unknown" else SecureStore.loadMovementClass(context))
         val stillSince = SecureStore.loadStillSinceMs(context)
         val night = SecureStore.loadNightModeEnabled(context) && state == "still" && stillSince > 0L &&
             nowMs - stillSince >= SecureStore.loadNightAfterMs(context)
@@ -53,13 +53,13 @@ object StatusPublisher {
         val reason = StatusReport.reasonOf(
             StatusReport.ReasonInput(
                 lastGasp = f.gasp != null, permissionMissing = f.permissionMissing, locationOff = f.locationOff,
-                recordingDisabled = f.recordingDisabled, batterySaver = f.batterySaver, noNetwork = f.offlineSince > 0L, uploadFailing = f.uploadFailingSince > 0L,
+                recordingDisabled = f.recordingDisabled, batterySaver = f.batterySaver, noGpsFix = f.noGpsSince > 0L, noNetwork = f.offlineSince > 0L, uploadFailing = f.uploadFailingSince > 0L,
                 nightMode = night, still = state == "still",
             ),
         )
         if (reason != SecureStore.loadReasonCode(context)) {
             SecureStore.saveReasonCode(context, reason)
-            SecureStore.saveReasonSince(context, if (reason == StatusReport.NO_NETWORK) f.offlineSince else if (reason == StatusReport.UPLOAD_FAILING) f.uploadFailingSince else if (reason == StatusReport.STILL || reason == StatusReport.NIGHT_QUIET) stillSince.takeIf { it > 0L } ?: nowMs else nowMs)
+            SecureStore.saveReasonSince(context, if (reason == StatusReport.NO_NETWORK) f.offlineSince else if (reason == StatusReport.NO_GPS_FIX) f.noGpsSince else if (reason == StatusReport.UPLOAD_FAILING) f.uploadFailingSince else if (reason == StatusReport.STILL || reason == StatusReport.NIGHT_QUIET) stillSince.takeIf { it > 0L } ?: nowMs else nowMs)
         }
         val declared = when {
             watched -> SecureStore.loadWatchFixIntervalMs(context)
