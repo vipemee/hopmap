@@ -167,7 +167,9 @@ class DayActivity : AppCompatActivity() {
         }
         val c = attrColor(com.google.android.material.R.attr.colorOnSurface)
         val leftView = TextView(this).apply {
-            text = r.left; textSize = 17f; setTextColor(c); setTypeface(typeface, android.graphics.Typeface.BOLD)
+            text = r.left; textSize = 17f; setTextColor(c)
+            // UI-A2: a trip activity is bold only when the user changed or validated it; places stay bold
+            setTypeface(typeface, if (r.trip == null || DayText.tripBold(r.trip)) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
             // D6-2: a tap on the activity label of a trip (not the rest of the row) changes the activity.
             if (r.kind == TimelineRow.Kind.TRIP && r.trip != null) {
                 minHeight = dp(48); gravity = Gravity.CENTER_VERTICAL
@@ -220,7 +222,7 @@ class DayActivity : AppCompatActivity() {
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         // D6-2: the activity label is the control (no extra button): a tap opens the list of activities.
         head.addView(TextView(this).apply {
-            text = DayText.tripLabel(t); textSize = 20f; setTypeface(typeface, android.graphics.Typeface.BOLD)
+            text = DayText.tripLabel(t); textSize = 20f; setTypeface(typeface, if (DayText.tripBold(t)) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL) // UI-A2
             minHeight = dp(48); gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, dp(12), 0)
             paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
             if (!t.gapOnly) ActivityDots.mark(this, t.mode, 14)

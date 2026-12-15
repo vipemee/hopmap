@@ -141,7 +141,7 @@ class StatsActivity : AppCompatActivity() {
             setBackgroundResource(selectableBackground())
         }
         val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        line.addView(TextView(this).apply { text = DayText.statsLabel(m); textSize = 17f; setTypeface(typeface, android.graphics.Typeface.BOLD); ActivityDots.mark(this, m.mode) },
+        line.addView(TextView(this).apply { text = DayText.statsLabel(m); textSize = 17f; setTypeface(typeface, if (DayText.statsBold(m)) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL) /* UI-A2 */; ActivityDots.mark(this, m.mode) },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         line.addView(TextView(this).apply { text = DayText.statsTotals(m, s.atLeast); textSize = 15f; gravity = Gravity.END },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))

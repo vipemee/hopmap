@@ -123,7 +123,7 @@ class StatsTest {
         assertEquals(setOf("car", "vehicle"), s.modes.map { it.mode }.toSet())
         assertEquals(1, s.guessedTrips) // only the second one is still a guess
         assertEquals("Car", DayText.statsLabel(s.modes.first { it.mode == "car" }))
-        assertEquals("Vehicle?", DayText.statsLabel(s.modes.first { it.mode == "vehicle" }))
+        assertEquals("Vehicle", DayText.statsLabel(s.modes.first { it.mode == "vehicle" }))
     }
 
     @Test

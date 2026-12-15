@@ -47,6 +47,6 @@ object ActivityStyle {
     /** The slot (0..5) of an activity's family. */
     fun slot(mode: String?): Int = familyOf(mode).slot
 
-    /** The nine activities of the picker (docs/DAYS.md item 19), in picker order (family slots ascending). */
-    val pickerModes: List<String> = listOf("walk", "run", "bike", "car", "train", "bus", "tram", "other_vehicle", "other")
+    /** The ten activities of the picker (docs/DAYS.md item 19; UI-A1 added the plain "vehicle", the detector's own word), in picker order (family slots ascending). */
+    val pickerModes: List<String> = listOf("walk", "run", "bike", "vehicle", "car", "train", "bus", "tram", "other_vehicle", "other")
 }

@@ -162,9 +162,10 @@ class ActivityGuessTest {
         assertTrue(rebuilt.byMode.containsKey("car"))
         // back to the guess
         assertNull(DayBuilder.withTripMode(rebuilt, bike.id, null).trips.first { it.id == bike.id }.modeUser)
-        // the label loses its question mark once chosen
+        // UI-A2: never a question mark; the label is bold once the user chose it
+        assertTrue(DayText.tripBold(rebuilt.trips.first { it.id == bike.id })); assertTrue(!DayText.tripBold(first.trips.first { it.id == bike.id }))
         assertEquals("Car", DayText.tripLabel(rebuilt.trips.first { it.id == bike.id }))
-        assertEquals("Bike?", DayText.tripLabel(first.trips.first { it.id == bike.id }))
+        assertEquals("Bike", DayText.tripLabel(first.trips.first { it.id == bike.id }))
     }
 
     @Test

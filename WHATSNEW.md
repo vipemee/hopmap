@@ -4,6 +4,11 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 
 ## Unreleased (branch worktree-export-log-10000)
 
+### Motion type: a plain "Vehicle" to choose, no "?", bold when you set it (UI-A1, UI-A2)
+- The correction list now has "Vehicle" (the detector's own word) between Bike and Car, so a vehicle trip can be confirmed without choosing car, bus or train. Car and Other vehicle stay. A confirmed "Vehicle" keeps the Car colour and counts as "vehicle" in the statistics.
+- The motion type is shown as a plain word: the "?" after a guessed type is gone (trip card, day timeline, Stats). The word is bold when you changed or confirmed it, normal when it is only the app's guess.
+- Contract: docs/DAYS.md section 2 lists `vehicle` among the corrections (`mode_user`). Tests: Ui1Test (5 tests) and the existing label tests updated.
+
 ### A point of the diagnostic export carries its row number (EX1)
 - Each point of `traceFiltered` has `row`: its 1-based number among the points of the whole stored trace, in time order, the number "#N" of the issues list. The export is simplified (points on a straight line are dropped) but the points that remain keep their original number. Events have none. A raw point has `row` only when it was stored (same time as a filtered point and not rejected or provisional).
 - Contract for the desktop viewer: docs/POINT-FIELDS.md section 2. Tests: Ex1Test (5 tests). Note: with a period filter on the map, the map counts from 1 again inside the period; the exported row is the number in the whole trace.

@@ -27,8 +27,8 @@ q7 (open, proposed yes) and is OFF by default.
 - A stay or trip belongs to the day in which it STARTS and is kept whole in the summary even if it crosses
   midnight; a display may cut it at midnight (the phone's day timeline does).
 - Modes (`mode_guess`, one of): `walk`, `run`, `bike`, `vehicle`. Corrections (`mode_user`, one of): `walk`,
-  `run`, `bike`, `car`, `train`, `bus`, `tram`, `other_vehicle`, `other`, or `null` (not corrected). The EFFECTIVE
-  mode is `mode_user` if not null, otherwise `mode_guess`; every statistic and export uses the effective mode.
+  `run`, `bike`, `vehicle`, `car`, `train`, `bus`, `tram`, `other_vehicle`, `other`, or `null` (not corrected). The EFFECTIVE
+  mode is `mode_user` if not null, otherwise `mode_guess`; every statistic and export uses the effective mode. (UI-A1, 2026-12-15: `vehicle` is also a valid correction: the owner confirms the detector's own word without choosing a sub-type; it counts as the Car colour family. UI-A2: a viewer shows the activity as a plain word, without "?"; bold only when `mode_user` is set.)
   A reader MUST accept an unknown mode string and show it as "Other" (never fail).
 - Gap reasons are the F5 codes (`process_restarted`, `alarm_late`, `service_overdue`, `timer_late`, `location_off`,
   `permission_missing`, `recording_off`, `no_fix`, `no_gps_fix` (MV4: only coarse or non-GPS fixes for several cycles), `unknown`); `gap_movement` is the F11 value stored on the first

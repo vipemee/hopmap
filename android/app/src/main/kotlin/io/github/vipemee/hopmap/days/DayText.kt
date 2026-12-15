@@ -69,8 +69,11 @@ object DayText {
         else -> "Other" // an unknown mode string is shown as "Other" (contract section 2), never an error
     }
 
-    /** The activity of a trip, with "?" while it is only guessed. */
-    fun tripLabel(t: Trip): String = modeLabel(t.mode) + if (t.modeUser == null) "?" else ""
+    /** The activity of a trip: just the word (UI-A2: no "?"; [tripBold] tells whether the user changed or validated it). */
+    fun tripLabel(t: Trip): String = modeLabel(t.mode)
+
+    /** UI-A2: bold when the user changed or validated the activity (a mode_user is stored), normal while it is only the app's guess. */
+    fun tripBold(t: Trip): Boolean = t.modeUser != null
 
     fun gapReason(code: String?): String = when (code) {
         "location_off" -> "location was switched off"
@@ -110,8 +113,10 @@ object DayText {
     /** Whole km/h in lists (docs/DAYS.md section 6.1: a merged percentile is exact to one bin only). */
     fun kmh(v: Double): String = String.format(Locale.US, "%.0f km/h", v)
 
-    /** The activity of a Stats row: "Vehicle?" while every trip of it is only guessed. */
-    fun statsLabel(m: ModeStats): String = modeLabel(m.mode) + if (m.trips > 0 && m.guessedTrips >= m.trips) "?" else ""
+    /** The activity of a Stats row: just the word (UI-A2); [statsBold] says whether every trip of it was set by the user. */
+    fun statsLabel(m: ModeStats): String = modeLabel(m.mode)
+
+    fun statsBold(m: ModeStats): Boolean = m.trips > 0 && m.guessedTrips == 0
 
     /** Second part of a Stats row: "at least 4 h 10 - 18 km". */
     fun statsTotals(m: ModeStats, atLeast: Boolean): String =

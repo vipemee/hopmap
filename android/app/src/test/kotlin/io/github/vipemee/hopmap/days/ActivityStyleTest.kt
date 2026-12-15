@@ -109,10 +109,10 @@ class ActivityStyleTest {
     }
 
     @Test
-    fun `the nine activities map to the six families in fixed slot order`() {
-        assertEquals(listOf("walk", "run", "bike", "car", "train", "bus", "tram", "other_vehicle", "other"), ActivityStyle.pickerModes)
+    fun `the ten activities map to the six families in fixed slot order`() {
+        assertEquals(listOf("walk", "run", "bike", "vehicle", "car", "train", "bus", "tram", "other_vehicle", "other"), ActivityStyle.pickerModes)
         val slots = ActivityStyle.pickerModes.map { ActivityStyle.slot(it) }
-        assertEquals(listOf(0, 1, 2, 3, 4, 4, 4, 5, 5), slots)
+        assertEquals(listOf(0, 1, 2, 3, 3, 4, 4, 4, 5, 5), slots)
         assertEquals(listOf(0, 1, 2, 3, 4, 5), ActivityStyle.families.map { it.slot })
         assertEquals(6, ActivityStyle.families.map { it.light }.toSet().size)
         assertEquals(6, ActivityStyle.families.map { it.dark }.toSet().size)
