@@ -489,3 +489,7 @@ Written while building U3 (shared activity palette), branch `p1c-batch`, 2026-12
     run, bike, car, train, bus, tram, other vehicle, other. Dark theme = the viewer's dark mode (`prefers-color-scheme` or its
     own switch). A value above this table is never invented by a reader: an unknown mode is `other`. On the phone it is used by
     the trip card, the timeline rows, the Stats bars and the picker; the calendar (U2) will reuse it.
+
+## D-SPLIT (2026-12-15): trips are split at long data holes
+
+A move that contains a data hole longer than `day_split_gap_s` (default 20 minutes, setting, 0 = never) is two trips, never one: the phone builds no trip across the hole, so each part has its own start, end, distance, moving time and mode. The hole itself stays in the day summary as a gap-only trip (no distance, one gap with its reason, as before for a hole between two places), so the day's gap flags and "at least" figures do not change; the phone's timeline does not draw it (OD-3). Contract for a reader: no field changes, the summary simply has more and shorter trips. A hole shorter than the threshold stays inside one trip as a flagged gap. Example: the 15 December drive over an 85 minute hole used to be one 98 minute vehicle trip and is now: trip, gap-only trip, trip.

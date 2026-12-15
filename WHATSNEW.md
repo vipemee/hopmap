@@ -4,6 +4,10 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 
 ## Unreleased (branch worktree-export-log-10000)
 
+### A trip is no longer built across a long data hole (D-SPLIT)
+- A drive that had an 85 minute hole in the middle (no GPS signal) used to be shown as one 98 minute trip. A data hole longer than 20 minutes (Advanced setting, 0 = never split) now splits it: a trip before the hole and a trip after it, each with its own time, distance and activity. The hole stays recorded in the day (its reason, and the "at least" figures), it is just not drawn as a trip. A shorter hole stays inside one trip as before.
+- Contract (viewer): no field change, the day summary has more and shorter trips: docs/DAYS.md, section D-SPLIT. Tests: DSplitTest (5 tests).
+
 ### The continuous GPS in a vehicle no longer takes coarse fused fixes (MV13)
 - In the vehicle state the continuous position request now asks for the GPS provider only. Before, it also asked the fused provider, which delivered coarse fixes (10000 m) that were rejected but could keep the vehicle state alive. The fused provider is still used when GPS is switched off. The points keep `src` = own_continuous.
 - One Advanced setting restores the old behaviour (Reset restores the new one). Tests: Mv13Test (5 tests).

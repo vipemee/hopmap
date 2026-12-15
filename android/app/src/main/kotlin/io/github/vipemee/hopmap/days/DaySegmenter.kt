@@ -45,6 +45,8 @@ class DayParams(
     val unlabeledMovingKmh: Double = 4.0,
     /** MV9: a move that lasts longer than [stayMinS] and whose mean speed (path / time) is below this is a stay, not a trip (km/h; 0 = off). */
     val slowTripKmh: Double = 0.5,
+    /** D-SPLIT: a data hole inside a move longer than this (s) splits the trip in two; the hole stays a gap-only trip (0 = never split). */
+    val splitGapS: Long = 1200,
     /** A change of mode (walk/vehicle) shorter than this is absorbed by the neighbour mode (s). */
     val modeMinS: Long = 120,
     /** A day is finalised this long after its end (h): today and the day before are rebuilt at every opening. */
@@ -96,7 +98,8 @@ sealed class Seg {
  */
 object DaySegmenter {
 
-    private class Run(var moving: Boolean, var a: Int, var b: Int)
+    /** [cutBefore]: D-SPLIT, this run starts right after a data hole longer than [DayParams.splitGapS]: it is never merged with the run before. */
+    private class Run(var moving: Boolean, var a: Int, var b: Int, var cutBefore: Boolean = false)
 
     fun segment(fixes: List<Fix>, p: DayParams): List<Seg> {
         val n = fixes.size
@@ -129,13 +132,15 @@ object DaySegmenter {
         for (i in 0 until n) {
             val mv = state[i] != 0
             val last = runs.lastOrNull()
-            if (last != null && last.moving == mv) last.b = i else runs.add(Run(mv, i, i))
+            // D-SPLIT: a data hole longer than splitGapS inside a move cuts the move in two: no trip is built across it
+            val cut = mv && last != null && last.moving && p.splitGapS > 0 && i > 0 && fixes[i].t - fixes[i - 1].t > p.splitGapS * 1000L
+            if (last != null && last.moving == mv && !cut) last.b = i else runs.add(Run(mv, i, i, cut))
         }
         fun mergeAdjacent(list: List<Run>): ArrayList<Run> {
             val out = ArrayList<Run>()
             for (r in list) {
                 val last = out.lastOrNull()
-                if (last != null && last.moving == r.moving) last.b = r.b else out.add(Run(r.moving, r.a, r.b))
+                if (last != null && last.moving == r.moving && !r.cutBefore) last.b = r.b else out.add(Run(r.moving, r.a, r.b, r.cutBefore))
             }
             return out
         }
@@ -149,7 +154,7 @@ object DaySegmenter {
             }
             runs = mergeAdjacent(runs)
             // Moves too short to be a trip are noise.
-            for (r in runs) if (r.moving && pathDist(max(r.a - 1, 0), min(r.b + 1, n - 1)) < p.tripMinDistM) r.moving = false
+            for (r in runs) if (r.moving && pathDist(if (r.cutBefore) r.a else max(r.a - 1, 0), min(r.b + 1, n - 1)) < p.tripMinDistM) r.moving = false
             // MV9: hours of "moving" that covered a few hundred metres are a stay with drifting points (a 1h54 "walk" of 249 m), not a trip.
             if (p.slowTripKmh > 0.0) for (r in runs) if (r.moving) {
                 val spanS = (fixes[r.b].t - fixes[r.a].t) / 1000.0
@@ -160,7 +165,10 @@ object DaySegmenter {
 
         val out = ArrayList<Seg>()
         for (r in runs) {
-            if (!r.moving) emitStays(fixes, gapReason, r.a, r.b, p, out) else emitTrips(fixes, gapReason, state, r.a, r.b, p, out)
+            if (!r.moving) { emitStays(fixes, gapReason, r.a, r.b, p, out); continue }
+            // D-SPLIT: the hole before a cut run is kept as a gap-only trip (flag and "at least" stay), the trips on either side end and start at its edges
+            if (r.cutBefore) out.add(Seg.TripSeg(gapOnlyTrip(fixes, gapReason, r.a)))
+            emitTrips(fixes, gapReason, state, r.a, r.b, p, out, leadCut = r.cutBefore, tailCut = runs.getOrNull(runs.indexOf(r) + 1)?.cutBefore == true)
         }
         out.sortBy { it.start }
         return mergeAcrossNoise(out, p)
@@ -220,7 +228,7 @@ object DaySegmenter {
 
     private class Sub(var state: Int, var a: Int, var b: Int)
 
-    private fun emitTrips(fixes: List<Fix>, gapReason: Array<String?>, state: IntArray, a: Int, b: Int, p: DayParams, out: MutableList<Seg>) {
+    private fun emitTrips(fixes: List<Fix>, gapReason: Array<String?>, state: IntArray, a: Int, b: Int, p: DayParams, out: MutableList<Seg>, leadCut: Boolean = false, tailCut: Boolean = false) {
         val n = fixes.size
         // Sub-runs by mode (walking = 1, vehicle = 2); a pause inside the move (state 0) goes with the mode before it.
         val subs = ArrayList<Sub>()
@@ -247,8 +255,8 @@ object DaySegmenter {
             }
         }
         for ((k, s) in subs.withIndex()) {
-            val x = if (k == 0) max(a - 1, 0) else s.a
-            val y = if (k == subs.size - 1) min(b + 1, n - 1) else subs[k + 1].a
+            val x = if (k == 0) (if (leadCut) a else max(a - 1, 0)) else s.a
+            val y = if (k == subs.size - 1) (if (tailCut) b else min(b + 1, n - 1)) else subs[k + 1].a
             // Time and distance come from the intervals between points of the move itself (not from the long
             // interval that leads from the last still point to the first moving one: it is mostly waiting).
             val cb = if (k == subs.size - 1) b else subs[k + 1].a

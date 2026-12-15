@@ -1012,6 +1012,7 @@ class SettingsActivity : AppCompatActivity() {
         numRow(R.string.set_day_moving_min, dayParams.movingMinKmh) { SecureStore.saveDayMovingMinKmh(this, it.toFloat()) }
         numRow(R.string.set_day_unlabeled_moving, dayParams.unlabeledMovingKmh) { SecureStore.saveDayUnlabeledMovingKmh(this, it.toFloat()) }
         numRow(R.string.set_day_slow_trip, dayParams.slowTripKmh) { SecureStore.saveDaySlowTripKmh(this, it.toFloat()) }
+        numRow(R.string.set_day_split_gap, dayParams.splitGapS / 60.0) { SecureStore.saveDaySplitGapS(this, (it * 60).toLong()) }
         numRow(R.string.set_day_mode_min, dayParams.modeMinS.toDouble()) { SecureStore.saveDayModeMinS(this, it.toLong()) }
         numRow(R.string.set_day_finalize, dayParams.finalizeAfterH.toDouble()) { SecureStore.saveDayFinalizeAfterH(this, it.toLong()) }
         val parkParams = SecureStore.loadParkingParams(this)

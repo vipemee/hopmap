@@ -192,6 +192,7 @@
     <string name="set_day_moving_min">Days: moving from (km/h)</string>
     <string name="set_day_unlabeled_moving">Days: moving without a state, from (km/h)</string>
     <string name="set_day_slow_trip">Days: a move longer than the stay time whose mean speed is below this is a stay (km/h, 0 = off)</string>
+    <string name="set_day_split_gap">Days: a data hole inside a move longer than this splits the trip (minutes, 0 = never)</string>
     <string name="set_day_mode_min">Days: shortest change of mode (seconds)</string>
     <string name="set_day_finalize">Days: day closed after (hours)</string>
     <!-- D2-3: steps permission (Android calls it "Physical activity") -->

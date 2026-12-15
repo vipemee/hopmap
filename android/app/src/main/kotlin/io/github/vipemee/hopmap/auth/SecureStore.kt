@@ -1178,7 +1178,7 @@ object SecureStore {
                 "trace_thin_min_dist_m", "trace_thin_turn_deg", "trace_thin_min_segment_m", "trace_thin_max_hold_ms", "trace_simplify_m", "trace_max_points", "trace_detail_zoom", "trace_detail_max_points", "raw_retention_days", "raw_max_accuracy_m", "export_simplify_m", "export_keep_gap_ms",
                 "implied_good_acc_m", "implied_window", "implied_gap_ms", "implied_gap_max_ms", "implied_min_pairs",
                 "day_stay_min_s", "day_stay_radius_m", "day_trip_min_dist_m", "day_hard_gap_s", "day_moving_min_kmh",
-                "day_unlabeled_moving_kmh", "day_mode_min_s", "day_finalize_after_h", "day_slow_trip_kmh",
+                "day_unlabeled_moving_kmh", "day_mode_min_s", "day_finalize_after_h", "day_slow_trip_kmh", "day_split_gap_s",
                 "guess_walk_max_kmh", "guess_run_max_kmh", "guess_foot_max_kmh", "guess_bike_max_kmh", "guess_vehicle_fast_kmh",
                 "guess_steps_foot", "guess_steps_none", "guess_steps_run", "guess_steps_min_s", "guess_min_moving_s",
                 "stats_fast_percentile", "stats_slow_percentile", "progress_show_after_ms",
@@ -1380,6 +1380,7 @@ object SecureStore {
             movingMinKmh = getFloatPref(context, "day_moving_min_kmh", d.movingMinKmh.toFloat()).toDouble(),
             unlabeledMovingKmh = getFloatPref(context, "day_unlabeled_moving_kmh", d.unlabeledMovingKmh.toFloat()).toDouble(),
             slowTripKmh = getFloatPref(context, "day_slow_trip_kmh", d.slowTripKmh.toFloat()).toDouble(),
+            splitGapS = getLongPref(context, "day_split_gap_s", d.splitGapS),
             modeMinS = getLongPref(context, "day_mode_min_s", d.modeMinS),
             finalizeAfterH = getLongPref(context, "day_finalize_after_h", d.finalizeAfterH),
             guess = loadGuessParams(context),
@@ -1419,6 +1420,7 @@ object SecureStore {
     fun saveDayMovingMinKmh(context: Context, v: Float) = putFloatPref(context, "day_moving_min_kmh", v)
     fun saveDayUnlabeledMovingKmh(context: Context, v: Float) = putFloatPref(context, "day_unlabeled_moving_kmh", v)
     fun saveDaySlowTripKmh(context: Context, v: Float) = putFloatPref(context, "day_slow_trip_kmh", v)
+    fun saveDaySplitGapS(context: Context, v: Long) = putLongPref(context, "day_split_gap_s", v)
     fun saveDayModeMinS(context: Context, v: Long) = putLongPref(context, "day_mode_min_s", v)
     fun saveDayFinalizeAfterH(context: Context, v: Long) = putLongPref(context, "day_finalize_after_h", v)
 
