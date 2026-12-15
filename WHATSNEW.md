@@ -4,6 +4,10 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 
 ## Unreleased (branch worktree-export-log-10000)
 
+### The continuous GPS in a vehicle no longer takes coarse fused fixes (MV13)
+- In the vehicle state the continuous position request now asks for the GPS provider only. Before, it also asked the fused provider, which delivered coarse fixes (10000 m) that were rejected but could keep the vehicle state alive. The fused provider is still used when GPS is switched off. The points keep `src` = own_continuous.
+- One Advanced setting restores the old behaviour (Reset restores the new one). Tests: Mv13Test (5 tests).
+
 ### Fix wait experiment: 10 s instead of 5 s with many satellites (MV12)
 - The beta34 log had 41% of the fresh-fix cycles ending without GPS after 5 s, half of them with 8 or more satellites used. For one-day experiment the wait after the first fix is now 10 s instead of 5 s, only while 8 or more satellites are used in the fix and the phone is not still (the stopped state keeps 5 s). Cost: at most 5 s more GPS in such a cycle.
 - Each cycle logs one line: "fix wait: N ms (base 5000 ms, extended=yes/no, satellites used=N), outcome=GPS|coarse". After one day count the lines with outcome=coarse against the total (41% before).

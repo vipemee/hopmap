@@ -118,6 +118,7 @@
     <string name="set_mv_fixwait_ext">Longer fix wait while many satellites are used and the phone is not still (1 = on, 0 = off; experiment)</string>
     <string name="set_mv_fixwait_ext_s">...the longer wait after the first fix (s)</string>
     <string name="set_mv_fixwait_ext_sats">...needs at least this many satellites used</string>
+    <string name="set_mv_gnss_gps_only">The continuous GPS in a vehicle asks for the GPS provider only, not the fused one (1 = on, 0 = old behaviour)</string>
     <string name="set_mv_nofix_interval">Time between cycles while there is no GPS signal (s)</string>
     <string name="set_parking_median">Parking: drive median speed at least (km/h, 0 = off)</string>
     <string name="set_net_backoff">Wait after connection errors, minutes (comma list, empty = 1,2,5,15)</string>

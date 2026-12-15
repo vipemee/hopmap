@@ -74,6 +74,18 @@ object ContinuousGnss {
         }
     }
 
+
+    /**
+     * MV13 (pure): the providers of the continuous request. The continuous request runs only in the vehicle state; there it asks for the
+     * GPS provider ONLY (the fused provider delivered coarse 10000 m fixes that held the vehicle state, 2026-12-15). With [gpsOnly] off
+     * (setting) the old behaviour: fused too. When GPS is off the fused provider is still used, so the request is not empty.
+     */
+    fun providersFor(fusedAvailable: Boolean, gpsEnabled: Boolean, gpsOnly: Boolean): List<String> {
+        val out = mutableListOf<String>()
+        if (fusedAvailable && (!gpsOnly || !gpsEnabled)) out += LocationManager.FUSED_PROVIDER
+        if (gpsEnabled) out += LocationManager.GPS_PROVIDER
+        return out
+    }
     @Synchronized
     fun start(context: Context, intervalMs: Long, minDistanceM: Float) {
         if (listener != null && params == intervalMs to minDistanceM) return
@@ -81,11 +93,12 @@ object ContinuousGnss {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val l = LocationListener { loc -> onFix(loc) }
-        val providers = mutableListOf<String>()
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
-            runCatching { lm.hasProvider(LocationManager.FUSED_PROVIDER) && lm.isProviderEnabled(LocationManager.FUSED_PROVIDER) }.getOrDefault(false)
-        ) providers += LocationManager.FUSED_PROVIDER
-        if (runCatching { lm.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false)) providers += LocationManager.GPS_PROVIDER
+        val providers = providersFor(
+            fusedAvailable = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
+                runCatching { lm.hasProvider(LocationManager.FUSED_PROVIDER) && lm.isProviderEnabled(LocationManager.FUSED_PROVIDER) }.getOrDefault(false),
+            gpsEnabled = runCatching { lm.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false),
+            gpsOnly = io.github.vipemee.hopmap.auth.MvSettings.flag(context, io.github.vipemee.hopmap.auth.MvSettings.GNSS_GPS_ONLY),
+        )
         if (providers.isEmpty()) return
         for (p in providers) {
             try {

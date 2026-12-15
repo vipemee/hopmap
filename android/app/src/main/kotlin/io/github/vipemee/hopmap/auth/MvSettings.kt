@@ -66,12 +66,15 @@ object MvSettings {
     val EXT_WAIT_S = S("mv_fixwait_ext_s", 10f, R.string.set_mv_fixwait_ext_s)
     val EXT_MIN_SAT = S("mv_fixwait_ext_sats", 8f, R.string.set_mv_fixwait_ext_sats)
 
+    // MV13
+    val GNSS_GPS_ONLY = S("mv_gnss_gps_only", 1f, R.string.set_mv_gnss_gps_only)
+
     val ALL: List<S> = listOf(
         MAX_GPS_SPEED, MAX_GPS_SPEED_ACC, PROBATION, PROBATION_ACC, PROBATION_DELAY, BIKE_SPEED, BIKE_MAX_STEPS,
         FAR_ACC, FAR_SPEED, FAR_FACTOR, GNSS_FAST_SPEED, GNSS_STATION_GRACE,
         SLOW_SPEED, SLOW_FIXES, SLOW_WINDOW, FAST_DOWNGRADE,
         PARK_NEAR_S, PARK_NEAR_M, DENSE_GAP, PARK_SOFT_GAP, PARK_STOPPED, NOFIX_CYCLES, NOFIX_INTERVAL,
-        RING_LINES, LOG_THROTTLE, STILL_STOP, STILL_FIRST_CYCLE, WALK_EVIDENCE, LOCK_RETRY, OVERDUE_FACTOR, OVERDUE_MIN, EXT_WAIT, EXT_WAIT_S, EXT_MIN_SAT,
+        RING_LINES, LOG_THROTTLE, STILL_STOP, STILL_FIRST_CYCLE, WALK_EVIDENCE, LOCK_RETRY, OVERDUE_FACTOR, OVERDUE_MIN, EXT_WAIT, EXT_WAIT_S, EXT_MIN_SAT, GNSS_GPS_ONLY,
     )
 
     fun get(context: Context, s: S): Float = SecureStore.loadAdvFloat(context, s.key, s.def)
