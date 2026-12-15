@@ -20,6 +20,9 @@ class FakeDav(val base: String = "https://dav.test/remote.php/dav/files/u/HopMap
 
     /** Runs once before the PUT of a path is processed (simulates another writer). */
     var beforePut: ((String) -> Unit)? = null
+
+    /** Forces a status for a PUT of a path, once per call (null = normal behaviour). */
+    var forcePut: (String) -> Int? = { null }
     private var etagCounter = 0
 
     private val rootPath = java.net.URI(base).path
@@ -65,8 +68,10 @@ class FakeDav(val base: String = "https://dav.test/remote.php/dav/files/u/HopMap
             val parent = p.substringBeforeLast('/')
             val ifNone = req.header("If-None-Match")
             val ifMatch = req.header("If-Match")
+            val forced = forcePut(p)
             val buf = okio.Buffer().also { req.body?.writeTo(it) }.readByteArray()
             when {
+                forced != null -> resp(req, forced)
                 parent !in folders -> resp(req, 409)
                 ifNone == "*" && files.containsKey(p) -> resp(req, 412)
                 ifMatch != null && (!files.containsKey(p) || etags[p] != ifMatch) -> resp(req, 412)

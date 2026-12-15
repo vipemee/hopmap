@@ -59,6 +59,9 @@ object StatusReport {
         val detail: String? = null,
         /** ST1-3: which provider gave the last fix (`gps`, `network`, `fused`, ...); no coordinates. Absent on older phones. */
         val lastFixSrc: String? = null,
+        /** ST2: time of the last position CHECK (a cycle that tried for a fix; not the write time of the status) and what it got: `gps`, `coarse` or `none`. 0 / null on older phones. */
+        val lastCheckTs: Long = 0L,
+        val lastCheckSrc: String? = null,
     )
 
     /** `slack = max(minSlackMs, percent of declaredMs)`; nextNewsBy = at + declaredMs + slack (STATUS-REPORT.md section 3). */
@@ -114,6 +117,7 @@ object StatusReport {
         if (s.gasp != null) o.put("gasp", s.gasp)
         if (!s.detail.isNullOrEmpty()) o.put("detail", s.detail)
         if (!s.lastFixSrc.isNullOrEmpty()) o.put("lastFixSrc", s.lastFixSrc)
+        if (s.lastCheckTs > 0L && CheckSource.valid(s.lastCheckSrc)) { o.put("lastCheckTs", s.lastCheckTs); o.put("lastCheckSrc", s.lastCheckSrc) }
         s.watch?.let { o.put("watch", JSONObject().put("req", it.req).put("state", it.state).put("until", it.until).apply { if (it.answeredAt > 0L) put("answeredAt", it.answeredAt) }) }
         s.fix?.let { o.put("fix", JSONObject().put("t", it.t).put("lat", it.lat).put("lon", it.lon).put("accM", it.accM)) }
         if (includeBattery) s.battery?.let { o.put("battery", JSONObject().put("pct", it.pct).put("charging", it.charging)) }
@@ -135,6 +139,8 @@ object StatusReport {
             battery = o.optJSONObject("battery")?.let { Battery(it.optInt("pct"), it.optBoolean("charging")) },
             detail = o.optString("detail", "").ifEmpty { null },
             lastFixSrc = o.optString("lastFixSrc", "").ifEmpty { null },
+            lastCheckTs = (if (o.has("lastCheckTs")) o.optLong("lastCheckTs", 0L) else o.optLong("last_check_ts", 0L)).coerceAtLeast(0L),
+            lastCheckSrc = (if (o.has("lastCheckSrc")) o.optString("lastCheckSrc", "") else o.optString("last_check_src", "")).lowercase().takeIf { CheckSource.valid(it) },
         )
     } catch (e: Exception) {
         null

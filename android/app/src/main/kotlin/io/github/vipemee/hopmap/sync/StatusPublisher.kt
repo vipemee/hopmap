@@ -85,6 +85,7 @@ object StatusPublisher {
             watch = w, fix = fix, battery = if (!forGroup && SecureStore.loadStatusBattery(context)) battery(context) else null, // OD-2: never for a group
             detail = if (reason == StatusReport.UPLOAD_FAILING) f.uploadFailingDetail.ifEmpty { null } else null,
             lastFixSrc = last?.let { runCatching { JSONObject(it).getJSONObject("properties").optString("provider", "") }.getOrNull() }?.ifEmpty { null },
+            lastCheckTs = SecureStore.loadLastCheckTs(context), lastCheckSrc = SecureStore.loadLastCheckSrc(context)?.takeIf { CheckSource.valid(it) && SecureStore.loadLastCheckTs(context) > 0L },
         )
     }
 

@@ -59,7 +59,8 @@ object StatusSentence {
             }
         }
         // ST1-3: late = past the announced time of the next news (the reader) or of the next check plus the contract slack (own phone).
-        val checked = if (own && checkedMs > 0L) checkedMs else st.at
+        // ST2: the real last check when the status carries it (never the write time of the status); an older phone keeps the old rule.
+        val checked = if (st.lastCheckTs > 0L) st.lastCheckTs else if (own && checkedMs > 0L) checkedMs else st.at
         val late = if (own) nextCheckMs > 0L && nowMs > nextCheckMs + (st.nextNewsBy - st.at - st.declaredMs).coerceAtLeast(0L) else nowMs > st.nextNewsBy
         if (late) {
             val still = st.stillSince.takeIf { it > 0L } ?: st.at
@@ -72,7 +73,7 @@ object StatusSentence {
         if (st.state == "still") {
             val still = st.stillSince.takeIf { it > 0L } ?: st.at
             if (st.reason == StatusReport.NIGHT_QUIET) return Sentence("status_night_quiet", listOf(Arg.Time(still), Arg.Time(checked)), Kind.ANNOUNCED)
-            val src = sourceLabel(st.lastFixSrc ?: providerHint)
+            val src = checkLabel(st.lastCheckSrc) ?: if (st.lastCheckSrc != null) null else sourceLabel(st.lastFixSrc ?: providerHint)
             return if (src == null) Sentence("status_here_still_nosrc", listOf(Arg.Time(still), Arg.Time(checked)), Kind.ANNOUNCED)
             else Sentence("status_here_still", listOf(Arg.Time(still), Arg.Time(checked), Arg.Text(src)), Kind.ANNOUNCED)
         }
@@ -91,6 +92,9 @@ object StatusSentence {
         "fused" -> "fused"
         else -> null
     }
+
+    /** ST2: the words for what the last check got; a coarse check is never called GPS; `none` (no fix) and an unknown value give no source. */
+    fun checkLabel(src: String?): String? = when (src) { CheckSource.GPS -> "GPS"; CheckSource.COARSE -> "approximate"; else -> null }
 
     /** ST1-2: the marker carries a warning badge for a problem reason or a late status, never for a normal one. */
     fun needsBadge(s: Sentence): Boolean = s.kind != Kind.ANNOUNCED

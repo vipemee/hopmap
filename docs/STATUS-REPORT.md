@@ -64,6 +64,7 @@ status with `v` above 1.
 | `stillSince` | when the state became `still` (only with `state = still`). |
 | `lastFixAt`, `lastFixAccM` | time and accuracy (m) of the last accepted fix (not its coordinates). |
 | `lastFixSrc` | optional (ST1-3): the provider of that fix, `gps`, `network` or `fused`; a reader that does not know the value or finds none omits the source from the sentence (`status_here_still_nosrc`). In a group the position's own `provider` property may serve as a fallback. |
+| `lastCheckTs`, `lastCheckSrc` | optional (ST2, 2026-12-15): the time of the last position CHECK (a cycle that tried to get a fix; epoch ms) and what it got: `gps` (a GPS fix at least as accurate as the good-accuracy setting), `coarse` (a fix that is not good GPS: network, fused, a coarse GPS fix) or `none` (no fix at all). It is NOT the write time `at` and never a heartbeat. A reader MUST never call a `coarse` check "GPS"; it also accepts the snake_case spelling `last_check_ts`, `last_check_src` (the viewer does). Older phones send neither: the reader then shows "Status sent {at}" and no check. `lastFixAt` (last accepted fix) can be older than `lastCheckTs`: the sentence says "last seen" for the first and "last check" for the second, and the check time is never earlier than the last seen time. |
 | `declaredMs` | the promise: "the next news within this long after `at`", the interval the phone itself plans (section 3). |
 | `nextNewsBy` | `at + declaredMs + slack`: the latest time news is expected, the slack covering what Android allows. A reader says "overdue" only after this time. |
 | `mode` | `normal`, `watched` (a watch lease is active) or `night` (night mode, F9-6, slots of 15 min). |
@@ -225,3 +226,12 @@ single `fix` of a watch answer, which only the requester who asked can read (sol
 group: it is the position the members already share). The owner can refuse watch requests and can stop sharing with a
 group, which removes the group position and its status. Nothing in the status is written when no viewer is paired and
 no group is joined.
+ 
+## 11. ST2: honest check time and source (2026-12-15)
+
+The beta34 review found "checked 20:26, GPS" where 20:26 was the time the status was written and the real last check
+was a coarse fix at 20:16. Since ST2 the status carries `lastCheckTs` and `lastCheckSrc` (section 2). The phone-side
+sentence uses them: `status_here_still` shows `{source}` = `GPS` for `gps`, `approximate` for `coarse`, and no source
+(`status_here_still_nosrc`) for `none`; `{checked}` is `lastCheckTs`. Without the fields the old rule applies.
+Viewer: task V-I4 (reads both spellings). The uploads that answer HTTP 423 (locked) are retried once after a short wait
+(setting `mv_lock_retry_s`, 1.5 s); no contract change.

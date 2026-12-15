@@ -55,6 +55,10 @@ class WebDavClient(private val http: OkHttpClient = defaultHttp()) {
         /** App context set at startup (HopMapApp) so the HTTP timeout can be a user setting. */
         var appContext: android.content.Context? = null
 
+        /** ST2: the wait before the single retry of a PUT answered 423 (setting, Advanced). */
+        private fun lockRetryMs(): Long =
+            appContext?.let { io.github.vipemee.hopmap.auth.MvSettings.ms(it, io.github.vipemee.hopmap.auth.MvSettings.LOCK_RETRY) } ?: 1_500L
+
         private fun timeoutMs(): Long =
             appContext?.let { io.github.vipemee.hopmap.auth.SecureStore.loadDavHttpTimeoutMs(it) } ?: 20_000L
 
@@ -264,23 +268,31 @@ class WebDavClient(private val http: OkHttpClient = defaultHttp()) {
     @Throws(IOException::class)
     fun put(fileUrl: String, content: ByteArray, creds: DavCredentials) {
         guardPath(fileUrl)
-        val req = Request.Builder()
-            .url(fileUrl)
-            .put(content.toRequestBody("application/octet-stream".toMediaType()))
-            .header("Authorization", creds.authHeader)
-            .header("User-Agent", USER_AGENT)
-            .build()
-        http.newCall(req).execute().use { resp ->
-            resp.body?.string()
-            val code = resp.code
-            LogFile.log(TAG, "PUT $fileUrl -> $code")
-            if (code in 200..299) return
-            if (code == 401 || code == 403) {
-                throw AuthException("HTTP $code: WebDAV credentials rejected.")
+        // ST2: HTTP 423 (locked by a concurrent writer) is retried ONCE after a short wait (the next write succeeds in practice).
+        for (attempt in 0..1) {
+            val req = Request.Builder()
+                .url(fileUrl)
+                .put(content.toRequestBody("application/octet-stream".toMediaType()))
+                .header("Authorization", creds.authHeader)
+                .header("User-Agent", USER_AGENT)
+                .build()
+            val locked = http.newCall(req).execute().use { resp ->
+                resp.body?.string()
+                val code = resp.code
+                LogFile.log(TAG, "PUT $fileUrl -> $code")
+                if (code in 200..299) return
+                if (code == 401 || code == 403) {
+                    throw AuthException("HTTP $code: WebDAV credentials rejected.")
+                }
+                if (code != 423 || attempt > 0) throw IOException("PUT HTTP $code")
+                true
             }
-            throw IOException("PUT HTTP $code")
+            if (locked) pause(lockRetryMs())
         }
     }
+
+    /** ST2: waits before the one retry after a 423; overridable in tests. */
+    var pause: (Long) -> Unit = { ms -> try { Thread.sleep(ms) } catch (_: InterruptedException) { Thread.currentThread().interrupt() } }
 
     /** GET — downloads a file. Returns its binary content. */
     @Throws(IOException::class)

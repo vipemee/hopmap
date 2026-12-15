@@ -4,6 +4,11 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 
 ## Unreleased (branch worktree-export-log-10000)
 
+### The status tells the real last check, never "GPS" for a coarse one (ST2)
+- The status now carries `lastCheckTs` (the time of the last position check, a cycle that tried for a fix) and `lastCheckSrc` (`gps`, `coarse` or `none`). The sentence on the phone says "checked 20:16, approximate" for a coarse fix, "checked 20:16, GPS" only for a good GPS fix, and no source when the check found nothing. Before, "checked" was the time the status was written (a heartbeat) and the source was that of the last accepted fix, so the sentence could say "checked 20:26, GPS" while the real check at 20:16 was a coarse fix.
+- Old data and old phones: unchanged sentence. Contract (for the desktop viewer, task V-I4): docs/STATUS-REPORT.md sections 2 and 11. Field names are camelCase like the rest of the status; the viewer reads `last_check_ts` / `last_check_src` too.
+- An upload answered HTTP 423 (locked by a concurrent writer) is retried once after 1.5 s (Advanced setting, Reset restores it); the log of 2026-12-15 had 6 of them. Tests: St2Test (10 tests).
+
 ### No "walking" without evidence (MV9)
 - The log of 2026-12-15 had three false walks (16:27, 17:57, 19:36): a significant-motion trigger plus a coarse or network fix with 0 steps turned "stopped" into "walking" through the accelerometer branch, and the "walking" points moved 2 m. Now walking needs steps, or a GPS speed of 0.5 m/s or more from an accurate fix (30 m), or the speed between good fixes; the accelerometer alone never changes the state.
 - The speed field of a non-GPS fix (fused, network) is ignored by the movement state (spikes of 69, 80 and 318 m/s were seen with 3-5 m accuracy), and by the marker's motion icon. Trip statistics (mean, p50, p95) never read that field: they come from the distance between stored points.

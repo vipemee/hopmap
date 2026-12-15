@@ -793,7 +793,7 @@ class MapActivity : AppCompatActivity() {
             val now = System.currentTimeMillis()
             val st = io.github.vipemee.hopmap.sync.StatusPublisher.build(this, now)
             val sentence = io.github.vipemee.hopmap.sync.StatusSentence.compose(
-                st, now, own = true, nextCheckMs = SecureStore.loadNextFixDueTs(this), checkedMs = SecureStore.loadLastCycleTs(this),
+                st, now, own = true, nextCheckMs = SecureStore.loadNextFixDueTs(this), checkedMs = SecureStore.loadLastCheckTs(this).takeIf { it > 0L } ?: SecureStore.loadLastCycleTs(this),
             )
             val text = renderSentence(sentence)
             val badge = io.github.vipemee.hopmap.sync.StatusSentence.needsBadge(sentence)

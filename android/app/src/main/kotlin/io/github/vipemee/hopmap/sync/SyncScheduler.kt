@@ -297,6 +297,7 @@ class SyncReceiver : BroadcastReceiver() {
                     LogFile.log(TAG, "daemon raw provisional point: ${LogFile.brief(e)}")
                 }
             }
+            SecureStore.saveLastCheck(context, System.currentTimeMillis(), CheckSource.classify(true, loc.provider, if (loc.hasAccuracy()) loc.accuracy else null, SecureStore.loadGoodAccuracyM(context))) // ST2
             if (loc.hasSpeed()) {
                 SecureStore.saveMovementState(context, SecureStore.loadLastMoving(context), loc.speed)
             }

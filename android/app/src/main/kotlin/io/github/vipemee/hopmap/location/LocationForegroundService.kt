@@ -212,6 +212,7 @@ class LocationForegroundService : Service() {
                     }
                 }
                 lastSpeed = if (loc.hasSpeed()) loc.speed else null
+                SecureStore.saveLastCheck(this, System.currentTimeMillis(), io.github.vipemee.hopmap.sync.CheckSource.classify(true, loc.provider, if (loc.hasAccuracy()) loc.accuracy else null, SecureStore.loadGoodAccuracyM(this))) // ST2: a real check, and what it got
                 // Hardware step counter (free non-wakeup read at each cycle): delta since the
                 // last cycle, used as walking evidence when no fresh GPS speed exists.
                 val stepsDelta = StepCounter.sampleDelta(this)
@@ -465,6 +466,7 @@ class LocationForegroundService : Service() {
                     val why = io.github.vipemee.hopmap.sync.CycleNotes.reasonOf(e)
                     io.github.vipemee.hopmap.sync.CycleNotes.skipped(this, why) // F5-2
                     io.github.vipemee.hopmap.util.CycleRing.record(this, io.github.vipemee.hopmap.util.CycleRing.format(System.currentTimeMillis(), null, null, why, machine.state.label), SecureStore.loadCycleRingLines(this)) // MV6
+                    SecureStore.saveLastCheck(this, System.currentTimeMillis(), io.github.vipemee.hopmap.sync.CheckSource.NONE) // ST2: a check that got no fix
                     if (why == GapReason.NO_FIX) noFixNow = noteFixOutcome(false).inNoFix // MV4: no fix at all counts as an unusable cycle
                 }
                 // No second getFreshLocation here (it cost another 15 s of GPS): if the fix

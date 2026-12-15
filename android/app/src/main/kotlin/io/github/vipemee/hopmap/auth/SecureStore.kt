@@ -977,6 +977,12 @@ object SecureStore {
     /** Timestamp of the last daemon/foreground cycle (for the motion debounce). */
     fun saveLastCycleTs(context: Context, ts: Long) = putLongPref(context, KEY_LAST_CYCLE_TS, ts)
     fun loadLastCycleTs(context: Context): Long = getLongPref(context, KEY_LAST_CYCLE_TS, 0L)
+    /** ST2: the last position check (a cycle that tried for a fix): its time and what it got (gps, coarse, none). Never written by a heartbeat. */
+    fun saveLastCheck(context: Context, ts: Long, src: String) {
+        try { prefs(context).edit().putLong("last_check_ts", ts).putString("last_check_src", src).apply() } catch (e: Exception) { Log.e(TAG, "last check", e) }
+    }
+    fun loadLastCheckTs(context: Context): Long = getLongPref(context, "last_check_ts", 0L)
+    fun loadLastCheckSrc(context: Context): String? = try { prefs(context).getString("last_check_src", null) } catch (e: Exception) { null }
 
     // ---- F6: watch request (docs/WATCH-REQUEST.md); every number is a setting ----------------
 
