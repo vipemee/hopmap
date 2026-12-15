@@ -17,6 +17,14 @@ object CycleDecision {
         RUN,
     }
 
+    /**
+     * MV11: the grace before the alarm takes over a late service = [factor] times the planned interval, at least [minMs], never more than the
+     * fixed [fixedMs] (the older rule, 120 s). A vehicle cycle planned at 15-30 s is taken over after about 45-60 s instead of 120+ s.
+     * [plannedMs] <= 0 (unknown) or a factor of 0 keeps the fixed grace.
+     */
+    fun graceFor(plannedMs: Long, factor: Float, minMs: Long, fixedMs: Long): Long =
+        if (plannedMs <= 0L || factor <= 0f) fixedMs else (plannedMs * factor).toLong().coerceAtLeast(minMs).coerceAtMost(fixedMs.coerceAtLeast(minMs))
+
     fun decide(serviceRunning: Boolean, paced: Boolean, fixDueBeforeMs: Long, nowMs: Long, graceMs: Long): Action {
         if (serviceRunning) {
             return if (fixDueBeforeMs <= 0L || nowMs - fixDueBeforeMs < graceMs) Action.LEAVE_TO_SERVICE else Action.RUN_SERVICE_OVERDUE

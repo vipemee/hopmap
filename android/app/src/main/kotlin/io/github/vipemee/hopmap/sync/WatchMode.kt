@@ -2,6 +2,7 @@ package io.github.vipemee.hopmap.sync
 
 import android.content.Context
 import io.github.vipemee.hopmap.auth.SecureStore
+import io.github.vipemee.hopmap.auth.MvSettings
 
 /** F6: is a watch lease active, and the pace it asks for (docs/WATCH-REQUEST.md section 6). */
 object WatchMode {
@@ -21,7 +22,8 @@ object WatchMode {
 
     /** Grace before the alarm takes over an overdue service: short while watched. */
     fun overdueGraceMs(context: Context, nowMs: Long = System.currentTimeMillis()): Long =
-        if (active(context, nowMs)) SecureStore.loadWatchFixIntervalMs(context) else SecureStore.loadServiceOverdueGraceMs(context)
+        if (active(context, nowMs)) SecureStore.loadWatchFixIntervalMs(context)
+        else CycleDecision.graceFor(SecureStore.loadLastIntervalMs(context), MvSettings.get(context, MvSettings.OVERDUE_FACTOR), MvSettings.ms(context, MvSettings.OVERDUE_MIN), SecureStore.loadServiceOverdueGraceMs(context))
 
     /** Duplicate-delivery window of the alarm: shorter than the watch pace while watched. */
     fun dedupeMs(context: Context, nowMs: Long = System.currentTimeMillis()): Long =

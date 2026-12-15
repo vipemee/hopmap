@@ -57,12 +57,16 @@ object MvSettings {
     // ST2
     val LOCK_RETRY = S("mv_lock_retry_s", 1.5f, R.string.set_mv_lock_retry)
 
+    // MV11
+    val OVERDUE_FACTOR = S("mv_overdue_factor", 2f, R.string.set_mv_overdue_factor)
+    val OVERDUE_MIN = S("mv_overdue_min_s", 30f, R.string.set_mv_overdue_min)
+
     val ALL: List<S> = listOf(
         MAX_GPS_SPEED, MAX_GPS_SPEED_ACC, PROBATION, PROBATION_ACC, PROBATION_DELAY, BIKE_SPEED, BIKE_MAX_STEPS,
         FAR_ACC, FAR_SPEED, FAR_FACTOR, GNSS_FAST_SPEED, GNSS_STATION_GRACE,
         SLOW_SPEED, SLOW_FIXES, SLOW_WINDOW, FAST_DOWNGRADE,
         PARK_NEAR_S, PARK_NEAR_M, DENSE_GAP, PARK_SOFT_GAP, PARK_STOPPED, NOFIX_CYCLES, NOFIX_INTERVAL,
-        RING_LINES, LOG_THROTTLE, STILL_STOP, STILL_FIRST_CYCLE, WALK_EVIDENCE, LOCK_RETRY,
+        RING_LINES, LOG_THROTTLE, STILL_STOP, STILL_FIRST_CYCLE, WALK_EVIDENCE, LOCK_RETRY, OVERDUE_FACTOR, OVERDUE_MIN,
     )
 
     fun get(context: Context, s: S): Float = SecureStore.loadAdvFloat(context, s.key, s.def)

@@ -4,6 +4,10 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 
 ## Unreleased (branch worktree-export-log-10000)
 
+### The alarm takes over a late vehicle cycle sooner (MV11)
+- When the foreground service is late (its timer sleeps with the phone), the alarm used to wait 120 seconds before running the cycle itself, so a vehicle cycle planned at 15-30 s could run only after 2-3 minutes. The wait is now 2 times the planned interval (at least 30 s, never more than 120 s), so such a cycle is taken over after about 30-60 s. The 60 s motion debounce is unchanged. The log line says which grace applied.
+- Two Advanced settings (factor 2, minimum 30 s; factor 0 = the old fixed 120 s). Tests: Mv11Test (4 tests).
+
 ### Motion type: a plain "Vehicle" to choose, no "?", bold when you set it (UI-A1, UI-A2)
 - The correction list now has "Vehicle" (the detector's own word) between Bike and Car, so a vehicle trip can be confirmed without choosing car, bus or train. Car and Other vehicle stay. A confirmed "Vehicle" keeps the Car colour and counts as "vehicle" in the statistics.
 - The motion type is shown as a plain word: the "?" after a guessed type is gone (trip card, day timeline, Stats). The word is bold when you changed or confirmed it, normal when it is only the app's guess.

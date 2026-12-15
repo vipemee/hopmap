@@ -79,7 +79,7 @@ class SyncReceiver : BroadcastReceiver() {
                     return@launch
                 }
                 if (action == CycleDecision.Action.RUN_SERVICE_OVERDUE) {
-                    LogFile.log(TAG, "alarm: foreground service overdue by ${(receivedAt - fixDueBefore) / 1000} s, the alarm runs the cycle")
+                    LogFile.log(TAG, "alarm: foreground service overdue by ${(receivedAt - fixDueBefore) / 1000} s (grace ${WatchMode.overdueGraceMs(appContext) / 1000} s), the alarm runs the cycle")
                     trigger = io.github.vipemee.hopmap.location.GapReason.Trigger.ALARM_SERVICE_OVERDUE
                 }
                 SecureStore.logEvent(appContext, "alarm_wake", "state=${SecureStore.loadMovementClass(appContext)} late=${alarmLateMs / 1000}s")
