@@ -2,7 +2,7 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
-## Unreleased (branch st1-u7, dev builds 0.1.0-beta33-devN)
+## 0.1.0-beta34 (vs 0.1.0-beta33) (branch st1-u7, dev builds 0.1.0-beta33-devN)
 
 ### The status is told when you touch the marker, with a warning badge for problems (ST1)
 - **No more status line on the map.** The sentence about this phone ("Here, still since 14:10 (checked 14:25, GPS).") appears only in the popup of the marker you touch; the same for a group member's marker, from the status they share.
