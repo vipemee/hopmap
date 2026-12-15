@@ -4,6 +4,11 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 
 ## Unreleased (branch worktree-export-log-10000)
 
+### Fix wait experiment: 10 s instead of 5 s with many satellites (MV12)
+- The beta34 log had 41% of the fresh-fix cycles ending without GPS after 5 s, half of them with 8 or more satellites used. For one-day experiment the wait after the first fix is now 10 s instead of 5 s, only while 8 or more satellites are used in the fix and the phone is not still (the stopped state keeps 5 s). Cost: at most 5 s more GPS in such a cycle.
+- Each cycle logs one line: "fix wait: N ms (base 5000 ms, extended=yes/no, satellites used=N), outcome=GPS|coarse". After one day count the lines with outcome=coarse against the total (41% before).
+- Advanced settings (on by default, Reset restores): on/off, the longer wait, the satellite count. Tests: Mv12Test (5 tests).
+
 ### The alarm takes over a late vehicle cycle sooner (MV11)
 - When the foreground service is late (its timer sleeps with the phone), the alarm used to wait 120 seconds before running the cycle itself, so a vehicle cycle planned at 15-30 s could run only after 2-3 minutes. The wait is now 2 times the planned interval (at least 30 s, never more than 120 s), so such a cycle is taken over after about 30-60 s. The 60 s motion debounce is unchanged. The log line says which grace applied.
 - Two Advanced settings (factor 2, minimum 30 s; factor 0 = the old fixed 120 s). Tests: Mv11Test (4 tests).

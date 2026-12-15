@@ -1111,6 +1111,9 @@ object SecureStore {
     }
     fun loadNoFixCycles(context: Context): Int = MvSettings.get(context, MvSettings.NOFIX_CYCLES).toInt()
     /** MV8: the still-stop rule (settings, Advanced). */
+    /** MV12: the fix wait extension (setting). */
+    class FixWaitExt(val enabled: Boolean, val waitMs: Long, val minSatellites: Int)
+    fun loadFixWaitExtParams(context: Context) = FixWaitExt(MvSettings.flag(context, MvSettings.EXT_WAIT), MvSettings.ms(context, MvSettings.EXT_WAIT_S), MvSettings.get(context, MvSettings.EXT_MIN_SAT).toInt())
     fun loadStillStopParams(context: Context) = io.github.vipemee.hopmap.location.StillStop.Params(MvSettings.flag(context, MvSettings.STILL_STOP), MvSettings.flag(context, MvSettings.STILL_FIRST_CYCLE))
     fun loadNoFixIntervalMs(context: Context): Long = MvSettings.ms(context, MvSettings.NOFIX_INTERVAL)
     /** Since when there is no GPS signal (0 = there is). */

@@ -37,6 +37,9 @@ class GnssProbe private constructor(private val lm: LocationManager?) {
         }
     }
 
+    /** MV12: satellites used in the fix right now (-1 = not reported yet). */
+    fun usedNow(): Int = used
+
     /** Stops listening and returns the text for the log line. */
     fun stop(): String {
         callback?.let { cb -> runCatching { lm?.unregisterGnssStatusCallback(cb) } }

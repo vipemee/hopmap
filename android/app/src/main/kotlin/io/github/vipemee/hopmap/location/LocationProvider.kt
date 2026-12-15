@@ -146,10 +146,15 @@ object LocationProvider {
         }
         val timeoutS = SecureStore.loadLocationTimeoutS(context)
         val maxWaitMs = SecureStore.loadLocationMaxWaitMs(context)
-        val goodAccuracyM = SecureStore.loadGoodAccuracyM(context)
         // A2-1: a speed is required to qualify only when the device is moving — a stationary
         // phone has no meaningful speed/bearing and used to keep the GPS on for the full window.
         val requireSpeed = MovementState.fromLabel(SecureStore.loadMovementClass(context)) != MovementState.STOPPED
+        // MV12: the wait grows from 5 s to 10 s while 8 or more satellites are used and the state is not stopped (experiment, setting).
+        val extP = SecureStore.loadFixWaitExtParams(context)
+        val probeRef = java.util.concurrent.atomic.AtomicReference<GnssProbe?>(null)
+        val extended = java.util.concurrent.atomic.AtomicBoolean(false)
+        val waitNow = { FixWait.effectiveMaxWaitMs(maxWaitMs, extP.waitMs, probeRef.get()?.usedNow() ?: -1, extP.minSatellites, !requireSpeed, extP.enabled).also { if (it > maxWaitMs) extended.set(true) } }
+        val goodAccuracyM = SecureStore.loadGoodAccuracyM(context)
 
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         // A2-3: in a vehicle the GNSS request stays open — take its newest fix, no new request.
@@ -192,7 +197,7 @@ object LocationProvider {
                     }
                 }
             }
-            if (keepBest(box, loc, goodAccuracyM, requireSpeed, maxWaitMs, firstFixAt.get())) latch.countDown()
+            if (keepBest(box, loc, goodAccuracyM, requireSpeed, waitNow(), firstFixAt.get())) latch.countDown()
         }
         val providers = activeProviders(lm)
         if (providers.isEmpty()) {
@@ -210,16 +215,19 @@ object LocationProvider {
         }
         // MV6: what the GNSS chip saw during the wait, logged only when the wait ends without a GPS fix
         val probe = if (LocationManager.GPS_PROVIDER in providers) GnssProbe.open(context, android.os.Handler(callbackLooper)) else null
+        probeRef.set(probe)
+        var satsUsed = -1
         try {
             // B3-3: the cap is enforced by the clock, not only when another fix happens to arrive (a lone coarse fix used
             // to leave the wait open until the 15 s timeout).
             val maxAccM = SecureStore.loadMaxAccuracyM(context)
             while (true) {
-                val left = FixWait.remainingMs(System.currentTimeMillis(), t0, firstFixAt.get(), box[0]?.takeIf { it.hasAccuracy() }?.accuracy, maxWaitMs, timeoutS * 1000L, maxAccM)
+                val left = FixWait.remainingMs(System.currentTimeMillis(), t0, firstFixAt.get(), box[0]?.takeIf { it.hasAccuracy() }?.accuracy, waitNow(), timeoutS * 1000L, maxAccM)
                 if (left <= 0L || latch.await(minOf(left, 250L), TimeUnit.MILLISECONDS)) break
             }
         } finally {
             lm.removeUpdates(listener)
+            satsUsed = probe?.usedNow() ?: -1
             probe?.stop()?.let { gnss -> if (box[0]?.provider != LocationManager.GPS_PROVIDER) LogFile.log(TAG, "no GPS fix in ${System.currentTimeMillis() - t0} ms: $gnss") }
             UsageStats.global.gnssWindow(System.currentTimeMillis() - t0)
             UsageStats.global.locationCycle("fresh")
@@ -229,6 +237,7 @@ object LocationProvider {
             }
         }
         box[0]?.let {
+            LogFile.log(TAG, "fix wait: ${System.currentTimeMillis() - t0} ms (base $maxWaitMs ms, extended=${extended.get()}, satellites used=${satsUsed}), outcome=${if (it.provider == LocationManager.GPS_PROVIDER) "GPS" else "coarse"}")
             LogFile.log(TAG, "position: fresh fix in ${System.currentTimeMillis() - t0} ms, provider=${it.provider}, accuracy=${if (it.hasAccuracy()) it.accuracy else -1f} m (providers=${providers.joinToString()})")
             SecureStore.saveLastFixSensorMs(context, it.time)
             return tag(it, PointSource.OWN_FRESH)

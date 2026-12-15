@@ -9,6 +9,13 @@ package io.github.vipemee.hopmap.location
  * Returns the milliseconds still to wait (0 or less: stop now).
  */
 object FixWait {
+    /**
+     * MV12: the wait ceiling after the first fix: [extendedMs] instead of [baseMs] while [enabled], the state is not stopped and at least
+     * [minSatellites] satellites are used in the fix; otherwise [baseMs] (never shorter than the base).
+     */
+    fun effectiveMaxWaitMs(baseMs: Long, extendedMs: Long, satellitesUsed: Int, minSatellites: Int, stopped: Boolean, enabled: Boolean): Long =
+        if (enabled && !stopped && satellitesUsed >= minSatellites && minSatellites > 0) maxOf(baseMs, extendedMs) else baseMs
+
     fun remainingMs(nowMs: Long, startMs: Long, firstFixMs: Long, bestAccuracyM: Float?, maxWaitMs: Long, timeoutMs: Long, maxAccuracyM: Float): Long {
         val hardEnd = startMs + timeoutMs
         if (firstFixMs <= 0L) return hardEnd - nowMs
