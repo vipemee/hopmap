@@ -38,6 +38,35 @@ object TraceExport {
         return o
     }
 
+    /**
+     * EX1: numbers the POINT features (those with a geometry) of the whole filtered trace 1, 2, 3 ... in the given (time) order and stamps
+     * the number as `properties.row`; events get none. Call it BEFORE [thinFiltered], so a simplified export keeps the original numbers.
+     * Returns the number of each timestamp (the first one wins), for [stampRawRows].
+     */
+    fun assignRows(features: List<JSONObject>): Map<String, Int> {
+        var n = 0
+        val byTs = HashMap<String, Int>()
+        for (f in features) {
+            if (f.isNull("geometry") || !f.has("geometry")) continue
+            val p = f.optJSONObject("properties") ?: continue
+            n++
+            p.put("row", n)
+            val ts = p.optString("timestamp", "")
+            if (ts.isNotEmpty()) byTs.putIfAbsent(ts, n)
+        }
+        return byTs
+    }
+
+    /** EX1: a RAW point gets `row` only when it was stored, that is when a filtered point has its timestamp and it was not rejected or provisional. */
+    fun stampRawRows(raw: List<JSONObject>, rowsByTs: Map<String, Int>) {
+        for (f in raw) {
+            if (f.isNull("geometry") || !f.has("geometry")) continue
+            val p = f.optJSONObject("properties") ?: continue
+            if (p.has("rejected") || p.has("provisional")) continue
+            rowsByTs[p.optString("timestamp", "")]?.let { p.put("row", it) }
+        }
+    }
+
     private fun roundProp(p: JSONObject, key: String, decimals: Int) {
         if (!p.has(key) || p.isNull(key)) return
         val v = p.optDouble(key, Double.NaN)

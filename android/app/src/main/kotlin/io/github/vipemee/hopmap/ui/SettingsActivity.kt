@@ -492,16 +492,22 @@ class SettingsActivity : AppCompatActivity() {
         val file = java.io.File(dir, "hopmap-backup-${System.currentTimeMillis()}.json")
         // F4-5: filtered trace simplified by default, raw trace only when asked, compact features, same keys.
         val arrays = ArrayList<Pair<String, List<JSONObject>>>()
-        if ("trace" in selected) {
+        // EX1: every point of the filtered trace carries `row` (its 1-based number in the whole trace), set BEFORE the simplification so the
+        // numbers survive it; a raw point carries it only when it was stored (same timestamp as a filtered point).
+        var rowsByTs: Map<String, Int> = emptyMap()
+        if ("trace" in selected || "trace_raw" in selected) {
             val all = SecureStore.loadOwnTrace(this)
             val list = (0 until all.length()).mapNotNull { all.optJSONObject(it) }
-            arrays.add("traceFiltered" to io.github.vipemee.hopmap.trace.TraceExport.thinFiltered(
+            rowsByTs = io.github.vipemee.hopmap.trace.TraceExport.assignRows(list)
+            if ("trace" in selected) arrays.add("traceFiltered" to io.github.vipemee.hopmap.trace.TraceExport.thinFiltered(
                 list, SecureStore.loadExportSimplifyM(this).toDouble(), SecureStore.loadExportKeepGapMs(this),
             ))
         }
         if ("trace_raw" in selected) {
             val all = SecureStore.loadOwnTraceRaw(this)
-            arrays.add("traceRaw" to (0 until all.length()).mapNotNull { all.optJSONObject(it) })
+            val rawList = (0 until all.length()).mapNotNull { all.optJSONObject(it) }
+            io.github.vipemee.hopmap.trace.TraceExport.stampRawRows(rawList, rowsByTs)
+            arrays.add("traceRaw" to rawList)
         }
         file.bufferedWriter(Charsets.UTF_8).use { io.github.vipemee.hopmap.trace.TraceExport.writeReport(it, report, arrays) }
         return file

@@ -4,6 +4,10 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 
 ## Unreleased (branch worktree-export-log-10000)
 
+### A point of the diagnostic export carries its row number (EX1)
+- Each point of `traceFiltered` has `row`: its 1-based number among the points of the whole stored trace, in time order, the number "#N" of the issues list. The export is simplified (points on a straight line are dropped) but the points that remain keep their original number. Events have none. A raw point has `row` only when it was stored (same time as a filtered point and not rejected or provisional).
+- Contract for the desktop viewer: docs/POINT-FIELDS.md section 2. Tests: Ex1Test (5 tests). Note: with a period filter on the map, the map counts from 1 again inside the period; the exported row is the number in the whole trace.
+
 ### Each point says where its position came from (PS1)
 - A stored point can carry the optional property `src`: `own_fresh` (a fix the app waited for), `own_continuous` (the app's own continuous GPS in a vehicle: the 5 s grid) or `borrowed` (a fix another app obtained, reused to save the GPS, or the last-known fallback). Old points have none and read as "unknown". It costs a few bytes per point and no GPS time.
 - Contract for the desktop viewer (task V-I5): docs/POINT-FIELDS.md. Tests: Ps1Test (5 tests).
