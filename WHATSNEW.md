@@ -4,6 +4,10 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 
 ## Unreleased (branch worktree-export-log-10000)
 
+### The map point shows the whole-trace number, also inside a period (EX2)
+- Touching a point of the trace now shows its number ("#1760 ..."): the number among all the points of the trace, the same as the `row` of the diagnostic export, the issues list and the viewer. Before, a period filter made the map count from 1 again. The "Find a moment" answer ("nothing recorded between ... (point N)") uses the same numbers. The count inside the period is dropped.
+- Tests: Ex2Test (4 tests).
+
 ### A trip is no longer built across a long data hole (D-SPLIT)
 - A drive that had an 85 minute hole in the middle (no GPS signal) used to be shown as one 98 minute trip. A data hole longer than 20 minutes (Advanced setting, 0 = never split) now splits it: a trip before the hole and a trip after it, each with its own time, distance and activity. The hole stays recorded in the day (its reason, and the "at least" figures), it is just not drawn as a trip. A shorter hole stays inside one trip as before.
 - Contract (viewer): no field change, the day summary has more and shorter trips: docs/DAYS.md, section D-SPLIT. Tests: DSplitTest (5 tests).

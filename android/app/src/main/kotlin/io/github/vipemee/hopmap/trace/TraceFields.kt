@@ -61,8 +61,20 @@ object TraceFields {
  * The trace of the screen as JSON text rows in time order. A feature is parsed only when one is shown
  * (the timeline), never all at once.
  */
-class TraceData(val rows: List<String>) {
+class TraceData(val rows: List<String>, givenNumbers: IntArray? = null) {
     val size: Int get() = rows.size
+
+    /**
+     * EX2: the whole-trace number of each row (1-based among the POINT rows, 0 for an event), the same number as the export's `row`.
+     * A view cut to a period keeps the numbers of the whole trace ([givenNumbers]); alone, the rows are numbered from 1.
+     */
+    val numbers: IntArray by lazy { givenNumbers ?: numberRows(rows) }
+
+    /** The rows whose time is in [fromMs]..[toMs], with their whole-trace numbers kept. */
+    fun between(fromMs: Long, toMs: Long, timeOf: (String) -> Long?): TraceData {
+        val keep = rows.indices.filter { i -> timeOf(rows[i])?.let { it in fromMs..toMs } == true }
+        return TraceData(keep.map { rows[it] }, IntArray(keep.size) { numbers[keep[it]] })
+    }
 
     /** The feature at [index], or null when out of range or unparsable. */
     fun feature(index: Int): JSONObject? =
@@ -70,6 +82,12 @@ class TraceData(val rows: List<String>) {
 
     companion object {
         val EMPTY = TraceData(emptyList())
+
+        /** EX2: 1-based number of each POINT row (a position), 0 for an event, in the order of [rows] (time order). */
+        fun numberRows(rows: List<String>): IntArray {
+            var n = 0
+            return IntArray(rows.size) { if (TraceFields.position(rows[it]) != null) ++n else 0 }
+        }
 
         fun of(points: JSONArray): TraceData =
             TraceData((0 until points.length()).mapNotNull { points.optJSONObject(it)?.toString() })

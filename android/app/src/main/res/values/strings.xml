@@ -467,6 +467,7 @@
     <string name="menu_trace">My trace</string>
     <string name="menu_account">Account…</string>
     <string name="menu_refresh">Refresh positions</string>
+    <string name="trace_point_number">#%1$d</string>
     <string name="trace_points">%1$d point(s) on your trace</string>
     <string name="positions_pending">%1$d pending (offline)</string>
     <string name="focus_my_position">Center on my position / view my trace</string>

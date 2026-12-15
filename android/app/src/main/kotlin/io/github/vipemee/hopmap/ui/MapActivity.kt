@@ -1282,10 +1282,7 @@ class MapActivity : AppCompatActivity() {
         val all = points ?: withContext(Dispatchers.IO) { io.github.vipemee.hopmap.trace.TraceData(SecureStore.loadOwnTraceRows(this@MapActivity)) }
         val from = rangeFromMs
         val to = rangeToMs
-        val pts = if (from <= 0L) all else io.github.vipemee.hopmap.trace.TraceData(all.rows.filter { r ->
-            val t = io.github.vipemee.hopmap.trace.TraceFields.timestamp(r)?.let { io.github.vipemee.hopmap.days.FixParser.parseTime(it) }
-            t != null && t in from..to
-        })
+        val pts = if (from <= 0L) all else all.between(from, to) { r -> io.github.vipemee.hopmap.trace.TraceFields.timestamp(r)?.let { io.github.vipemee.hopmap.days.FixParser.parseTime(it) } } // EX2: keeps the whole-trace numbers
         val minWidthM = withContext(Dispatchers.IO) { SecureStore.loadTraceMinWidthM(this@MapActivity) }
         val tGeo0 = System.currentTimeMillis()
         val geom = withContext(Dispatchers.Default) { computeHeatmap(pts, minWidthM) }
@@ -1494,7 +1491,7 @@ class MapActivity : AppCompatActivity() {
             }?.let { lines += getString(R.string.find_moment_activity, getString(it)) }
             if (r.inStay) lines += getString(R.string.find_moment_still, clock(idx.times[r.index]), clock(idx.stayUntil[r.index]))
             if (r.inGap && r.before != null && r.after != null) {
-                lines += getString(R.string.find_moment_gap, clock(idx.times[r.before]), r.before + 1, clock(idx.times[r.after]), r.after + 1)
+                lines += getString(R.string.find_moment_gap, clock(idx.times[r.before]), traceData.numbers[idx.rowIdx[r.before]], clock(idx.times[r.after]), traceData.numbers[idx.rowIdx[r.after]])
                 val afterProps = traceData.feature(idx.rowIdx[r.after])?.optJSONObject("properties")
                 io.github.vipemee.hopmap.trace.TraceNotes.gapReason(afterProps)?.let { code ->
                     val id = resources.getIdentifier(io.github.vipemee.hopmap.trace.TraceNotes.gapReasonKey(code), "string", packageName)
@@ -1504,7 +1501,7 @@ class MapActivity : AppCompatActivity() {
                 val other = if (r.index == r.before) r.after else r.before
                 traceData.feature(idx.rowIdx[other])?.optJSONObject("geometry")?.optJSONArray("coordinates")?.let { c ->
                     neighbourMarker = m.addMarker(MarkerOptions().position(LatLng(c.getDouble(1), c.getDouble(0)))
-                        .title(getString(R.string.find_moment_other_side, other + 1, clock(idx.times[other]))))
+                        .title(getString(R.string.find_moment_other_side, traceData.numbers[idx.rowIdx[other]], clock(idx.times[other]))))
                 }
             }
             val firstOnDay = r.before?.let { dayOf(idx.times[it]) == date } == true || r.after?.let { dayOf(idx.times[it]) == date } == true
@@ -1588,7 +1585,8 @@ class MapActivity : AppCompatActivity() {
             val id = resources.getIdentifier(io.github.vipemee.hopmap.trace.TraceNotes.gapReasonKey(code), "string", packageName)
             if (id != 0) getString(R.string.trace_gap_reason, getString(id)) else null
         }
-        val head = if (accLabel != null) "$icon$ts  $accLabel" else "$icon$ts"
+        val rowNo = traceData.numbers.getOrElse(index) { 0 }.takeIf { it > 0 } // EX2: the whole-trace number, the same as the export row and the viewer
+        val head = (if (rowNo != null) getString(R.string.trace_point_number, rowNo) + " " else "") + (if (accLabel != null) "$icon$ts  $accLabel" else "$icon$ts")
         binding.tvTraceTime.text = listOfNotNull(
             head,
             stay?.let { getString(R.string.trace_stay, formatLocalTs(p?.optString("timestamp", "") ?: ""), formatLocalTs(p?.optString("replaced_timestamp", "") ?: "")) },
