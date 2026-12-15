@@ -4,6 +4,13 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 
 ## Unreleased (branch worktree-export-log-10000)
 
+### No "walking" without evidence (MV9)
+- The log of 2026-12-15 had three false walks (16:27, 17:57, 19:36): a significant-motion trigger plus a coarse or network fix with 0 steps turned "stopped" into "walking" through the accelerometer branch, and the "walking" points moved 2 m. Now walking needs steps, or a GPS speed of 0.5 m/s or more from an accurate fix (30 m), or the speed between good fixes; the accelerometer alone never changes the state.
+- The speed field of a non-GPS fix (fused, network) is ignored by the movement state (spikes of 69, 80 and 318 m/s were seen with 3-5 m accuracy), and by the marker's motion icon. Trip statistics (mean, p50, p95) never read that field: they come from the distance between stored points.
+- Days: a move that lasts longer than the stay time (5 minutes) and whose mean speed is below 0.5 km/h is a stay, not a trip: the 1h54 "walk" of 249 m and the 1h49 "bike" trip that were stays are no longer trips. A trip across a flagged data hole is unchanged (kept whole, the hole is flagged).
+- Advanced settings (Reset restores them): "walking needs evidence" on/off, and the slow-trip speed (Days, 0 = off). Tests: Mv9Test (12 tests, synthetic).
+- Side effect: a phone without the step-counter permission now finds a walk only by GPS speed; the steps permission row in Settings is the remedy.
+
 ### A still phone leaves "vehicle" within about 2 minutes, even with no good GPS fix (MV8)
 - The log of 2026-12-15 showed the state stuck on "vehicle" for 38 and 25 minutes after the car stopped. Cause found in the code: after 3 cycles with only coarse or non-GPS fixes the "no GPS signal" mode stopped feeding the movement state machine, so nothing could end the vehicle state (before that, a coarse fix kept the 15 minute hold).
 - New rule: state "vehicle", the accelerometer reports stillness (the existing still delay, 90 s) and the cycle brought no good GPS fix (nor does the continuous GPS have one): the state becomes "stopped" at once. A good GPS fix is never overruled. Same rule in the background worker.

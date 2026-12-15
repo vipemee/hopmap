@@ -1610,6 +1610,8 @@ class MapActivity : AppCompatActivity() {
             "walking" -> io.github.vipemee.hopmap.location.MovementState.WALKING
             "stopped" -> io.github.vipemee.hopmap.location.MovementState.STOPPED
             else -> {
+                // MV9: the speed of a non-GPS fix is ignored
+                if (!io.github.vipemee.hopmap.location.SpeedSource.trusted(p.optString("provider", "").ifEmpty { null })) return ""
                 val speed = p.optDouble("speed_mps", Double.NaN)
                 if (speed.isNaN() || speed < 0) return ""
                 when {

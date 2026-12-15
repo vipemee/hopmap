@@ -9,6 +9,8 @@ import org.junit.Test
 class MovementGateTest {
 
     private val gate = VehicleGate()
+    /** MV9 made the accelerometer alone no evidence of a walk; the vehicle-gating tests below check the vehicle rules with the older walking rule. */
+    private val oldWalk = VehicleGate(walkNeedsEvidence = false)
 
     private fun eval(
         m: MovementStateMachine, now: Long, speed: Float?, acc: Float? = 8f, provider: String? = "gps",
@@ -22,10 +24,10 @@ class MovementGateTest {
     @Test
     fun `one coarse fused reading at vehicle speed neither upgrades nor arms the hold`() {
         val m = MovementStateMachine(state = MovementState.WALKING)
-        eval(m, 0, 3.5f.let { 5f }, acc = 49f, provider = "fused")
+        eval(m, 0, 3.5f.let { 5f }, acc = 49f, provider = "fused", gate = oldWalk)
         assertEquals(0L, m.lastVehicleSpeedAtMs)
         // the cycles after it have no speed: nothing is held, the phone stays walking
-        for (i in 1..10) assertEquals(MovementState.WALKING, eval(m, i * 30_000L, null, acc = 100f, provider = "gps"))
+        for (i in 1..10) assertEquals(MovementState.WALKING, eval(m, i * 30_000L, null, acc = 100f, provider = "gps", gate = oldWalk))
         assertTrue(m.lastDecision!!.describe().contains("cand=walking"))
     }
 

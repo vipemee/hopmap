@@ -111,6 +111,7 @@
     <string name="set_mv_log_throttle">Log: show a repeated alarm line at most once per (s, 0 = every time)</string>
     <string name="set_mv_still_stop">A still phone (no movement for the still delay) with no good GPS fix leaves the vehicle state at once (1 = on, 0 = off)</string>
     <string name="set_mv_still_first_cycle">...and the no GPS signal mode starts at the first coarse cycle (1 = on, 0 = after the number of cycles above)</string>
+    <string name="set_mv_walk_evidence">Walking needs evidence: steps or a GPS speed from an accurate fix; the accelerometer alone and the speed of a non-GPS fix do not count (1 = on, 0 = off)</string>
     <string name="set_mv_nofix_interval">Time between cycles while there is no GPS signal (s)</string>
     <string name="set_parking_median">Parking: drive median speed at least (km/h, 0 = off)</string>
     <string name="set_net_backoff">Wait after connection errors, minutes (comma list, empty = 1,2,5,15)</string>
@@ -183,6 +184,7 @@
     <string name="set_day_hard_gap">Days: silence counted as a gap without reason (minutes)</string>
     <string name="set_day_moving_min">Days: moving from (km/h)</string>
     <string name="set_day_unlabeled_moving">Days: moving without a state, from (km/h)</string>
+    <string name="set_day_slow_trip">Days: a move longer than the stay time whose mean speed is below this is a stay (km/h, 0 = off)</string>
     <string name="set_day_mode_min">Days: shortest change of mode (seconds)</string>
     <string name="set_day_finalize">Days: day closed after (hours)</string>
     <!-- D2-3: steps permission (Android calls it "Physical activity") -->

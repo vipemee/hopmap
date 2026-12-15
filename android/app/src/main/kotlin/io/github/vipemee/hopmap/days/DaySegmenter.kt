@@ -43,6 +43,8 @@ class DayParams(
     val movingMinKmh: Double = 1.0,
     /** A point without a movement state counts as moving from this implied speed (km/h). */
     val unlabeledMovingKmh: Double = 4.0,
+    /** MV9: a move that lasts longer than [stayMinS] and whose mean speed (path / time) is below this is a stay, not a trip (km/h; 0 = off). */
+    val slowTripKmh: Double = 0.5,
     /** A change of mode (walk/vehicle) shorter than this is absorbed by the neighbour mode (s). */
     val modeMinS: Long = 120,
     /** A day is finalised this long after its end (h): today and the day before are rebuilt at every opening. */
@@ -148,6 +150,11 @@ object DaySegmenter {
             runs = mergeAdjacent(runs)
             // Moves too short to be a trip are noise.
             for (r in runs) if (r.moving && pathDist(max(r.a - 1, 0), min(r.b + 1, n - 1)) < p.tripMinDistM) r.moving = false
+            // MV9: hours of "moving" that covered a few hundred metres are a stay with drifting points (a 1h54 "walk" of 249 m), not a trip.
+            if (p.slowTripKmh > 0.0) for (r in runs) if (r.moving) {
+                val spanS = (fixes[r.b].t - fixes[r.a].t) / 1000.0
+                if (spanS > p.stayMinS && pathDist(r.a, r.b) / spanS * 3.6 < p.slowTripKmh) r.moving = false
+            }
             runs = mergeAdjacent(runs)
         }
 

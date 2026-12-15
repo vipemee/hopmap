@@ -51,12 +51,15 @@ object MvSettings {
     val STILL_STOP = S("mv_still_stop", 1f, R.string.set_mv_still_stop)
     val STILL_FIRST_CYCLE = S("mv_still_first_cycle", 1f, R.string.set_mv_still_first_cycle)
 
+    // MV9
+    val WALK_EVIDENCE = S("mv_walk_needs_evidence", 1f, R.string.set_mv_walk_evidence)
+
     val ALL: List<S> = listOf(
         MAX_GPS_SPEED, MAX_GPS_SPEED_ACC, PROBATION, PROBATION_ACC, PROBATION_DELAY, BIKE_SPEED, BIKE_MAX_STEPS,
         FAR_ACC, FAR_SPEED, FAR_FACTOR, GNSS_FAST_SPEED, GNSS_STATION_GRACE,
         SLOW_SPEED, SLOW_FIXES, SLOW_WINDOW, FAST_DOWNGRADE,
         PARK_NEAR_S, PARK_NEAR_M, DENSE_GAP, PARK_SOFT_GAP, PARK_STOPPED, NOFIX_CYCLES, NOFIX_INTERVAL,
-        RING_LINES, LOG_THROTTLE, STILL_STOP, STILL_FIRST_CYCLE,
+        RING_LINES, LOG_THROTTLE, STILL_STOP, STILL_FIRST_CYCLE, WALK_EVIDENCE,
     )
 
     fun get(context: Context, s: S): Float = SecureStore.loadAdvFloat(context, s.key, s.def)

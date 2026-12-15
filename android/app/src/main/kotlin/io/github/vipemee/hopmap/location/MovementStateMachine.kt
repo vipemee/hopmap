@@ -77,6 +77,8 @@ class VehicleGate(
     val fastDowngradeMs: Long = 120_000L,
     /** MV2: a speedless fix inside the vehicle hold leaves a pending downgrade alone (false = the older rule: it resets it). */
     val freezePending: Boolean = true,
+    /** MV9: walking needs evidence (steps, a GPS speed from an accurate fix, or the speed between good fixes): the accelerometer alone and the speed of a non-GPS fix do not count. */
+    val walkNeedsEvidence: Boolean = true,
 )
 
 /** B2-1: what the last [MovementStateMachine.evaluate] looked at (no coordinates), for the log and the event detail. */
@@ -172,13 +174,19 @@ class MovementStateMachine(
         lastEvalAtMs = nowMs
         var immediate = false
         var probationNote = ""
-        val fresh = if (speedMps != null && speedMps >= 0f && speedAgeMs <= speedMaxAgeMs) speedMps else null
+        val rawFresh = if (speedMps != null && speedMps >= 0f && speedAgeMs <= speedMaxAgeMs) speedMps else null
         // MV1: with few steps, a speed between the bike and the vehicle threshold is a bike, not a walk (two good fixes must agree).
         val stepsOk = stepsPerS != null && gate != null && stepsPerS < gate.bikeMaxStepsPerS
         val vThr = if (gate != null && gate.bikeSpeedMps > 0f && gate.bikeSpeedMps < vehicleSpeedMps && stepsOk) gate.bikeSpeedMps else vehicleSpeedMps
+        // MV9: the speed field of a non-GPS fix is ignored (spikes of 69 to 318 m/s were seen with 3-5 m accuracy); a walking-level speed
+        // from a GPS fix counts only when the fix is accurate (a coarse fix "moves" by its own error).
+        val nonGpsSpeed = rawFresh != null && gate != null && gate.walkNeedsEvidence && gate.gpsOnly && !SpeedSource.trusted(speedProvider)
+        val poorWalkSpeed = rawFresh != null && gate != null && gate.walkNeedsEvidence && rawFresh >= walkingSpeedMps && rawFresh < vThr &&
+            speedAccM != null && speedAccM > gate.maxAccM
+        val fresh = if (nonGpsSpeed || poorWalkSpeed) null else rawFresh
         // B2-2: a vehicle-level reading counts only from a good GPS fix and only when confirmed; anything else is
         // "no usable speed" (it neither upgrades nor arms the hold). A slow reading is always usable and breaks a run of hits.
-        var speedUsed = if (fresh == null) "none" else "used"
+        var speedUsed = if (fresh != null) "used" else if (nonGpsSpeed) "ignored:non_gps" else if (poorWalkSpeed) "ignored:poor_acc" else "none"
         val speed: Float? = when {
             fresh == null -> null
             gate == null || fresh < vThr -> { if (gate != null) vehicleHits = 0; fresh }
@@ -285,7 +293,8 @@ class MovementStateMachine(
             // (free read at each cycle; 0 steps in a car corroborates "not walking"),
             // then the accelerometer.
             stepsDelta != null && stepsDelta > 0 -> MovementState.WALKING
-            moving -> MovementState.WALKING
+            // MV9: the accelerometer alone (a significant-motion trigger, a hand, a bump) is no evidence of a walk when the gate asks for evidence: steps or a GPS speed.
+            moving && !(gate != null && gate.walkNeedsEvidence) -> MovementState.WALKING
             else -> MovementState.STOPPED
         }
         note(cand.label + (if (vehicleHeld) "(held)" else ""), null)
