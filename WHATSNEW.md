@@ -4,6 +4,10 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 
 ## Unreleased (branch worktree-export-log-10000)
 
+### Each point says where its position came from (PS1)
+- A stored point can carry the optional property `src`: `own_fresh` (a fix the app waited for), `own_continuous` (the app's own continuous GPS in a vehicle: the 5 s grid) or `borrowed` (a fix another app obtained, reused to save the GPS, or the last-known fallback). Old points have none and read as "unknown". It costs a few bytes per point and no GPS time.
+- Contract for the desktop viewer (task V-I5): docs/POINT-FIELDS.md. Tests: Ps1Test (5 tests).
+
 ### The status tells the real last check, never "GPS" for a coarse one (ST2)
 - The status now carries `lastCheckTs` (the time of the last position check, a cycle that tried for a fix) and `lastCheckSrc` (`gps`, `coarse` or `none`). The sentence on the phone says "checked 20:16, approximate" for a coarse fix, "checked 20:16, GPS" only for a good GPS fix, and no source when the check found nothing. Before, "checked" was the time the status was written (a heartbeat) and the source was that of the last accepted fix, so the sentence could say "checked 20:26, GPS" while the real check at 20:16 was a coarse fix.
 - Old data and old phones: unchanged sentence. Contract (for the desktop viewer, task V-I4): docs/STATUS-REPORT.md sections 2 and 11. Field names are camelCase like the rest of the status; the viewer reads `last_check_ts` / `last_check_src` too.

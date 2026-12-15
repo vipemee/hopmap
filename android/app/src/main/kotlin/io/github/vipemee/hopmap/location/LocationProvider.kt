@@ -87,6 +87,12 @@ object LocationProvider {
     }
 
     /** Marks a last-known fix reused as a fallback: reuse time becomes the point time, the original sensor time is kept in extras. */
+    /** PS1: records where the fix came from (own_fresh, own_continuous, borrowed); buildGeoJson writes it as the point property `src`. */
+    private fun tag(loc: Location, src: String): Location {
+        loc.extras = (loc.extras ?: Bundle()).also { it.putString(PointSource.EXTRA, src) }
+        return loc
+    }
+
     private fun markReused(loc: Location): Location {
         val extras = loc.extras ?: Bundle().also { loc.extras = it }
         extras.putBoolean(EXTRA_REUSED_LAST_KNOWN, true)
@@ -151,7 +157,7 @@ object LocationProvider {
             LogFile.log(TAG, "position: continuous GNSS fix (age ${(System.currentTimeMillis() - it.time) / 1000} s, accuracy=${it.accuracy} m)")
             SecureStore.saveLastFixSensorMs(context, it.time)
             UsageStats.global.locationCycle("continuous")
-            return it
+            return tag(it, PointSource.OWN_CONTINUOUS)
         }
         // A2-4: a fix another app (navigation, sports…) obtained moments ago is free: reuse it
         // instead of powering the GPS. Only if it is recent, accurate, NEWER than the last fix
@@ -167,7 +173,7 @@ object LocationProvider {
             LogFile.log(TAG, "position: borrowed a fix from another app (provider=${it.provider}, age ${(System.currentTimeMillis() - it.time) / 1000} s, accuracy=${it.accuracy} m), GPS not started")
             SecureStore.saveLastFixSensorMs(context, it.time)
             UsageStats.global.locationCycle("borrowed")
-            return it
+            return tag(it, PointSource.BORROWED)
         }
         val t0 = System.currentTimeMillis()
         val box = arrayOfNulls<Location>(1)
@@ -225,11 +231,11 @@ object LocationProvider {
         box[0]?.let {
             LogFile.log(TAG, "position: fresh fix in ${System.currentTimeMillis() - t0} ms, provider=${it.provider}, accuracy=${if (it.hasAccuracy()) it.accuracy else -1f} m (providers=${providers.joinToString()})")
             SecureStore.saveLastFixSensorMs(context, it.time)
-            return it
+            return tag(it, PointSource.OWN_FRESH)
         }
         bestLastKnown(lm)?.let {
             LogFile.log(TAG, "position: fallback to last known (age ${(System.currentTimeMillis() - it.time) / 1000} s, marked reused)")
-            return markReused(it)
+            return tag(markReused(it), PointSource.BORROWED)
         }
         throw Exception("No position available (location off?)")
     }
@@ -321,6 +327,7 @@ object LocationProvider {
         if (loc.hasAltitude()) props.put("altitude_m", loc.altitude)
         if (loc.hasSpeed()) props.put("speed_mps", loc.speed)
         if (loc.hasBearing()) props.put("bearing_deg", loc.bearing)
+        PointSource.write(props, loc.extras?.getString(PointSource.EXTRA)) // PS1: where the fix came from (optional)
         props.put("provider", loc.provider)
         // Reused last-known fallback: the point time is the reuse time; the original
         // sensor timestamp is kept in a separate field so the RAW entry stays traceable.

@@ -127,6 +127,7 @@ object ContinuousGnss {
     private fun onFix(loc: Location) {
         if (!loc.hasAccuracy()) return
         latest = loc
+        loc.extras = (loc.extras ?: android.os.Bundle()).also { it.putString(PointSource.EXTRA, PointSource.OWN_CONTINUOUS) } // PS1
         received += loc
         if (loc.provider == LocationManager.GPS_PROVIDER && loc.hasSpeed()) latestGpsSpeed = loc
         // F3-2: speed/heading history for the steady rule, and the last time something moved.
