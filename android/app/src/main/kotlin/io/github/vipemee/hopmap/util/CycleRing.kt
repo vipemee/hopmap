@@ -8,7 +8,7 @@ import java.util.Locale
 
 /**
  * MV6: one line per recording cycle (time, provider, accuracy bucket, verdict of the acceptance rule, movement state) in a small
- * file of its own, so the outcome of every cycle of a whole day survives long after the text log (3000 lines, a few hours) has
+ * file of its own, so the outcome of every cycle of a whole day survives long after the text log (export: last 10000 lines, about a day) has
  * rotated. Bounded by a line count (setting) and therefore by bytes (a line is about 50 bytes). NO coordinates, no names.
  * The pure parts ([format], [bucket], [trim]) are unit-tested; the file part never throws.
  */

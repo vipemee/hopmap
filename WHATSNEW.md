@@ -2,6 +2,11 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## Unreleased (branch worktree-export-log-10000)
+
+### Diagnostic export keeps a whole day of log (MV7)
+- The diagnostic backup now holds the last 10000 log lines instead of 3000 (setting export_log_lines unchanged, only its default). 3000 lines covered only about 9 hours of a driving day.
+
 ## 0.1.0-beta34 (vs 0.1.0-beta33) (branch st1-u7, dev builds 0.1.0-beta33-devN)
 
 ### The status is told when you touch the marker, with a warning badge for problems (ST1)

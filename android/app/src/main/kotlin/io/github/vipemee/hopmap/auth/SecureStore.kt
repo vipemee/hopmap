@@ -1140,7 +1140,7 @@ object SecureStore {
     fun loadLogLineMaxChars(context: Context): Int = getLongPref(context, "log_line_max_chars", 400L).toInt()
 
     /** F1-2: number of log lines included in the export. */
-    fun loadExportLogLines(context: Context): Int = getLongPref(context, "export_log_lines", 3000L).toInt()
+    fun loadExportLogLines(context: Context): Int = getLongPref(context, "export_log_lines", 10000L).toInt()
 
     /** F1-3: interval (ms) between two writes of the usage counters to the log. */
     fun loadCycleRingLines(context: Context): Int = MvSettings.get(context, MvSettings.RING_LINES).toInt()
