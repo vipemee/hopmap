@@ -4,6 +4,12 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 
 ## Unreleased (branch worktree-export-log-10000)
 
+### A still phone leaves "vehicle" within about 2 minutes, even with no good GPS fix (MV8)
+- The log of 2026-12-15 showed the state stuck on "vehicle" for 38 and 25 minutes after the car stopped. Cause found in the code: after 3 cycles with only coarse or non-GPS fixes the "no GPS signal" mode stopped feeding the movement state machine, so nothing could end the vehicle state (before that, a coarse fix kept the 15 minute hold).
+- New rule: state "vehicle", the accelerometer reports stillness (the existing still delay, 90 s) and the cycle brought no good GPS fix (nor does the continuous GPS have one): the state becomes "stopped" at once. A good GPS fix is never overruled. Same rule in the background worker.
+- The "no GPS signal" mode (cycles every 3 minutes instead of 15-30 s) starts at the FIRST coarse cycle while the phone is still in vehicle state.
+- Two Advanced settings (Reset restores them): the rule on/off, and "no GPS signal at the first coarse cycle". Tests: Mv8Test (9 tests, the two cycle shapes of 2026-12-15 with invented numbers).
+
 ### Diagnostic export keeps a whole day of log (MV7)
 - The diagnostic backup now holds the last 10000 log lines instead of 3000 (setting export_log_lines unchanged, only its default). 3000 lines covered only about 9 hours of a driving day.
 

@@ -237,7 +237,9 @@ class LocationForegroundService : Service() {
                 val locGeo = LocationProvider.buildGeoJson(loc)
                 // MV4: a cycle with only a coarse or non-GPS fix is unusable; after a few in a row the phone says so instead of guessing walking.
                 val preVerdict = try { PositionGate.check(this, locGeo, SecureStore.loadMovementClass(this), commit = false) } catch (e: Exception) { null }
-                noFixNow = noteFixOutcome(NoGpsFix.usable(preVerdict)).inNoFix
+                val stillNow = !(detector?.moving ?: true) // MV8: the accelerometer reports stillness (its own delay)
+                val stillP = SecureStore.loadStillStopParams(this)
+                noFixNow = noteFixOutcome(NoGpsFix.usable(preVerdict), StillStop.noFixCycles(SecureStore.loadNoFixCycles(this), MovementState.fromLabel(SecureStore.loadMovementClass(this)), stillNow, stillP)).inNoFix
                 var evidence = ImpliedSpeed.Evidence()
                 val prevState = machine.state
                 val gateNow = SecureStore.loadVehicleGate(this)
@@ -304,6 +306,13 @@ class LocationForegroundService : Service() {
                     } catch (e: Exception) {
                         LogFile.log(TAG, "vehicle probation: no extra fix (${LogFile.brief(e)})")
                     }
+                }
+                // MV8: a still phone with no good GPS fix (this cycle or the continuous GNSS) leaves the vehicle state now.
+                val goodGpsNow = (NoGpsFix.usable(preVerdict) && StillStop.goodGps(loc.provider, if (loc.hasAccuracy()) loc.accuracy else null, gateNow.maxAccM)) ||
+                    ContinuousGnss.latestGpsSpeed(SecureStore.loadSpeedMaxAgeMs(this))?.let { StillStop.goodGps(it.provider, if (it.hasAccuracy()) it.accuracy else null, gateNow.maxAccM) } == true
+                if (StillStop.shouldStop(machine.state, stillNow, goodGpsNow, stillP)) {
+                    LogFile.log(TAG, "still phone, no good GPS fix: vehicle -> stopped (no movement for the still delay)")
+                    machine.forceStopped(System.currentTimeMillis())
                 }
                 SecureStore.saveMovementAux(this, machine)
                 SecureStore.saveMovementClass(this, machine.state.label, machine.candidate?.label, machine.candidateSinceMs)
@@ -507,9 +516,8 @@ class LocationForegroundService : Service() {
     }
 
     /** MV4: feeds the no-GPS tracker with this cycle's outcome, persists it, writes the events, and stamps the recovery gap reason. */
-    private fun noteFixOutcome(usable: Boolean): NoGpsFix.Step {
+    private fun noteFixOutcome(usable: Boolean, minCycles: Int = SecureStore.loadNoFixCycles(this)): NoGpsFix.Step {
         val prev = SecureStore.loadNoFix(this)
-        val minCycles = SecureStore.loadNoFixCycles(this)
         val step = NoGpsFix.advance(NoGpsFix.State(prev[0].toInt(), prev[1]), usable, System.currentTimeMillis(), minCycles)
         SecureStore.saveNoFix(this, step.state.streak, step.state.sinceMs)
         val retention = SecureStore.loadUserRetentionDays(this)

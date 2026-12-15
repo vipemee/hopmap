@@ -338,6 +338,14 @@ class SyncReceiver : BroadcastReceiver() {
                 impliedSpanMs = evidence.spanMs,
                 gate = SecureStore.loadVehicleGate(context),
             )
+            // MV8: a still phone with no good GPS fix leaves the vehicle state now (same rule as the foreground loop).
+            val gateD = SecureStore.loadVehicleGate(context)
+            val goodGpsD = io.github.vipemee.hopmap.location.StillStop.goodGps(loc.provider, if (loc.hasAccuracy()) loc.accuracy else null, gateD.maxAccM) ||
+                io.github.vipemee.hopmap.location.ContinuousGnss.latestGpsSpeed(SecureStore.loadSpeedMaxAgeMs(context))?.let { io.github.vipemee.hopmap.location.StillStop.goodGps(it.provider, if (it.hasAccuracy()) it.accuracy else null, gateD.maxAccM) } == true
+            if (io.github.vipemee.hopmap.location.StillStop.shouldStop(machine.state, !SecureStore.loadLastMoving(context), goodGpsD, SecureStore.loadStillStopParams(context))) {
+                LogFile.log(TAG, "daemon: still phone, no good GPS fix: vehicle -> stopped")
+                machine.forceStopped(System.currentTimeMillis())
+            }
             SecureStore.saveMovementAux(context, machine)
             SecureStore.saveMovementClass(context, machine.state.label, machine.candidate?.label, machine.candidateSinceMs)
             SecureStore.saveLastVehicleSpeedAtMs(context, machine.lastVehicleSpeedAtMs)

@@ -109,6 +109,18 @@ class MovementStateMachine(
     var lastSlowAtMs: Long = 0L,
     var lastEvalAtMs: Long = 0L,
 ) {
+    /** MV8: the phone lies still and no good GPS fix arrives ([StillStop]): leave the vehicle state at once, clear the hold and the pending evidence. */
+    fun forceStopped(nowMs: Long) {
+        state = MovementState.STOPPED
+        candidate = null
+        candidateSinceMs = 0L
+        lastVehicleSpeedAtMs = 0L
+        vehicleHits = 0
+        walkEvidenceSinceMs = 0L
+        slowHits = 0
+        lastEvalAtMs = nowMs
+    }
+
     /** B2-1: set by every [evaluate]. */
     var lastDecision: MovementDecision? = null
         private set

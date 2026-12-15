@@ -1104,6 +1104,8 @@ object SecureStore {
         try { prefs(context).edit().putLong("no_fix_streak", streak.toLong()).putLong("no_fix_since", since).apply() } catch (e: Exception) { Log.e(TAG, "no fix", e) }
     }
     fun loadNoFixCycles(context: Context): Int = MvSettings.get(context, MvSettings.NOFIX_CYCLES).toInt()
+    /** MV8: the still-stop rule (settings, Advanced). */
+    fun loadStillStopParams(context: Context) = io.github.vipemee.hopmap.location.StillStop.Params(MvSettings.flag(context, MvSettings.STILL_STOP), MvSettings.flag(context, MvSettings.STILL_FIRST_CYCLE))
     fun loadNoFixIntervalMs(context: Context): Long = MvSettings.ms(context, MvSettings.NOFIX_INTERVAL)
     /** Since when there is no GPS signal (0 = there is). */
     fun loadNoGpsSince(context: Context): Long { val a = loadNoFix(context); return if (loadNoFixCycles(context) in 1..a[0].toInt()) a[1] else 0L }
