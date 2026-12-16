@@ -2,7 +2,7 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
-## Unreleased (branch worktree-export-log-10000)
+## 0.1.0-beta35 (vs 0.1.0-beta34)
 
 ### The map point shows the whole-trace number, also inside a period (EX2)
 - Touching a point of the trace now shows its number ("#1760 ..."): the number among all the points of the trace, the same as the `row` of the diagnostic export, the issues list and the viewer. Before, a period filter made the map count from 1 again. The "Find a moment" answer ("nothing recorded between ... (point N)") uses the same numbers. The count inside the period is dropped.
