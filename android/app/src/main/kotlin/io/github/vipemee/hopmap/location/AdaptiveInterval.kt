@@ -82,7 +82,7 @@ object AdaptiveInterval {
         ranges: Ranges = DEFAULT_RANGES,
     ): Long {
         val candidate = io.github.vipemee.hopmap.auth.SecureStore.loadMovementCandidate(context)?.let { MovementState.fromLabel(it) }
-        return next(effectiveState(state, candidate), ranges)
+        return NextCycle.capFor(context, state, next(effectiveState(state, candidate), ranges)) // F6/F7: a seen displacement or a coarse cycle asks for an earlier look
     }
 
     /**

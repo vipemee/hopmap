@@ -107,6 +107,7 @@ class MapActivity : AppCompatActivity() {
     private var ownSnippetBase = ""
     private var ownStatusText: String? = null
     private var ownStatusBadge = false
+    private var ownWarningKey: String? = null // F2: key of the current own warning, for the Dismiss action
     private var drawnOwnStyle = -1
 
     /** One line of the "Phones and people" panel: a device shown (or hidden) on the map. */
@@ -767,6 +768,8 @@ class MapActivity : AppCompatActivity() {
                     if (!traceMode && fresh.length() > 0) {
                         withContext(Dispatchers.Main) { if (!traceMode) drawPoints(fresh) }
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e // F3: a cancelled job (screen closed, mode switched) is no error
                 } catch (e: Exception) {
                     LogFile.log(TAG, "poll sync: ${e.message}")
                 }
@@ -776,6 +779,8 @@ class MapActivity : AppCompatActivity() {
                 if (traceMode) {
                     try {
                         redrawTrace()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e // F3: a cancelled job (screen closed, mode switched) is no error
                     } catch (e: Exception) {
                         LogFile.log(TAG, "poll trace redraw: ${e.message}")
                     }
@@ -796,7 +801,10 @@ class MapActivity : AppCompatActivity() {
                 st, now, own = true, nextCheckMs = SecureStore.loadNextFixDueTs(this), checkedMs = SecureStore.loadLastCheckTs(this).takeIf { it > 0L } ?: SecureStore.loadLastCycleTs(this),
             )
             val text = renderSentence(sentence)
-            val badge = io.github.vipemee.hopmap.sync.StatusSentence.needsBadge(sentence)
+            // F2: a warning the owner dismissed stays hidden until the reason (or its start) changes.
+            val dismissed = io.github.vipemee.hopmap.sync.GaspPolicy.dismissed(SecureStore.loadWarningDismissed(this), st.reason, st.reasonSince)
+            val badge = io.github.vipemee.hopmap.sync.StatusSentence.needsBadge(sentence) && !dismissed
+            ownWarningKey = if (io.github.vipemee.hopmap.sync.StatusSentence.needsBadge(sentence)) io.github.vipemee.hopmap.sync.GaspPolicy.dismissKey(st.reason, st.reasonSince) else null
             val ws = io.github.vipemee.hopmap.sync.WatchMode.state(this)
             val banner = if (io.github.vipemee.hopmap.sync.WatchMode.active(this, now)) {
                 getString(R.string.watch_banner, (SecureStore.loadWatchFixIntervalMs(this) / 1000).toInt(), formatClock(ws.leaseUntil))
@@ -811,7 +819,7 @@ class MapActivity : AppCompatActivity() {
                 // TalkBack cannot reach markers: the map itself carries the sentence.
                 binding.mapContainer.contentDescription = getString(if (badge) R.string.map_description_warning else R.string.map_description, text)
                 if (badgeChanged && !traceMode && lastPoints.length() > 0) drawPoints(lastPoints) // the badge is part of the icon
-                else ownMarker?.let { it.snippet = ownSnippetBase + "\n" + (if (badge) getString(R.string.map_warning_prefix) + " " else "") + text }
+                else ownMarker?.let { it.snippet = ownSnippetBase + "\n" + (if (badge) getString(R.string.map_warning_prefix) + " " else "") + text + (if (badge) "\n" + getString(R.string.map_warning_dismiss_hint) else "") }
             }
         } catch (e: Exception) {
             LogFile.log(TAG, "status line: ${LogFile.brief(e)}")
@@ -985,6 +993,8 @@ class MapActivity : AppCompatActivity() {
                     }
                     updateStatusIcons() // re-check the location switch etc.
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e // F3: a cancelled job (screen closed, mode switched) is no error
             } catch (e: Exception) {
                 LogFile.log(TAG, "refreshPositions: ${e.message}")
             }
@@ -1245,11 +1255,13 @@ class MapActivity : AppCompatActivity() {
                     if (!traceMode) return@withContext
                     Toast.makeText(this@MapActivity, getString(R.string.trace_points, trace.length()), Toast.LENGTH_SHORT).show()
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e // F3: leaving the trace or closing the screen cancels this job: not an error, no message
             } catch (e: Exception) {
-                LogFile.log(TAG, "trace error: ${e.message}")
+                LogFile.log(TAG, "trace refresh failed: ${LogFile.brief(e)}")
                 withContext(Dispatchers.Main) {
-                    // Stay in trace mode (local cache is still displayed); just report the error.
-                    Toast.makeText(this@MapActivity, "Trace refresh error: ${e.message}", Toast.LENGTH_LONG).show()
+                    // Stay in trace mode (the trace of this phone is displayed); one plain sentence, no technical text.
+                    Toast.makeText(this@MapActivity, R.string.trace_refresh_failed, Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -1760,6 +1772,7 @@ class MapActivity : AppCompatActivity() {
                 val badge = if (isOwn) ownStatusBadge else memberSentence?.let { io.github.vipemee.hopmap.sync.StatusSentence.needsBadge(it) } == true
                 if (isOwn) ownSnippetBase = snippet.toString()
                 if (statusText != null) snippet.append("\n").append(if (badge) getString(R.string.map_warning_prefix) + " " else "").append(statusText)
+                if (isOwn && badge) snippet.append("\n").append(getString(R.string.map_warning_dismiss_hint))
                 val icon = org.maplibre.android.annotations.IconFactory.getInstance(this)
                     .fromBitmap(AnimalStyles.bitmap(styleIdx, density * 1.4f, badge = badge))
                 val marker = m.addMarker(MarkerOptions().position(ll).title(AnimalStyles.style(styleIdx).name + " · " + title).snippet(snippet.toString()).icon(icon))
@@ -1892,6 +1905,7 @@ class MapActivity : AppCompatActivity() {
             map = m
             // A manual pan (finger) or zoom cuts auto-follow.
             m.addOnMapLongClickListener { ll -> askMarkParking(ll); true } // D5-2: manual mark
+            m.setOnInfoWindowClickListener { marker -> if (marker == ownMarker && ownStatusBadge) { askDismissWarning(); true } else false } // F2
             m.addOnCameraMoveStartedListener { reason ->
                 if (reason == org.maplibre.android.maps.MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
                     userMovedCamera = true
@@ -1916,6 +1930,19 @@ class MapActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    /** F2: the owner may hide the warning on the own marker; it comes back when the reason changes (see GaspPolicy.dismissKey). */
+    private fun askDismissWarning() {
+        val key = ownWarningKey ?: return
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setMessage(ownStatusText)
+            .setPositiveButton(R.string.map_warning_dismiss) { _, _ ->
+                SecureStore.saveWarningDismissed(this, key)
+                uiScope.launch(Dispatchers.IO) { updateStatusLine() }
+            }
+            .setNegativeButton(R.string.map_warning_keep, null)
+            .show()
     }
 
     private fun loadAsset(name: String): String {

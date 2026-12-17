@@ -130,6 +130,8 @@ class LocationForegroundService : Service() {
             detector = MovementDetector(this).also { it.start(android.os.Handler(t.looper)) }
             // Ultra-low-power wake-up on movement start (one-shot hardware trigger, re-armed).
             motionWatcher = SignificantMotionWatcher(this).also { it.start() }
+            // F1: one batched step-counter listener for as long as recording runs (the one-shot read gave 0 steps on a walking phone).
+            StepSensor.start(this, io.github.vipemee.hopmap.auth.MvSettings.ms(this, io.github.vipemee.hopmap.auth.MvSettings.STEP_BATCH_S))
             // F10-3: last-gasp broadcasts (low battery, shutdown, location switch) while recording.
             if (gaspReceiver == null) {
                 val r = io.github.vipemee.hopmap.sync.GaspReceiver()
@@ -144,6 +146,7 @@ class LocationForegroundService : Service() {
     private suspend fun loop() {
         LogFile.log(TAG, "loop started")
         startSensors()
+        SecureStore.loadGasp(this) // F2: drops a "shutdown" gasp of an earlier boot
         val engine = try {
             // Cold sticky restart: HopMapApp restores the MLS state on a background thread —
             // wait for it instead of stopping the service for good.
@@ -221,12 +224,7 @@ class LocationForegroundService : Service() {
                 SecureStore.saveMovementState(this, detector?.moving ?: true, lastSpeed)
                 // Feed the shared movement state machine (asymmetric hysteresis: fast upgrade,
                 // slow downgrade — a traffic jam does not reclassify the device).
-                machine = MovementStateMachine(
-                    state = MovementState.fromLabel(SecureStore.loadMovementClass(this)),
-                    candidate = SecureStore.loadMovementCandidate(this)?.let { MovementState.fromLabel(it) },
-                    candidateSinceMs = SecureStore.loadMovementCandidateSince(this),
-                    lastVehicleSpeedAtMs = SecureStore.loadLastVehicleSpeedAtMs(this),
-                ).also { m -> SecureStore.loadMovementAux(this).let { a -> m.vehicleHits = a[0].toInt(); m.lastHitAtMs = a[1]; m.walkEvidenceSinceMs = a[2]; m.walkEvidenceAtMs = a[3]; m.slowHits = a[4].toInt(); m.lastSlowAtMs = a[5]; m.lastEvalAtMs = a[6] } }
+                machine = SecureStore.restoreMovementMachine(this)
                 // Age of the speed = age of the fix that carries it (the stored "last speed at"
                 // was just rewritten by saveMovementState above, so it was always ~0).
                 val speedAgeMs = if (lastSpeed != null) {
@@ -275,12 +273,17 @@ class LocationForegroundService : Service() {
                         stepsPerS = steps?.let { it * 1000f / (System.currentTimeMillis() - since).coerceAtLeast(1_000L) },
                         displacementM = d?.distM, displacementAccSumM = d?.accSumM, displacementDtMs = d?.dtMs ?: 0L,
                         probation = probation,
+                        satsUsed = LocationProvider.satsUsedRecent(),
                     )
                 }
                 if (!noFixNow) evalFix(loc, stepsDelta, evidence, disp, false, prevCycleTs.takeIf { it > 0L } ?: (System.currentTimeMillis() - 60_000L))
                 // MV1: ONE credible vehicle reading asks for ONE extra fix a few seconds later; it upgrades at once if it agrees.
                 if (machine.probationWanted) {
                     try {
+                        // F7: the continuous GNSS starts at the first credible reading, so the extra fix (and the fixes after it) come from a stream, not a cold start.
+                        if (io.github.vipemee.hopmap.auth.MvSettings.flag(this, io.github.vipemee.hopmap.auth.MvSettings.GNSS_AT_PROBATION) && SecureStore.loadVehicleContinuousGps(this) && machine.lastDecision?.probation.let { it == "asked" || it == "disp" }) {
+                            ContinuousGnss.ensure(this, SecureStore.loadVehicleGpsIntervalMs(this), SecureStore.loadVehicleGpsMinDistanceM(this), SecureStore.loadGnssDutyParams(this))
+                        }
                         kotlinx.coroutines.delay(gateNow.probationDelayMs)
                         val loc2 = LocationProvider.getFreshLocation(this)
                         if (loc2.time > loc.time) {
@@ -290,7 +293,7 @@ class LocationForegroundService : Service() {
                             val steps2 = StepCounter.sampleDelta(this)
                             val t2 = System.currentTimeMillis()
                             evalFix(loc2, steps2, ev2, d2, true, t2 - gateNow.probationDelayMs)
-                            LogFile.log(TAG, "vehicle probation: extra fix ${(loc2.time - loc.time) / 1000} s later, result ${machine.lastDecision?.describe()}")
+                            LogFile.log(TAG, "probation (${machine.lastDecision?.probation ?: "-"}): extra fix ${(loc2.time - loc.time) / 1000} s later, result ${machine.lastDecision?.describe()}")
                             // The extra fix is a normal point of the trace (raw always, filtered when accepted).
                             val g2s = LocationProvider.stampGeoJson(g2, SecureStore.loadLastIntervalMs(this), movement = machine.state.label)
                             val v2 = PositionGate.check(this, g2s)
@@ -318,6 +321,8 @@ class LocationForegroundService : Service() {
                 SecureStore.saveMovementAux(this, machine)
                 SecureStore.saveMovementClass(this, machine.state.label, machine.candidate?.label, machine.candidateSinceMs)
                 SecureStore.saveLastVehicleSpeedAtMs(this, machine.lastVehicleSpeedAtMs)
+                // F6/F7: what the next planning needs (a displacement seen while stopped, a coarse-only cycle).
+                NextCycle.note(this, !(loc.hasAccuracy() && loc.accuracy <= SecureStore.loadMaxAccuracyM(this)), !noFixNow && machine.displacementSeen && machine.state == MovementState.STOPPED)
                 // A2-3: continuous GNSS while in a vehicle (setting), off otherwise.
                 // F3-2: duty-cycled (relaxed when speed and heading are steady, closed after a still minute).
                 if (machine.state == MovementState.VEHICLE && SecureStore.loadVehicleContinuousGps(this)) {
@@ -373,7 +378,7 @@ class LocationForegroundService : Service() {
                 val verdict = PositionGate.check(this, geojson)
                 accepted = verdict.accepted
                 val current = if (verdict == io.github.vipemee.hopmap.location.PositionAcceptance.Verdict.ACCEPT) {
-                    PositionPolicy.displayedCurrent(this, previous, geojson, moving = detector?.moving ?: true)
+                    PositionPolicy.displayedCurrent(this, previous, geojson, moving = PositionPolicy.movingForJump(detector?.moving ?: true, machine.state == MovementState.VEHICLE, lastSpeed, io.github.vipemee.hopmap.auth.MvSettings.flag(this, io.github.vipemee.hopmap.auth.MvSettings.STATIONARY_JUMP_VEHICLE), SecureStore.loadVehicleGate(this).bikeSpeedMps))
                 } else {
                     previous ?: geojson
                 }
@@ -468,6 +473,7 @@ class LocationForegroundService : Service() {
                     io.github.vipemee.hopmap.util.CycleRing.record(this, io.github.vipemee.hopmap.util.CycleRing.format(System.currentTimeMillis(), null, null, why, machine.state.label), SecureStore.loadCycleRingLines(this)) // MV6
                     SecureStore.saveLastCheck(this, System.currentTimeMillis(), io.github.vipemee.hopmap.sync.CheckSource.NONE) // ST2: a check that got no fix
                     if (why == GapReason.NO_FIX) noFixNow = noteFixOutcome(false).inNoFix // MV4: no fix at all counts as an unusable cycle
+                    NextCycle.note(this, true, false) // F7: no fix at all: one retry soon
                 }
                 // No second getFreshLocation here (it cost another 15 s of GPS): if the fix
                 // itself failed there is nothing to queue, the next cycle retries.
@@ -545,6 +551,7 @@ class LocationForegroundService : Service() {
         ContinuousGnss.stop(this)
         detector?.stop()
         motionWatcher?.stop()
+        StepSensor.stop()
         gaspReceiver?.let { runCatching { unregisterReceiver(it) } }
         gaspReceiver = null
         sensorThread?.quitSafely()

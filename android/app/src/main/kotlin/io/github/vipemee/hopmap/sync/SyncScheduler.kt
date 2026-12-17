@@ -305,15 +305,11 @@ class SyncReceiver : BroadcastReceiver() {
             val stepsDelta = io.github.vipemee.hopmap.location.StepCounter.sampleDelta(context)
             // Feed the shared movement state machine (same rule as the foreground loop):
             // fast upgrade on sustained higher speed, slow downgrade (traffic jam).
-            val machine = io.github.vipemee.hopmap.location.MovementStateMachine(
-                state = io.github.vipemee.hopmap.location.MovementState.fromLabel(SecureStore.loadMovementClass(context)),
-                candidate = SecureStore.loadMovementCandidate(context)?.let { io.github.vipemee.hopmap.location.MovementState.fromLabel(it) },
-                candidateSinceMs = SecureStore.loadMovementCandidateSince(context),
-                lastVehicleSpeedAtMs = SecureStore.loadLastVehicleSpeedAtMs(context),
-            ).also { m -> SecureStore.loadMovementAux(context).let { a -> m.vehicleHits = a[0].toInt(); m.lastHitAtMs = a[1]; m.walkEvidenceSinceMs = a[2]; m.walkEvidenceAtMs = a[3] } }
+            val machine = SecureStore.restoreMovementMachine(context)
             // Age of the fix carrying the speed (a last-known fallback can be minutes old).
             val speedAgeMs = if (loc.hasSpeed()) (System.currentTimeMillis() - loc.time).coerceAtLeast(0L) else Long.MAX_VALUE
             // F11: speed between successive good fixes + average speed over a gap.
+            val dispD = io.github.vipemee.hopmap.location.MovementEvidence.displacement(context, io.github.vipemee.hopmap.location.LocationProvider.buildGeoJson(loc)) // F6: before observe advances anything
             val evidence = io.github.vipemee.hopmap.location.MovementEvidence.observe(
                 context, io.github.vipemee.hopmap.location.LocationProvider.buildGeoJson(loc),
             )
@@ -338,6 +334,8 @@ class SyncReceiver : BroadcastReceiver() {
                 speedProvider = loc.provider,
                 impliedSpanMs = evidence.spanMs,
                 gate = SecureStore.loadVehicleGate(context),
+                satsUsed = io.github.vipemee.hopmap.location.LocationProvider.satsUsedRecent(),
+                displacementM = dispD?.distM, displacementAccSumM = dispD?.accSumM, displacementDtMs = dispD?.dtMs ?: 0L,
             )
             // MV8: a still phone with no good GPS fix leaves the vehicle state now (same rule as the foreground loop).
             val gateD = SecureStore.loadVehicleGate(context)
@@ -350,6 +348,7 @@ class SyncReceiver : BroadcastReceiver() {
             SecureStore.saveMovementAux(context, machine)
             SecureStore.saveMovementClass(context, machine.state.label, machine.candidate?.label, machine.candidateSinceMs)
             SecureStore.saveLastVehicleSpeedAtMs(context, machine.lastVehicleSpeedAtMs)
+            io.github.vipemee.hopmap.location.NextCycle.note(context, !(loc.hasAccuracy() && loc.accuracy <= SecureStore.loadMaxAccuracyM(context)), machine.displacementSeen && machine.state == io.github.vipemee.hopmap.location.MovementState.STOPPED)
             if (machine.state != prevState) {
                 val detail = "${prevState.label}->${machine.state.label} | ${machine.lastDecision?.describe() ?: ""}"
                 LogFile.log(TAG, "daemon movement state change: $detail")
@@ -380,7 +379,8 @@ class SyncReceiver : BroadcastReceiver() {
             val previous = SecureStore.loadOwnLastPosition(context)
             val current = if (verdict == io.github.vipemee.hopmap.location.PositionAcceptance.Verdict.ACCEPT) {
                 io.github.vipemee.hopmap.location.PositionPolicy.displayedCurrent(
-                    context, previous, geojson, moving = SecureStore.loadLastMoving(context),
+                    context, previous, geojson,
+                    moving = io.github.vipemee.hopmap.location.PositionPolicy.movingForJump(SecureStore.loadLastMoving(context), machine.state == io.github.vipemee.hopmap.location.MovementState.VEHICLE, if (loc.hasSpeed()) loc.speed else null, io.github.vipemee.hopmap.auth.MvSettings.flag(context, io.github.vipemee.hopmap.auth.MvSettings.STATIONARY_JUMP_VEHICLE), SecureStore.loadVehicleGate(context).bikeSpeedMps),
                 )
             } else {
                 previous ?: geojson

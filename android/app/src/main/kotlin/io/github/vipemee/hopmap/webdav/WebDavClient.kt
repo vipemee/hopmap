@@ -209,6 +209,7 @@ class WebDavClient(private val http: OkHttpClient = defaultHttp()) {
             if (code == 401 || code == 403) {
                 throw AuthException("HTTP $code: WebDAV credentials rejected (revoked app password, or invalid public link?).")
             }
+            if (code == 404) throw NotFoundException("PROPFIND HTTP 404") // F3: the folder is not there (e.g. after Delete all my trace)
             if (code != 207 && code != 200) {
                 throw IOException("PROPFIND HTTP $code")
             }
@@ -257,6 +258,7 @@ class WebDavClient(private val http: OkHttpClient = defaultHttp()) {
             val code = resp.code
             LogFile.log(TAG, "MKCOL $folderUrl -> $code")
             if (code == 201 || code == 200 || code == 405) return
+            if (code == 409) throw ConflictException("MKCOL HTTP 409") // F3: the parent folder is missing
             if (code == 401 || code == 403) {
                 throw AuthException("HTTP $code: WebDAV credentials rejected.")
             }

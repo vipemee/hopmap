@@ -280,23 +280,32 @@ object DaySegmenter {
         var stepS = 0L
         var vehicleS = 0L
         var labelledS = 0L
-        for (i in x + 1..y) {
-            if (gapReason[i] != null) { gaps.add(gapOf(fixes, gapReason, i)); continue }
-            if (i - 1 < ca || i > cb) continue
-            val dtS = (fixes[i].t - fixes[i - 1].t) / 1000.0
-            if (dtS <= 0) continue
-            val d = Geo.distanceM(fixes[i - 1].lat, fixes[i - 1].lon, fixes[i].lat, fixes[i].lon)
+        // F4: GPS jumps are dropped before the distance and the percentiles (a 379 m excursion that came back inflated a 200 m walk to 547 m).
+        val spike = if (mode == "walk") Spikes.outAndBack(fixes, gapReason, x, y, p.guess) else BooleanArray(fixes.size)
+        var i = x + 1
+        while (i <= y) {
+            if (gapReason[i] != null) { gaps.add(gapOf(fixes, gapReason, i)); i++; continue }
+            // A spike point j = i is bypassed: one segment from i-1 to i+1 replaces the two legs through it.
+            val from = i - 1
+            val to = if (spike[i] && i + 1 <= y && gapReason[i + 1] == null) i + 1 else i
+            val next = to + 1
+            if (from < ca || to > cb) { i = next; continue }
+            val dtS = (fixes[to].t - fixes[from].t) / 1000.0
+            if (dtS <= 0) { i = next; continue }
+            val d = Geo.distanceM(fixes[from].lat, fixes[from].lon, fixes[to].lat, fixes[to].lon)
             val kmh = d / dtS * 3.6
+            if (kmh > p.guess.spikeKmh) { i = next; continue } // an impossible speed: a jump, not a move
             if (kmh >= p.movingMinKmh) {
                 val w = Math.round(dtS)
                 movingS += w
                 dist += d
                 // The interval that ends on the first point of the NEXT mode is mostly the change itself: it counts as time and distance but not as a speed sample, so a walk before a drive is not "fast".
-                if (!(boundaryEnd && i == cb)) Hist.add(hist, kmh, w)
-                val st = fixes[i].steps
+                if (!(boundaryEnd && to == cb)) Hist.add(hist, kmh, w)
+                val st = fixes[to].steps
                 if (st != null) { stepSum += st; stepS += w }
-                if (fixes[i].movement != null) { labelledS += w; if (fixes[i].movement == "vehicle") vehicleS += w }
+                if (fixes[to].movement != null) { labelledS += w; if (fixes[to].movement == "vehicle") vehicleS += w }
             }
+            i = next
         }
         val stepsKnown = stepS >= p.guess.stepsMinS
         val stepRate = if (stepsKnown) Math.round(stepSum.toDouble() / stepS * 100) / 100.0 else null
@@ -315,5 +324,30 @@ object DaySegmenter {
             hist = h, steps = if (stepsKnown) stepSum else null, gaps = gaps,
             stepRate = stepRate, vehicleShare = vehicleShare, guessFp = p.guess.fingerprint(),
         )
+    }
+}
+
+/**
+ * F4: GPS glitches inside a walk. A point j is a spike when the move out to it and the move back are both long and fast for a walker
+ * and the path comes back close to where it started (the 2026-12-17 trip: 379 m out and back within 3 minutes, walking speed 1.4 m/s).
+ * Pure; the reference values are the guess settings.
+ */
+object Spikes {
+    fun outAndBack(fixes: List<Fix>, gapReason: Array<String?>, x: Int, y: Int, g: GuessParams): BooleanArray {
+        val out = BooleanArray(fixes.size)
+        for (j in maxOf(x + 1, 1)..minOf(y - 1, fixes.size - 2)) {
+            if (gapReason[j] != null || gapReason[j + 1] != null) continue
+            val a = fixes[j - 1]; val b = fixes[j]; val c = fixes[j + 1]
+            val d1 = Geo.distanceM(a.lat, a.lon, b.lat, b.lon)
+            val d2 = Geo.distanceM(b.lat, b.lon, c.lat, c.lon)
+            if (d1 < g.spikeLegM || d2 < g.spikeLegM) continue
+            val dt1 = (b.t - a.t) / 1000.0
+            val dt2 = (c.t - b.t) / 1000.0
+            if (dt1 <= 0 || dt2 <= 0) continue
+            if (d1 / dt1 * 3.6 < g.spikeLegMinKmh && d2 / dt2 * 3.6 < g.spikeLegMinKmh) continue
+            val back = Geo.distanceM(a.lat, a.lon, c.lat, c.lon)
+            if (back <= g.spikeReturn * (d1 + d2)) out[j] = true // the path there and back is at least 1/spikeReturn times longer than the straight line
+        }
+        return out
     }
 }

@@ -128,6 +128,13 @@ object LocationProvider {
         return out
     }
 
+    /** F5: satellites used at the end of the last fresh-fix wait (the GNSS chip), and when. */
+    @Volatile private var lastSatsUsed = -1
+    @Volatile private var lastSatsAtMs = 0L
+
+    /** F5: the satellites used by a fix wait that ended within [maxAgeMs], or null (a borrowed or continuous fix has no such measure). */
+    fun satsUsedRecent(maxAgeMs: Long = 60_000L): Int? = lastSatsUsed.takeIf { it >= 0 && System.currentTimeMillis() - lastSatsAtMs in 0..maxAgeMs }
+
     /**
      * Always requests a FRESH fix (the last-known cache is never served here — see class doc).
      * onProvisional is called for each non-qualified (coarse) fix received while waiting, so the
@@ -153,7 +160,7 @@ object LocationProvider {
         val extP = SecureStore.loadFixWaitExtParams(context)
         val probeRef = java.util.concurrent.atomic.AtomicReference<GnssProbe?>(null)
         val extended = java.util.concurrent.atomic.AtomicBoolean(false)
-        val waitNow = { FixWait.effectiveMaxWaitMs(maxWaitMs, extP.waitMs, probeRef.get()?.usedNow() ?: -1, extP.minSatellites, !requireSpeed, extP.enabled).also { if (it > maxWaitMs) extended.set(true) } }
+        val waitNow = { FixWait.effectiveMaxWaitMs(maxWaitMs, extP.waitMs, probeRef.get()?.usedNow() ?: -1, extP.minSatellites, !requireSpeed && !io.github.vipemee.hopmap.auth.MvSettings.flag(context, io.github.vipemee.hopmap.auth.MvSettings.EXT_WAIT_STOPPED), extP.enabled).also { if (it > maxWaitMs) extended.set(true) } }
         val goodAccuracyM = SecureStore.loadGoodAccuracyM(context)
 
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
@@ -167,10 +174,13 @@ object LocationProvider {
         // A2-4: a fix another app (navigation, sports…) obtained moments ago is free: reuse it
         // instead of powering the GPS. Only if it is recent, accurate, NEWER than the last fix
         // we used (never our own previous fix again), and carries a speed when one is needed.
+        val borrowGpsOnly = io.github.vipemee.hopmap.auth.MvSettings.flag(context, io.github.vipemee.hopmap.auth.MvSettings.BORROW_GPS_ONLY)
+        val borrowMaxAgeMs = io.github.vipemee.hopmap.auth.MvSettings.ms(context, io.github.vipemee.hopmap.auth.MvSettings.BORROW_MAX_AGE_S)
         borrowableFix(
-            candidates = lastKnownAll(lm),
+            // F6: a fix borrowed from another app counts only as a GPS fix, at most [mv_borrow_max_age_s] old (a fused or older fix hid a car ride for 19 minutes)
+            candidates = lastKnownAll(lm).filter { !borrowGpsOnly || it.provider == LocationManager.GPS_PROVIDER },
             nowMs = System.currentTimeMillis(),
-            maxAgeMs = SecureStore.loadPassiveMaxAgeMs(context),
+            maxAgeMs = minOf(SecureStore.loadPassiveMaxAgeMs(context), if (borrowMaxAgeMs > 0L) borrowMaxAgeMs else Long.MAX_VALUE),
             maxAccuracyM = SecureStore.loadPassiveMaxAccuracyM(context),
             requireSpeed = requireSpeed,
             lastUsedSensorMs = SecureStore.loadLastFixSensorMs(context),
@@ -228,6 +238,7 @@ object LocationProvider {
         } finally {
             lm.removeUpdates(listener)
             satsUsed = probe?.usedNow() ?: -1
+            if (satsUsed >= 0) { lastSatsUsed = satsUsed; lastSatsAtMs = System.currentTimeMillis() } // F5
             probe?.stop()?.let { gnss -> if (box[0]?.provider != LocationManager.GPS_PROVIDER) LogFile.log(TAG, "no GPS fix in ${System.currentTimeMillis() - t0} ms: $gnss") }
             UsageStats.global.gnssWindow(System.currentTimeMillis() - t0)
             UsageStats.global.locationCycle("fresh")

@@ -473,7 +473,9 @@ class SoloSync private constructor(
         // 2. Decryptable server points (published before the state restore, or another device).
         // Both layouts (docs/UPLOAD-LAYOUT.md): legacy day files and layout-2 batch files; points are
         // keyed by timestamp, so a day present in both layouts merges without duplicates.
-        for (href in listHistFiles(dav, "$root/hist", creds, cutoff)) {
+        // F3: no hist/ folder (the owner deleted the whole trace on the server, nothing uploaded since) is an empty server trace, not an error.
+        val serverFiles = listHistFilesOrEmpty(dav, "$root/hist", creds, cutoff)
+        for (href in serverFiles) {
             val day = href.substringAfterLast('/').removeSuffix(".bin")
             try {
                 val dayFile = JSONObject(String(dav.get(href, creds), Charsets.UTF_8))
@@ -592,7 +594,7 @@ class SoloSync private constructor(
         runCatching { dav.delete("$root/${io.github.vipemee.hopmap.pairing.Pairing.VIEWER_SEALED_NAME}", creds) }
         runCatching { dav.delete("$root/status.sealed", creds) } // F10
         runCatching { dav.delete("$root/watch.req", creds) } // F6
-        for (e in dav.list("$root/hist", creds)) {
+        for (e in try { dav.list("$root/hist", creds) } catch (nf: WebDavClient.NotFoundException) { emptyList() }) {
             if (!e.isCollection) runCatching { dav.delete(e.href, creds) }
         }
         runCatching { dav.delete("$root/hist", creds) }

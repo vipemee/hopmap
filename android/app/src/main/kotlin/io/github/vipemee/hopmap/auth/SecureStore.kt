@@ -1041,10 +1041,41 @@ object SecureStore {
     }
     fun loadStatusSeq(context: Context): Long = getLongPref(context, "status_seq", 0L)
     fun saveStatusSeq(context: Context, v: Long) = putLongPref(context, "status_seq", v)
-    /** A pending last-gasp reason (battery_low, shutdown, location_off, permission_revoked) and an offline start (ms, 0 = online). */
-    fun loadGasp(context: Context): String? = try { prefs(context).getString("status_gasp", null) } catch (e: Exception) { null }
+    /** F2: the boot this phone is in now: the system boot counter and the boot time from the uptime clock. */
+    fun currentBoot(context: Context): io.github.vipemee.hopmap.sync.GaspPolicy.Boot = io.github.vipemee.hopmap.sync.GaspPolicy.Boot(
+        try { android.provider.Settings.Global.getInt(context.contentResolver, "boot_count", -1) } catch (e: Exception) { -1 },
+        System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime(),
+    )
+    /**
+     * A pending last-gasp reason (battery_low, shutdown, location_off, permission_revoked). F2: a "shutdown" gasp of an earlier boot (or
+     * saved before the boot was recorded) is dropped here, so the first status after a restart no longer says last_gasp.
+     */
+    fun loadGasp(context: Context): String? {
+        val stored = try { prefs(context).getString("status_gasp", null) } catch (e: Exception) { null } ?: return null
+        val p = prefs(context)
+        val sb = if (p.contains("status_gasp_boot_ms")) io.github.vipemee.hopmap.sync.GaspPolicy.Boot(p.getInt("status_gasp_boot_count", -1), p.getLong("status_gasp_boot_ms", 0L)) else null
+        val now = currentBoot(context)
+        val keep = io.github.vipemee.hopmap.sync.GaspPolicy.effective(stored, sb, now)
+        if (keep == null) {
+            io.github.vipemee.hopmap.util.LogFile.log(TAG, "last gasp '$stored' dropped: saved in boot ${sb?.count ?: "unknown"}, now boot ${now.count}")
+            saveGasp(context, null)
+        }
+        return keep
+    }
     fun saveGasp(context: Context, v: String?) {
-        try { prefs(context).edit().apply { if (v == null) remove("status_gasp") else putString("status_gasp", v) }.apply() } catch (e: Exception) { Log.e(TAG, "gasp", e) }
+        try {
+            val b = currentBoot(context)
+            prefs(context).edit().apply {
+                if (v == null) { remove("status_gasp"); remove("status_gasp_boot_count"); remove("status_gasp_boot_ms") }
+                else { putString("status_gasp", v); putInt("status_gasp_boot_count", b.count); putLong("status_gasp_boot_ms", b.epochMs) }
+            }.apply()
+            if (v != null) io.github.vipemee.hopmap.util.LogFile.log(TAG, "last gasp '$v' saved, boot ${b.count}")
+        } catch (e: Exception) { Log.e(TAG, "gasp", e) }
+    }
+    /** F2: the warning the owner dismissed (see GaspPolicy.dismissKey), "" = none. */
+    fun loadWarningDismissed(context: Context): String? = try { prefs(context).getString("status_warning_dismissed", null) } catch (e: Exception) { null }
+    fun saveWarningDismissed(context: Context, key: String?) {
+        try { prefs(context).edit().apply { if (key == null) remove("status_warning_dismissed") else putString("status_warning_dismissed", key) }.apply() } catch (e: Exception) { Log.e(TAG, "dismiss", e) }
     }
     fun loadOfflineSince(context: Context): Long = getLongPref(context, "offline_since", 0L)
     fun saveOfflineSince(context: Context, ts: Long) = putLongPref(context, "offline_since", ts)
@@ -1180,7 +1211,7 @@ object SecureStore {
                 "day_stay_min_s", "day_stay_radius_m", "day_trip_min_dist_m", "day_hard_gap_s", "day_moving_min_kmh",
                 "day_unlabeled_moving_kmh", "day_mode_min_s", "day_finalize_after_h", "day_slow_trip_kmh", "day_split_gap_s",
                 "guess_walk_max_kmh", "guess_run_max_kmh", "guess_foot_max_kmh", "guess_bike_max_kmh", "guess_vehicle_fast_kmh",
-                "guess_steps_foot", "guess_steps_none", "guess_steps_run", "guess_steps_min_s", "guess_min_moving_s",
+                "guess_steps_foot", "guess_steps_none", "guess_steps_run", "guess_steps_min_s", "guess_min_moving_s", "guess_bike_nosteps_kmh", "guess_spike_kmh", "guess_spike_leg_m", "guess_spike_leg_min_kmh", "guess_spike_return", "guess_steps_unknown_penalty",
                 "stats_fast_percentile", "stats_slow_percentile", "progress_show_after_ms",
                 "parking_walk_within_s", "parking_min_drive_s", "parking_min_drive_m", "parking_rest_kmh", "parking_keep", "parking_lookback_min", "parking_min_median_kmh", "return_advance_m", "return_simplify_m", "return_fix_interval_ms", "return_off_path_m", "return_max_waypoints", "return_lookahead",
             )) e.remove(k)
@@ -1204,7 +1235,7 @@ object SecureStore {
 
     fun saveVehicleGpsIntervalMs(context: Context, ms: Long) = putLongPref(context, "vehicle_gps_interval_ms", ms)
 
-    fun loadVehicleGpsMinDistanceM(context: Context): Float = getFloatPref(context, "vehicle_gps_min_distance_m", 20f)
+    fun loadVehicleGpsMinDistanceM(context: Context): Float = getFloatPref(context, "vehicle_gps_min_distance_m", 0f) // F7: time only (5 s), was 20 m: a crawl in a jam gave fixes 35-70 s apart
 
     fun saveVehicleGpsMinDistanceM(context: Context, m: Float) {
         try { prefs(context).edit().putFloat("vehicle_gps_min_distance_m", m).apply() } catch (e: Exception) { Log.e(TAG, "Failed to store vehicle GPS distance", e) }
@@ -1286,6 +1317,10 @@ object SecureStore {
     /** D2: when the step counter was last read (epoch ms, 0 = never), to split a read across midnight. */
     fun saveLastStepMs(context: Context, ms: Long) = putLongPref(context, "last_step_ms", ms)
     fun loadLastStepMs(context: Context): Long = getLongPref(context, "last_step_ms", 0L)
+
+    /** F1: when a step read last gave a non-zero count (epoch ms, 0 = never): the proof that the counter is alive, see StepEvidence. */
+    fun saveLastStepNonZeroMs(context: Context, ms: Long) = putLongPref(context, "last_step_nonzero_ms", ms)
+    fun loadLastStepNonZeroMs(context: Context): Long = getLongPref(context, "last_step_nonzero_ms", 0L)
 
     /**
      * D2-3: the owner has answered the steps question once ("No thanks" in our explanation, or any answer of the
@@ -1401,6 +1436,12 @@ object SecureStore {
             stepsRunPerS = f("guess_steps_run", d.stepsRunPerS),
             stepsMinS = getLongPref(context, "guess_steps_min_s", d.stepsMinS),
             minMovingS = getLongPref(context, "guess_min_moving_s", d.minMovingS),
+            bikeNoStepsMinKmh = f("guess_bike_nosteps_kmh", d.bikeNoStepsMinKmh),
+            spikeKmh = f("guess_spike_kmh", d.spikeKmh),
+            spikeLegM = f("guess_spike_leg_m", d.spikeLegM),
+            spikeLegMinKmh = f("guess_spike_leg_min_kmh", d.spikeLegMinKmh),
+            spikeReturn = f("guess_spike_return", d.spikeReturn),
+            stepsUnknownPenalty = f("guess_steps_unknown_penalty", d.stepsUnknownPenalty),
         )
     }
     fun saveGuessFloat(context: Context, key: String, v: Float) = putFloatPref(context, key, v)
@@ -1661,6 +1702,21 @@ object SecureStore {
         slowWindowMs = MvSettings.ms(context, MvSettings.SLOW_WINDOW),
         fastDowngradeMs = MvSettings.ms(context, MvSettings.FAST_DOWNGRADE),
         walkNeedsEvidence = MvSettings.flag(context, MvSettings.WALK_EVIDENCE),
+        holdShortMs = MvSettings.ms(context, MvSettings.HOLD_SHORT_S),
+        holdFastMps = MvSettings.get(context, MvSettings.HOLD_FAST_MPS),
+        holdFastHits = MvSettings.get(context, MvSettings.HOLD_FAST_HITS).toInt().coerceAtLeast(1),
+        lowSatMax = MvSettings.get(context, MvSettings.LOWSAT_MAX).toInt(),
+        lowSatMs = MvSettings.ms(context, MvSettings.LOWSAT_S),
+        slowImpliedMps = MvSettings.get(context, MvSettings.SLOW_IMPLIED_MPS),
+        slowImpliedSpanMs = MvSettings.ms(context, MvSettings.SLOW_IMPLIED_SPAN_S),
+        oneSlowDowngradeMs = MvSettings.ms(context, MvSettings.ONE_SLOW_DOWNGRADE_S),
+        dispMinDtMs = MvSettings.ms(context, MvSettings.DISP_MIN_DT_S),
+        dispFactor = MvSettings.get(context, MvSettings.DISP_FACTOR),
+        dispMinMps = MvSettings.get(context, MvSettings.DISP_MIN_MPS),
+        dispMaxAccM = MvSettings.get(context, MvSettings.DISP_MAX_ACC),
+        walkProbation = MvSettings.flag(context, MvSettings.WALK_PROBATION),
+        zeroDispMinMps = MvSettings.get(context, MvSettings.ZERO_DISP_MIN),
+        zeroDispMaxMps = MvSettings.get(context, MvSettings.ZERO_DISP_MAX),
     )
     fun saveVehicleEvidenceMaxAccM(context: Context, v: Float) = putFloatPref(context, "vehicle_evidence_max_acc_m", v)
     fun saveVehicleEvidenceGpsOnly(context: Context, v: Long) = putLongPref(context, "vehicle_evidence_gps_only", v)
@@ -1674,13 +1730,33 @@ object SecureStore {
         getLongPref(context, "vehicle_hits", 0L), getLongPref(context, "vehicle_last_hit_at", 0L),
         getLongPref(context, "walk_evidence_since", 0L), getLongPref(context, "walk_evidence_at", 0L),
         getLongPref(context, "slow_hits", 0L), getLongPref(context, "slow_last_at", 0L), getLongPref(context, "last_eval_at", 0L),
+        getLongPref(context, "fast_hits", 0L), getLongPref(context, "low_sat_since", 0L),
     )
+    /** The movement state machine as it was left by the last cycle (state, candidate, hold and evidence counters): one place for the service loop and the alarm daemon. */
+    fun restoreMovementMachine(context: Context): io.github.vipemee.hopmap.location.MovementStateMachine =
+        io.github.vipemee.hopmap.location.MovementStateMachine(
+            state = io.github.vipemee.hopmap.location.MovementState.fromLabel(loadMovementClass(context)),
+            candidate = loadMovementCandidate(context)?.let { io.github.vipemee.hopmap.location.MovementState.fromLabel(it) },
+            candidateSinceMs = loadMovementCandidateSince(context),
+            lastVehicleSpeedAtMs = loadLastVehicleSpeedAtMs(context),
+        ).also { m ->
+            loadMovementAux(context).let { a ->
+                m.vehicleHits = a[0].toInt(); m.lastHitAtMs = a[1]; m.walkEvidenceSinceMs = a[2]; m.walkEvidenceAtMs = a[3]
+                m.slowHits = a[4].toInt(); m.lastSlowAtMs = a[5]; m.lastEvalAtMs = a[6]; m.fastHits = a[7].toInt(); m.lowSatSinceMs = a[8]
+            }
+        }
     fun saveMovementAux(context: Context, m: io.github.vipemee.hopmap.location.MovementStateMachine) {
         try {
             prefs(context).edit().putLong("vehicle_hits", m.vehicleHits.toLong()).putLong("vehicle_last_hit_at", m.lastHitAtMs)
-                .putLong("walk_evidence_since", m.walkEvidenceSinceMs).putLong("walk_evidence_at", m.walkEvidenceAtMs).putLong("slow_hits", m.slowHits.toLong()).putLong("slow_last_at", m.lastSlowAtMs).putLong("last_eval_at", m.lastEvalAtMs).apply()
+                .putLong("walk_evidence_since", m.walkEvidenceSinceMs).putLong("walk_evidence_at", m.walkEvidenceAtMs).putLong("slow_hits", m.slowHits.toLong()).putLong("slow_last_at", m.lastSlowAtMs).putLong("last_eval_at", m.lastEvalAtMs).putLong("fast_hits", m.fastHits.toLong()).putLong("low_sat_since", m.lowSatSinceMs).apply()
         } catch (e: Exception) { Log.e(TAG, "movement aux", e) }
     }
+
+    /** F6/F7: what the last cycle leaves for the next planning: the coarse-retry state (see NextCycle) and a displacement seen while stopped. */
+    fun loadCoarseRetry(context: Context): Int = getLongPref(context, "coarse_retry", 0L).toInt()
+    fun saveCoarseRetry(context: Context, v: Int) = putLongPref(context, "coarse_retry", v.toLong())
+    fun loadDisplacementSeen(context: Context): Boolean = getBoolPref(context, "displacement_seen", false)
+    fun saveDisplacementSeen(context: Context, v: Boolean) = putBoolPref(context, "displacement_seen", v)
 
     /** Time of the last fix at vehicle speed (persisted with the movement state; 0 = never). */
     fun loadLastVehicleSpeedAtMs(context: Context): Long = getLongPref(context, "last_vehicle_speed_at_ms", 0L)

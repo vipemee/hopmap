@@ -42,6 +42,9 @@ object UploadFailure {
         if (chain.any { it is java.io.IOException }) return Kind.NETWORK // no answer: no route, DNS, timeout, reset, TLS
         return Kind.OTHER
     }
+    /** F3: a cancelled coroutine (screen closed, mode switched) is not a failure: never logged as an error, never shown. */
+    fun isCancellation(e: Throwable?): Boolean = generateSequence(e) { it.cause }.take(6).any { it is java.util.concurrent.CancellationException }
+
     /** Offline is claimed for [Kind.NETWORK] only; every other kind proves the server answered. */
     fun meansOffline(k: Kind): Boolean = k == Kind.NETWORK
 

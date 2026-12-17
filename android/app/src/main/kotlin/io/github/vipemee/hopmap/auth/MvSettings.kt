@@ -58,16 +58,50 @@ object MvSettings {
     val LOCK_RETRY = S("mv_lock_retry_s", 1.5f, R.string.set_mv_lock_retry)
 
     // MV11
-    val OVERDUE_FACTOR = S("mv_overdue_factor", 2f, R.string.set_mv_overdue_factor)
-    val OVERDUE_MIN = S("mv_overdue_min_s", 30f, R.string.set_mv_overdue_min)
+    val OVERDUE_FACTOR = S("mv_overdue_factor", 1.5f, R.string.set_mv_overdue_factor)
+    val OVERDUE_MIN = S("mv_overdue_min_s", 25f, R.string.set_mv_overdue_min)
 
     // MV12
     val EXT_WAIT = S("mv_fixwait_ext", 1f, R.string.set_mv_fixwait_ext)
-    val EXT_WAIT_S = S("mv_fixwait_ext_s", 10f, R.string.set_mv_fixwait_ext_s)
+    val EXT_WAIT_S = S("mv_fixwait_ext_s", 12f, R.string.set_mv_fixwait_ext_s)
     val EXT_MIN_SAT = S("mv_fixwait_ext_sats", 8f, R.string.set_mv_fixwait_ext_sats)
 
     // MV13
     val GNSS_GPS_ONLY = S("mv_gnss_gps_only", 1f, R.string.set_mv_gnss_gps_only)
+
+    // F1
+    val STEP_BATCH_S = S("mv_step_batch_s", 600f, R.string.set_mv_step_batch)
+    val STEP_FLUSH_WAIT_S = S("mv_step_flush_wait_s", 1.5f, R.string.set_mv_step_flush_wait)
+    val STEP_ALIVE_H = S("mv_step_alive_h", 48f, R.string.set_mv_step_alive)
+
+    // F5
+    val HOLD_SHORT_S = S("mv_hold_short_s", 300f, R.string.set_mv_hold_short)
+    val HOLD_FAST_MPS = S("mv_hold_fast_mps", 8f, R.string.set_mv_hold_fast_mps)
+    val HOLD_FAST_HITS = S("mv_hold_fast_hits", 3f, R.string.set_mv_hold_fast_hits)
+    val LOWSAT_MAX = S("mv_lowsat_max", 4f, R.string.set_mv_lowsat_max)
+    val LOWSAT_S = S("mv_lowsat_s", 120f, R.string.set_mv_lowsat_s)
+    val SLOW_IMPLIED_MPS = S("mv_slow_implied_mps", 2f, R.string.set_mv_slow_implied)
+    val SLOW_IMPLIED_SPAN_S = S("mv_slow_implied_span_s", 60f, R.string.set_mv_slow_implied_span)
+    val ONE_SLOW_DOWNGRADE_S = S("mv_one_slow_downgrade_s", 60f, R.string.set_mv_one_slow_downgrade)
+
+    // F6
+    val DISP_MIN_DT_S = S("mv_disp_min_dt_s", 120f, R.string.set_mv_disp_dt)
+    val DISP_FACTOR = S("mv_disp_factor", 5f, R.string.set_mv_disp_factor)
+    val DISP_MIN_MPS = S("mv_disp_min_mps", 2.5f, R.string.set_mv_disp_mps)
+    val DISP_MAX_ACC = S("mv_disp_max_acc_m", 30f, R.string.set_mv_disp_acc)
+    val WALK_PROBATION = S("mv_walk_probation", 1f, R.string.set_mv_walk_probation)
+    val ZERO_DISP_MIN = S("mv_zero_disp_min_mps", 0.8f, R.string.set_mv_zero_disp_min)
+    val ZERO_DISP_MAX = S("mv_zero_disp_max_mps", 2.5f, R.string.set_mv_zero_disp_max)
+    val NEXT_AFTER_DISP_S = S("mv_next_after_disp_s", 60f, R.string.set_mv_next_after_disp)
+    val BORROW_GPS_ONLY = S("mv_borrow_gps_only", 1f, R.string.set_mv_borrow_gps_only)
+    val BORROW_MAX_AGE_S = S("mv_borrow_max_age_s", 10f, R.string.set_mv_borrow_max_age)
+
+    // F7
+    val RETRY_MIN_S = S("mv_retry_min_s", 60f, R.string.set_mv_retry_min)
+    val RETRY_MAX_S = S("mv_retry_max_s", 90f, R.string.set_mv_retry_max)
+    val EXT_WAIT_STOPPED = S("mv_fixwait_ext_stopped", 1f, R.string.set_mv_fixwait_ext_stopped)
+    val STATIONARY_JUMP_VEHICLE = S("mv_stationary_jump_in_vehicle", 0f, R.string.set_mv_stationary_jump_vehicle)
+    val GNSS_AT_PROBATION = S("mv_gnss_at_probation", 1f, R.string.set_mv_gnss_at_probation)
 
     val ALL: List<S> = listOf(
         MAX_GPS_SPEED, MAX_GPS_SPEED_ACC, PROBATION, PROBATION_ACC, PROBATION_DELAY, BIKE_SPEED, BIKE_MAX_STEPS,
@@ -75,6 +109,10 @@ object MvSettings {
         SLOW_SPEED, SLOW_FIXES, SLOW_WINDOW, FAST_DOWNGRADE,
         PARK_NEAR_S, PARK_NEAR_M, DENSE_GAP, PARK_SOFT_GAP, PARK_STOPPED, NOFIX_CYCLES, NOFIX_INTERVAL,
         RING_LINES, LOG_THROTTLE, STILL_STOP, STILL_FIRST_CYCLE, WALK_EVIDENCE, LOCK_RETRY, OVERDUE_FACTOR, OVERDUE_MIN, EXT_WAIT, EXT_WAIT_S, EXT_MIN_SAT, GNSS_GPS_ONLY,
+        STEP_BATCH_S, STEP_FLUSH_WAIT_S, STEP_ALIVE_H,
+        RETRY_MIN_S, RETRY_MAX_S, EXT_WAIT_STOPPED, STATIONARY_JUMP_VEHICLE, GNSS_AT_PROBATION,
+        DISP_MIN_DT_S, DISP_FACTOR, DISP_MIN_MPS, DISP_MAX_ACC, WALK_PROBATION, ZERO_DISP_MIN, ZERO_DISP_MAX, NEXT_AFTER_DISP_S, BORROW_GPS_ONLY, BORROW_MAX_AGE_S,
+        HOLD_SHORT_S, HOLD_FAST_MPS, HOLD_FAST_HITS, LOWSAT_MAX, LOWSAT_S, SLOW_IMPLIED_MPS, SLOW_IMPLIED_SPAN_S, ONE_SLOW_DOWNGRADE_S,
     )
 
     fun get(context: Context, s: S): Float = SecureStore.loadAdvFloat(context, s.key, s.def)

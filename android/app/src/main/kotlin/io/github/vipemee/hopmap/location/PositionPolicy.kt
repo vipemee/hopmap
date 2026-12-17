@@ -57,6 +57,13 @@ object PositionPolicy {
         }
     }
 
+    /**
+     * F7: the "moving" input of the stationary-jump rule. In the vehicle state (or at a speed above the bike speed) the accelerometer is quiet on a smooth
+     * road, and the rule rejected three real moves of 115 to 337 m in a ride (2026-12-17): there the phone counts as moving unless the setting asks for the old rule.
+     */
+    fun movingForJump(moving: Boolean, vehicleState: Boolean, speedMps: Float?, rejectInVehicle: Boolean, bikeMps: Float): Boolean =
+        moving || (!rejectInVehicle && (vehicleState || (speedMps != null && speedMps >= bikeMps)))
+
     /** GeoJSON variant of [displayedCurrent] (org.json is available on Android). */
     fun displayedCurrent(
         previousGeoJson: String?,

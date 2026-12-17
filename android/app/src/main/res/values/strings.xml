@@ -118,6 +118,32 @@
     <string name="set_mv_fixwait_ext">Longer fix wait while many satellites are used and the phone is not still (1 = on, 0 = off; experiment)</string>
     <string name="set_mv_fixwait_ext_s">...the longer wait after the first fix (s)</string>
     <string name="set_mv_fixwait_ext_sats">...needs at least this many satellites used</string>
+    <string name="set_mv_step_batch">Step counter: the sensor batches its reports for up to this long (s)</string>
+    <string name="set_mv_step_flush_wait">Step counter: wait for the flush at each cycle (s)</string>
+    <string name="set_mv_step_alive">A step counter that gave steps within this many hours is trusted when it reads 0 (h); else 0 means unknown</string>
+    <string name="set_mv_hold_short">Vehicle hold after the last vehicle-speed fix when the ride was not fast (s; 0 = always the long hold)</string>
+    <string name="set_mv_hold_fast_mps">...a ride is fast when the last readings were at least this speed (m/s)</string>
+    <string name="set_mv_hold_fast_hits">...this many readings in a row keep the long hold (train, car in a tunnel)</string>
+    <string name="set_mv_lowsat_max">The hold ends when this many satellites or fewer are used (a slow ride only)</string>
+    <string name="set_mv_lowsat_s">...for this long (s; 0 = off)</string>
+    <string name="set_mv_slow_implied">One slow GPS reading downgrades after the short delay when the speed between good fixes is below (m/s)</string>
+    <string name="set_mv_slow_implied_span">...measured over at least (s)</string>
+    <string name="set_mv_one_slow_downgrade">...the short downgrade delay (s; 0 = needs two slow readings)</string>
+    <string name="set_mv_disp_dt">A move seen from any provider counts when the two fixes are at least this far apart in time (s; 0 = off)</string>
+    <string name="set_mv_disp_factor">...and the displacement is at least this many times the sum of the two accuracies</string>
+    <string name="set_mv_disp_mps">...and its average speed asks for a vehicle check at (m/s)</string>
+    <string name="set_mv_disp_acc">...each accuracy at most (m)</string>
+    <string name="set_mv_walk_probation">Walking check: one extra fix after a first reading at walking speed (1 = yes, 0 = no)</string>
+    <string name="set_mv_zero_disp_min">...a first reading with zero speed but a displacement of at least (m/s)</string>
+    <string name="set_mv_zero_disp_max">...and below (m/s)</string>
+    <string name="set_mv_next_after_disp">After a move seen while stopped the next check comes within (s)</string>
+    <string name="set_mv_borrow_gps_only">A fix borrowed from another app counts only when it is a GPS fix (1 = yes, 0 = also fused)</string>
+    <string name="set_mv_borrow_max_age">...and not older than (s)</string>
+    <string name="set_mv_retry_min">After a cycle that got only a coarse fix, one retry comes after at least (s; 0 = no retry)</string>
+    <string name="set_mv_retry_max">...and at most (s)</string>
+    <string name="set_mv_fixwait_ext_stopped">The longer fix wait also applies while stopped (1 = yes, 0 = only when not stopped)</string>
+    <string name="set_mv_stationary_jump_vehicle">Reject a jump of a quiet phone also in the vehicle state (1 = yes, 0 = no)</string>
+    <string name="set_mv_gnss_at_probation">Start the continuous GNSS at the first credible vehicle reading (1 = yes, 0 = only once in the vehicle state)</string>
     <string name="set_mv_gnss_gps_only">The continuous GPS in a vehicle asks for the GPS provider only, not the fused one (1 = on, 0 = old behaviour)</string>
     <string name="set_mv_nofix_interval">Time between cycles while there is no GPS signal (s)</string>
     <string name="set_parking_median">Parking: drive median speed at least (km/h, 0 = off)</string>
@@ -234,6 +260,12 @@
     <string name="set_guess_steps_run">Activity guess: steps per second from which a foot pace is a run</string>
     <string name="set_guess_steps_min">Activity guess: seconds of step data needed (s)</string>
     <string name="set_guess_min_moving">Activity guess: a shorter trip gets a low confidence (s)</string>
+    <string name="set_guess_bike_nosteps">Activity guess: without steps, a foot-pace trip is a bike from this typical speed (km/h)</string>
+    <string name="set_guess_spike_kmh">Activity guess: a segment faster than this is a GPS jump and is left out (km/h)</string>
+    <string name="set_guess_spike_leg_m">Activity guess: a walk excursion with legs this long (m) that returns is a GPS glitch</string>
+    <string name="set_guess_spike_leg_kmh">Activity guess: ...and its legs are faster than this (km/h)</string>
+    <string name="set_guess_spike_return">Activity guess: ...and the straight line past it is at most this share of the path through it (0 to 1)</string>
+    <string name="set_guess_unknown_penalty">Activity guess: confidence taken off when the phone gave no step data</string>
     <string name="set_stats_fast">Stats: the fast speed is this percentile</string>
     <string name="set_stats_slow">Stats: the slow speed is this percentile</string>
     <string name="set_progress_after">Show a progress message when a task lasts longer than this (ms)</string>
@@ -480,6 +512,10 @@
     <string name="status_probably_still">Probably here, still since %1$s; last check %2$s.</string>
     <string name="status_probably_moving">Probably moving; last check %1$s.</string>
     <string name="map_warning_prefix">Warning:</string>
+    <string name="map_warning_dismiss_hint">Tap here to hide this warning</string>
+    <string name="map_warning_dismiss">Hide</string>
+    <string name="map_warning_keep">Keep</string>
+    <string name="trace_refresh_failed">The trace could not be refreshed from your account now. The trace stored on this phone is shown.</string>
     <string name="set_my_icon">My icon</string>
     <string name="set_my_icon_row">My icon: %1$s (tap to change)</string>
     <string name="my_icon_current">current</string>

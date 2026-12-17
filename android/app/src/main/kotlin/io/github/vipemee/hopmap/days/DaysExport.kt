@@ -11,7 +11,7 @@ import org.json.JSONObject
 object DaysExport {
     fun summary(days: List<DaySummary>): JSONArray = JSONArray().also { out ->
         for (d in days.sortedBy { it.date }) {
-            out.put(JSONObject().put("date", d.date).put("final", d.final)
+            out.put(JSONObject().put("date", d.date).put("final", d.final).put("steps", d.steps ?: JSONObject.NULL)
                 .put("trips", JSONArray().also { a ->
                     for (t in d.trips) a.put(JSONObject()
                         .put("start", java.time.Instant.ofEpochMilli(t.start).toString())

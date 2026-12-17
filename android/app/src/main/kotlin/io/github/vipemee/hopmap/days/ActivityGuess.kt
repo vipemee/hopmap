@@ -25,9 +25,19 @@ class GuessParams(
     val stepsMinS: Long = 60,
     /** A trip with less moving time than this gets a low confidence (s). */
     val minMovingS: Long = 60,
+    /** F4: without steps (a counter that reads 0 on a walking phone), a foot-pace trip is a bike only from this typical speed (km/h); below it is a walk. */
+    val bikeNoStepsMinKmh: Double = 8.0,
+    /** F4: a segment implying more than this (km/h) is a GPS jump: it is dropped from the distance and the speed percentiles. */
+    val spikeKmh: Double = 360.0,
+    /** F4: an out-and-back excursion of a walk (two legs at least this long (m), at least [spikeLegMinKmh], the straight line is at most [spikeReturn] of the path through the point) is a GPS glitch and is dropped. */
+    val spikeLegM: Double = 100.0,
+    val spikeLegMinKmh: Double = 10.8,
+    val spikeReturn: Double = 0.5,
+    /** F4: confidence taken off a walk, run or bike guess when the phone gave no step data (unknown, not "no steps"). */
+    val stepsUnknownPenalty: Double = 0.05,
 ) {
     /** Changes whenever a setting changes: stored with the guess so that a stale guess can be recomputed. */
-    fun fingerprint(): Int = listOf(walkMaxKmh, runMaxKmh, footMaxKmh, bikeMaxKmh, vehicleFastKmh, stepsFootPerS, stepsNonePerS, stepsRunPerS, stepsMinS, minMovingS).hashCode()
+    fun fingerprint(): Int = listOf(walkMaxKmh, runMaxKmh, footMaxKmh, bikeMaxKmh, vehicleFastKmh, stepsFootPerS, stepsNonePerS, stepsRunPerS, stepsMinS, minMovingS, bikeNoStepsMinKmh, spikeKmh, spikeLegM, spikeLegMinKmh, spikeReturn, stepsUnknownPenalty).hashCode()
 }
 
 /** What the guess looks at for one trip. Nothing here is a coordinate. */
@@ -81,7 +91,7 @@ object ActivityGuess {
             }
             e.p50Kmh < p.walkMaxKmh -> when {
                 noSteps && vehicleState -> { mode = "vehicle"; c = 0.75 } // a crawl in a traffic jam
-                noSteps -> if (e.p50Kmh >= 4.5) { mode = "bike"; c = 0.55 } else { mode = "walk"; c = 0.4 }
+                noSteps -> if (e.p50Kmh >= p.bikeNoStepsMinKmh) { mode = "bike"; c = 0.55 } else { mode = "walk"; c = 0.4 } // F4: 8 km/h, was 4.5: a brisk walk is not a bike
                 vehicleState -> { mode = "vehicle"; c = 0.6 }
                 else -> { mode = "walk"; c = if (e.p50Kmh < 2.0) 0.6 else 0.8 }
             }
@@ -89,6 +99,7 @@ object ActivityGuess {
             e.p50Kmh < p.runMaxKmh -> { mode = "run"; c = 0.45 } // a fast foot pace, or a slow bike: speed alone cannot tell
             else -> { mode = "bike"; c = bikeConfidence(e.p50Kmh, p) }
         }
+        if (steps == null && mode != "vehicle") c -= p.stepsUnknownPenalty // F4: no step data: less sure
         if (e.hasGap) c -= 0.1
         if (e.movingS < p.minMovingS) c = Math.min(c, 0.4)
         return Guess(mode, r2(c.coerceIn(0.05, 0.95)))

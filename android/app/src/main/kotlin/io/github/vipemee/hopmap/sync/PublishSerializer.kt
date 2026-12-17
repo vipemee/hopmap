@@ -213,7 +213,15 @@ internal fun putHistBatch(
         } catch (e: WebDavClient.ConflictException) {
             if (madeFolder) throw e
             madeFolder = true
-            dav.mkcol("$histUrl/${rel.substringBefore('/')}", creds)
+            val dayUrl = "$histUrl/${rel.substringBefore('/')}"
+            try {
+                dav.mkcol(dayUrl, creds)
+            } catch (c: WebDavClient.ConflictException) {
+                // F3: hist/ itself is gone (the owner deleted the whole trace on the server): create it, then the day folder.
+                dav.mkcol(histUrl, creds)
+                dav.mkcol(dayUrl, creds)
+                LogFile.log(tag, "hist/ folder was missing, recreated")
+            }
             LogFile.log(tag, "hist day folder created, retrying the batch")
         }
     }
@@ -280,7 +288,8 @@ internal fun checkLegacyDay(
  */
 internal fun listHistFiles(dav: WebDavClient, histUrl: String, creds: DavCredentials, cutoffMs: Long): List<String> {
     val out = mutableListOf<String>()
-    for (e in dav.list(histUrl, creds)) {
+    val top = dav.list(histUrl, creds) // a missing folder is an error here: callers that may read it as empty say so (readTrace)
+    for (e in top) {
         val name = e.href.trimEnd('/').substringAfterLast('/')
         val day = histDayOf(name) ?: continue
         if (cutoffMs > 0 && day + 24L * 60 * 60 * 1000 <= cutoffMs) continue // whole day before the cutoff
@@ -301,3 +310,7 @@ internal object HistNames {
     /** The `<n>` of a relative batch path `<day>/<HHMM>-<n>.bin`, or null. */
     fun suffixOf(rel: String): Long? = Regex("-(\\d+)\\.bin$").find(rel)?.groupValues?.get(1)?.toLongOrNull()
 }
+
+/** F3: the listing for READING the server trace: a missing hist/ folder (deleted on the server, nothing uploaded since) is an empty trace, not an error. */
+internal fun listHistFilesOrEmpty(dav: WebDavClient, histUrl: String, creds: DavCredentials, cutoffMs: Long): List<String> =
+    try { listHistFiles(dav, histUrl, creds, cutoffMs) } catch (nf: WebDavClient.NotFoundException) { emptyList() }

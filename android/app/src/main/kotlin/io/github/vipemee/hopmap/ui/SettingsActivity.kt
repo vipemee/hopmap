@@ -466,6 +466,10 @@ class SettingsActivity : AppCompatActivity() {
                     put("statusReason", SecureStore.loadReasonCode(this@SettingsActivity))
                     put("uploadFailingSinceMs", SecureStore.loadUploadFailingSince(this@SettingsActivity))
                     put("queuedPositions", SecureStore.pendingPositionCount(this@SettingsActivity))
+                    // F1: the step counter state, to settle "no steps" against "no data" (counts and times only)
+                    put("stepCounter", JSONObject().put("present", io.github.vipemee.hopmap.location.StepCounter.present(this@SettingsActivity)).put("allowed", io.github.vipemee.hopmap.location.StepCounter.allowed(this@SettingsActivity))
+                        .put("listenerActive", io.github.vipemee.hopmap.location.StepSensor.active).put("baselineCount", SecureStore.loadLastStepCount(this@SettingsActivity))
+                        .put("baselineAtMs", SecureStore.loadLastStepMs(this@SettingsActivity)).put("lastNonZeroAtMs", SecureStore.loadLastStepNonZeroMs(this@SettingsActivity)))
                 })
                 put("cycleOutcomes", io.github.vipemee.hopmap.util.CycleRing.read(this@SettingsActivity, SecureStore.loadCycleRingLines(this@SettingsActivity)))
                 // F1-3: counters of the current (not yet logged) hour; earlier hours are log lines.
@@ -552,6 +556,7 @@ class SettingsActivity : AppCompatActivity() {
                                 this@SettingsActivity, dav, account, base,
                                 SecureStore.getOrCreateMemberId(this@SettingsActivity),
                             ).deleteAllServerSide()
+                            SecureStore.saveHistLegacyChecked(this@SettingsActivity, false) // F3: hist/ is gone, the next upload re-checks and recreates it
                             serverNote = " (+ Murena backup)"
                         }
                     } catch (e: Exception) {
@@ -1041,6 +1046,12 @@ class SettingsActivity : AppCompatActivity() {
         numRow(R.string.set_guess_steps_run, guessParams.stepsRunPerS, gf("guess_steps_run"))
         numRow(R.string.set_guess_steps_min, guessParams.stepsMinS.toDouble()) { SecureStore.saveGuessLong(this, "guess_steps_min_s", it.toLong()) }
         numRow(R.string.set_guess_min_moving, guessParams.minMovingS.toDouble()) { SecureStore.saveGuessLong(this, "guess_min_moving_s", it.toLong()) }
+        numRow(R.string.set_guess_bike_nosteps, guessParams.bikeNoStepsMinKmh, gf("guess_bike_nosteps_kmh"))
+        numRow(R.string.set_guess_spike_kmh, guessParams.spikeKmh, gf("guess_spike_kmh"))
+        numRow(R.string.set_guess_spike_leg_m, guessParams.spikeLegM, gf("guess_spike_leg_m"))
+        numRow(R.string.set_guess_spike_leg_kmh, guessParams.spikeLegMinKmh, gf("guess_spike_leg_min_kmh"))
+        numRow(R.string.set_guess_spike_return, guessParams.spikeReturn, gf("guess_spike_return"))
+        numRow(R.string.set_guess_unknown_penalty, guessParams.stepsUnknownPenalty, gf("guess_steps_unknown_penalty"))
         numRow(R.string.set_stats_fast, SecureStore.loadStatsFastPercentile(this).toDouble()) { SecureStore.saveStatsFastPercentile(this, it.toLong()) }
         numRow(R.string.set_stats_slow, SecureStore.loadStatsSlowPercentile(this).toDouble()) { SecureStore.saveStatsSlowPercentile(this, it.toLong()) }
         numRow(R.string.set_progress_after, SecureStore.loadProgressShowAfterMs(this).toDouble()) { SecureStore.saveProgressShowAfterMs(this, it.toLong()) }
