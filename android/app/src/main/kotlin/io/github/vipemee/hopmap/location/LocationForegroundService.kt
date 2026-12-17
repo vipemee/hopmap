@@ -357,6 +357,7 @@ class LocationForegroundService : Service() {
                         }
                     }
                 }
+                EvalLog.note(this, TAG, "service", prevState, machine, System.currentTimeMillis()) // F8
                 if (machine.state != prevState) {
                     // B2-1: the evidence behind the change (no coordinates) goes to the log and to the event detail.
                     val detail = "${prevState.label}->${machine.state.label} | ${machine.lastDecision?.describe() ?: ""}"

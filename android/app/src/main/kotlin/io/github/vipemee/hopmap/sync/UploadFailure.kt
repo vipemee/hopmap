@@ -42,6 +42,13 @@ object UploadFailure {
         if (chain.any { it is java.io.IOException }) return Kind.NETWORK // no answer: no route, DNS, timeout, reset, TLS
         return Kind.OTHER
     }
+    /** F8: "PUT HTTP 409" style words of the failure (verb and status), or the class name; no URL, no path. */
+    fun verbAndCode(e: Throwable?): String {
+        val m = generateSequence(e) { it.cause }.take(6).mapNotNull { it.message }.firstOrNull { HTTP_STATUS.containsMatchIn(it) }
+        val hit = m?.let { Regex("([A-Z]+) HTTP (\\d{3})").find(it) }
+        return if (hit != null) "${hit.groupValues[1]} HTTP ${hit.groupValues[2]}" else "class=${classify(e).code} ${e?.javaClass?.simpleName ?: "-"}"
+    }
+
     /** F3: a cancelled coroutine (screen closed, mode switched) is not a failure: never logged as an error, never shown. */
     fun isCancellation(e: Throwable?): Boolean = generateSequence(e) { it.cause }.take(6).any { it is java.util.concurrent.CancellationException }
 

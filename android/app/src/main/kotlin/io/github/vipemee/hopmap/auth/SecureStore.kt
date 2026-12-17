@@ -1792,6 +1792,14 @@ object SecureStore {
     fun saveTraceSimplifyM(context: Context, v: Float) = putFloatPref(context, "trace_simplify_m", v)
     fun loadTraceSimplifyM(context: Context): Float = getFloatPref(context, "trace_simplify_m", 10f)
 
+    /** UI-A3: the thresholds of the gaps and stays of the trace screen (Advanced settings). */
+    fun loadTraceDesign(context: Context): io.github.vipemee.hopmap.trace.TraceDesign.Params = io.github.vipemee.hopmap.trace.TraceDesign.Params(
+        gapMs = MvSettings.ms(context, MvSettings.TRACE_GAP_S), samePlaceM = MvSettings.get(context, MvSettings.TRACE_GAP_SAME_M).toDouble(),
+        gapLongMs = (MvSettings.get(context, MvSettings.TRACE_GAP_LONG_H) * 3_600_000f).toLong(), gapMaxMps = MvSettings.get(context, MvSettings.TRACE_GAP_MPS).toDouble(),
+        gapMinDistM = MvSettings.get(context, MvSettings.TRACE_GAP_MIN_M).toDouble(), stayMinMs = loadTraceStayMinMs(context),
+        stayMinRadiusM = MvSettings.get(context, MvSettings.TRACE_STAY_R_MIN).toDouble(), stayMaxRadiusM = MvSettings.get(context, MvSettings.TRACE_STAY_R_MAX).toDouble(),
+    )
+
     /** F4-2: most points of the simplified line (default 4000). */
     fun saveTraceMaxPoints(context: Context, v: Int) = putLongPref(context, "trace_max_points", v.toLong())
     fun loadTraceMaxPoints(context: Context): Int = getLongPref(context, "trace_max_points", 4000L).toInt()

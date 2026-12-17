@@ -102,6 +102,14 @@ object MvSettings {
     val EXT_WAIT_STOPPED = S("mv_fixwait_ext_stopped", 1f, R.string.set_mv_fixwait_ext_stopped)
     val STATIONARY_JUMP_VEHICLE = S("mv_stationary_jump_in_vehicle", 0f, R.string.set_mv_stationary_jump_vehicle)
     val GNSS_AT_PROBATION = S("mv_gnss_at_probation", 1f, R.string.set_mv_gnss_at_probation)
+    // UI-A3: the trace screen, same words as the viewer (gap, stay)
+    val TRACE_GAP_S = S("trace_gap_s", 600f, R.string.set_trace_gap)
+    val TRACE_GAP_SAME_M = S("trace_gap_same_place_m", 100f, R.string.set_trace_gap_same)
+    val TRACE_GAP_LONG_H = S("trace_gap_long_h", 12f, R.string.set_trace_gap_long)
+    val TRACE_GAP_MPS = S("trace_gap_max_mps", 55f, R.string.set_trace_gap_mps)
+    val TRACE_GAP_MIN_M = S("trace_gap_min_dist_m", 200f, R.string.set_trace_gap_dist)
+    val TRACE_STAY_R_MIN = S("trace_stay_r_min_m", 30f, R.string.set_trace_stay_rmin)
+    val TRACE_STAY_R_MAX = S("trace_stay_r_max_m", 100f, R.string.set_trace_stay_rmax)
 
     val ALL: List<S> = listOf(
         MAX_GPS_SPEED, MAX_GPS_SPEED_ACC, PROBATION, PROBATION_ACC, PROBATION_DELAY, BIKE_SPEED, BIKE_MAX_STEPS,
@@ -112,6 +120,7 @@ object MvSettings {
         STEP_BATCH_S, STEP_FLUSH_WAIT_S, STEP_ALIVE_H,
         RETRY_MIN_S, RETRY_MAX_S, EXT_WAIT_STOPPED, STATIONARY_JUMP_VEHICLE, GNSS_AT_PROBATION,
         DISP_MIN_DT_S, DISP_FACTOR, DISP_MIN_MPS, DISP_MAX_ACC, WALK_PROBATION, ZERO_DISP_MIN, ZERO_DISP_MAX, NEXT_AFTER_DISP_S, BORROW_GPS_ONLY, BORROW_MAX_AGE_S,
+        TRACE_GAP_S, TRACE_GAP_SAME_M, TRACE_GAP_LONG_H, TRACE_GAP_MPS, TRACE_GAP_MIN_M, TRACE_STAY_R_MIN, TRACE_STAY_R_MAX,
         HOLD_SHORT_S, HOLD_FAST_MPS, HOLD_FAST_HITS, LOWSAT_MAX, LOWSAT_S, SLOW_IMPLIED_MPS, SLOW_IMPLIED_SPAN_S, ONE_SLOW_DOWNGRADE_S,
     )
 

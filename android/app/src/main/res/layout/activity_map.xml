@@ -217,6 +217,22 @@
                 android:textStyle="bold"
                 android:textColor="#FF1A1A1A" />
             <ImageButton
+                android:id="@+id/btnHopPrev"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/trace_hop_prev"
+                android:src="@drawable/ic_hop_prev"
+                app:tint="@color/ic_launcher_background" />
+            <ImageButton
+                android:id="@+id/btnHopNext"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/trace_hop_next"
+                android:src="@drawable/ic_hop_next"
+                app:tint="@color/ic_launcher_background" />
+            <ImageButton
                 android:id="@+id/btnFindMoment"
                 android:layout_width="48dp"
                 android:layout_height="48dp"

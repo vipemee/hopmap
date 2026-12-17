@@ -349,6 +349,7 @@ class SyncReceiver : BroadcastReceiver() {
             SecureStore.saveMovementClass(context, machine.state.label, machine.candidate?.label, machine.candidateSinceMs)
             SecureStore.saveLastVehicleSpeedAtMs(context, machine.lastVehicleSpeedAtMs)
             io.github.vipemee.hopmap.location.NextCycle.note(context, !(loc.hasAccuracy() && loc.accuracy <= SecureStore.loadMaxAccuracyM(context)), machine.displacementSeen && machine.state == io.github.vipemee.hopmap.location.MovementState.STOPPED)
+            io.github.vipemee.hopmap.location.EvalLog.note(context, TAG, "daemon", prevState, machine, System.currentTimeMillis()) // F8
             if (machine.state != prevState) {
                 val detail = "${prevState.label}->${machine.state.label} | ${machine.lastDecision?.describe() ?: ""}"
                 LogFile.log(TAG, "daemon movement state change: $detail")

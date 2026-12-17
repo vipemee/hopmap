@@ -1,0 +1,71 @@
+package io.github.vipemee.hopmap.trace
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** UI-A3: gaps, stays and runs of the trace screen. Invented positions on a local grid (no real places). */
+class TraceDesignTest {
+    private val p = TraceDesign.Params(
+        gapMs = 600_000L, samePlaceM = 100.0, gapLongMs = 12 * 3_600_000L, gapMaxMps = 55.0, gapMinDistM = 200.0,
+        stayMinMs = 600_000L, stayMinRadiusM = 30.0, stayMaxRadiusM = 100.0,
+    )
+    private val min = 60_000L
+    /** [eastM] metres east of an invented origin. */
+    private fun pt(tMin: Long, eastM: Double, acc: Double = 10.0, untilMin: Long? = null) =
+        TraceDesign.Pt(50.0, 4.0 + eastM / (111_320.0 * Math.cos(Math.toRadians(50.0))), acc, tMin * min, (untilMin ?: tMin) * min)
+
+    @Test fun `a time hole with a move is a gap, the same hole at the same place is not`() {
+        val moved = listOf(pt(0, 0.0), pt(1, 50.0), pt(30, 5_000.0))
+        assertEquals(listOf(2), TraceDesign.gaps(moved, p).map { it.i })
+        val same = listOf(pt(0, 0.0), pt(1, 5.0), pt(30, 20.0))
+        assertTrue(TraceDesign.gaps(same, p).isEmpty())
+        // a long silence (13 h) is a gap even at the same place
+        val dead = listOf(pt(0, 0.0), pt(13 * 60, 10.0))
+        assertEquals(1, TraceDesign.gaps(dead, p).size)
+    }
+
+    @Test fun `a stay kept as one point with a replaced time is a stay and not a hole`() {
+        // the point at minute 0 stands for the phone staying there until minute 120; the next point at 125 is 40 m away
+        val pts = listOf(pt(0, 0.0, untilMin = 120), pt(125, 40.0))
+        assertTrue("no gap: the stay covers the time", TraceDesign.gaps(pts, p).isEmpty())
+        val stays = TraceDesign.stays(pts, emptyList(), p)
+        assertEquals(1, stays.size)
+        assertEquals(0, stays[0].t0Ms)
+        assertTrue(stays[0].t1Ms >= 120 * min)
+    }
+
+    @Test fun `a pile of points in one place is one stay and the line keeps only its two ends`() {
+        val pts = (0..10).map { pt(it * 5L, (it % 3) * 4.0) } + listOf(pt(60, 500.0))
+        val gaps = TraceDesign.gaps(pts, p)
+        val stays = TraceDesign.stays(pts, gaps, p)
+        assertEquals(1, stays.size)
+        assertEquals(0, stays[0].from); assertEquals(10, stays[0].to)
+        val runs = TraceDesign.runs(pts.size, gaps, stays)
+        assertEquals(listOf(listOf(0, 10, 11)), runs)
+    }
+
+    @Test fun `runs are cut at a gap and every run keeps its last real fix before the hole`() {
+        val pts = listOf(pt(0, 0.0), pt(1, 300.0), pt(2, 600.0), pt(40, 9_000.0), pt(41, 9_300.0))
+        val gaps = TraceDesign.gaps(pts, p)
+        assertEquals(listOf(3), gaps.map { it.i })
+        assertEquals(listOf(listOf(0, 1, 2), listOf(3, 4)), TraceDesign.runs(pts.size, gaps, emptyList()))
+    }
+
+    @Test fun `an impossible speed is a gap even without a long time hole`() {
+        val pts = listOf(pt(0, 0.0), pt(1, 9_000.0)) // 9 km in 60 s
+        assertEquals(1, TraceDesign.gaps(pts, p).size)
+    }
+}
+
+class TraceHopTest {
+    @Test fun `left third is previous, right third is next, the middle is the map`() {
+        assertEquals(-1, TraceHop.zone(100f, 1080f)); assertEquals(0, TraceHop.zone(540f, 1080f)); assertEquals(1, TraceHop.zone(1000f, 1080f))
+        assertEquals(0, TraceHop.zone(360f, 1080f)); assertEquals(0, TraceHop.zone(720f, 1080f))
+    }
+
+    @Test fun `hops stay inside the trace`() {
+        assertEquals(4, TraceHop.hop(5, -1, 10)); assertEquals(0, TraceHop.hop(0, -1, 10)); assertEquals(9, TraceHop.hop(9, 1, 10))
+        assertEquals(9, TraceHop.hop(-1, -1, 10)); assertEquals(-1, TraceHop.hop(0, 1, 0))
+    }
+}

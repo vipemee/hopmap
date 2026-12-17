@@ -44,7 +44,9 @@ object TraceFields {
         while (end < json.length && json[end] != ',' && json[end] != ']') end++
         val lon = json.substring(s, comma).toDoubleOrNull() ?: return null
         val lat = json.substring(comma + 1, end).toDoubleOrNull() ?: return null
-        return TraceGeometry.P(lat, lon, number(json, "\"accuracy_m\":") ?: 50.0)
+        val t = timestamp(json)?.let { io.github.vipemee.hopmap.days.FixParser.parseTime(it) } ?: 0L
+        val until = replacedTimestamp(json)?.let { io.github.vipemee.hopmap.days.FixParser.parseTime(it) } ?: t
+        return TraceGeometry.P(lat, lon, number(json, "\"accuracy_m\":") ?: 50.0, t, maxOf(t, until))
     }
 
     private fun number(json: String, key: String): Double? {

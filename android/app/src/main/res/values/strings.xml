@@ -144,6 +144,13 @@
     <string name="set_mv_fixwait_ext_stopped">The longer fix wait also applies while stopped (1 = yes, 0 = only when not stopped)</string>
     <string name="set_mv_stationary_jump_vehicle">Reject a jump of a quiet phone also in the vehicle state (1 = yes, 0 = no)</string>
     <string name="set_mv_gnss_at_probation">Start the continuous GNSS at the first credible vehicle reading (1 = yes, 0 = only once in the vehicle state)</string>
+    <string name="set_trace_gap">Trace screen: a time hole longer than this is a gap when the points are far apart (s)</string>
+    <string name="set_trace_gap_same">Trace screen: far apart means more than the accuracy or this (m)</string>
+    <string name="set_trace_gap_long">Trace screen: a hole longer than this is a gap even at the same place (h)</string>
+    <string name="set_trace_gap_mps">Trace screen: a move faster than this is not drawn as a line (m/s)</string>
+    <string name="set_trace_gap_dist">Trace screen: ...unless it is shorter than this (m)</string>
+    <string name="set_trace_stay_rmin">Trace screen: a stay radius is at least (m)</string>
+    <string name="set_trace_stay_rmax">Trace screen: a stay radius is at most (m)</string>
     <string name="set_mv_gnss_gps_only">The continuous GPS in a vehicle asks for the GPS provider only, not the fused one (1 = on, 0 = old behaviour)</string>
     <string name="set_mv_nofix_interval">Time between cycles while there is no GPS signal (s)</string>
     <string name="set_parking_median">Parking: drive median speed at least (km/h, 0 = off)</string>
@@ -277,6 +284,10 @@
     <string name="channel_recording_user">Recording (started by you)</string>
     <string name="channel_recording_quiet">Recording (restarted automatically)</string>
     <string name="find_moment">Find a moment</string>
+    <string name="trace_hop_prev">Previous point</string>
+    <string name="trace_hop_next">Next point</string>
+    <string name="trace_hop_first">This is the first point</string>
+    <string name="trace_hop_last">This is the last point</string>
     <string name="find_moment_empty">No point recorded in this period</string>
     <string name="find_moment_pick_date">Pick a day</string>
     <string name="find_moment_pick_time">Pick a time</string>

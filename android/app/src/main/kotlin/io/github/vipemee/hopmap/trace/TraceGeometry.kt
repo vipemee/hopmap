@@ -19,7 +19,7 @@ import kotlin.math.min
 object TraceGeometry {
 
     /** A position of the trace: [acc] is the accuracy radius in metres. */
-    class P(val lat: Double, val lon: Double, val acc: Double)
+    class P(val lat: Double, val lon: Double, val acc: Double, val t: Long = 0L, val until: Long = 0L)
 
     class Params(
         /** Douglas-Peucker tolerance (m) of the line drawn when zoomed out. */
@@ -30,6 +30,8 @@ object TraceGeometry {
         val detailMaxPoints: Int,
         /** Minimum visible width (m) of the initial camera. */
         val minWidthM: Double,
+        /** UI-A3: gaps and stays (null = one line through everything, as before). */
+        val design: TraceDesign.Params? = null,
     )
 
     class Result(
@@ -51,6 +53,9 @@ object TraceGeometry {
         val lineCount: Int,
         /** Heat segments. */
         val segmentCount: Int,
+        /** UI-A3: MultiLineString of the grey dashed gap lines, and the stay markers (points). */
+        val gapsJson: String = EMPTY,
+        val staysJson: String = EMPTY,
     )
 
     /** Positions of a GeoJSON feature array in order; events (null geometry) are skipped. */
@@ -179,7 +184,58 @@ object TraceGeometry {
             EMPTY
         }
 
-    const val EMPTY = """{"type":"FeatureCollection","features":[]}"""
+    /** UI-A3: the runs as ONE MultiLineString feature (a run of one point draws nothing). */
+    private fun linesJson(runs: List<List<P>>): String {
+        val drawn = runs.filter { it.size > 1 }
+        if (drawn.isEmpty()) return EMPTY
+        val sb = StringBuilder(drawn.sumOf { it.size } * 24 + 100)
+        sb.append("""{"type":"Feature","properties":{},"geometry":{"type":"MultiLineString","coordinates":[""")
+        for ((k, r) in drawn.withIndex()) {
+            if (k > 0) sb.append(',')
+            sb.append('[')
+            for (i in r.indices) { if (i > 0) sb.append(','); appendCoord(sb, r[i]) }
+            sb.append(']')
+        }
+        return sb.append("]}}").toString()
+    }
+
+    /** UI-A3: the line across each hole (a MultiLineString of two-point lines), drawn grey and dashed. */
+    private fun gapsJson(pairs: List<Pair<P, P>>): String {
+        if (pairs.isEmpty()) return EMPTY
+        val sb = StringBuilder(pairs.size * 60 + 100)
+        sb.append("""{"type":"Feature","properties":{},"geometry":{"type":"MultiLineString","coordinates":[""")
+        for ((k, pr) in pairs.withIndex()) {
+            if (k > 0) sb.append(',')
+            sb.append('['); appendCoord(sb, pr.first); sb.append(','); appendCoord(sb, pr.second); sb.append(']')
+        }
+        return sb.append("]}}").toString()
+    }
+
+    /** UI-A3: one point per stay (MultiPoint), the one marker of the place. */
+    private fun staysJson(stays: List<TraceDesign.Stay>): String {
+        if (stays.isEmpty()) return EMPTY
+        val sb = StringBuilder(stays.size * 30 + 100)
+        sb.append("""{"type":"Feature","properties":{},"geometry":{"type":"MultiPoint","coordinates":[""")
+        for ((k, s) in stays.withIndex()) {
+            if (k > 0) sb.append(',')
+            appendCoord(sb, P(s.lat, s.lon, 0.0))
+        }
+        return sb.append("]}}").toString()
+    }
+
+    /** [simplify] on every run with one tolerance, grown until at most [maxPoints] remain in all; each run keeps its first and last point. */
+    fun simplifyRunsCapped(runs: List<List<P>>, toleranceM: Double, maxPoints: Int): List<List<P>> {
+        var tol = max(toleranceM, 0.0)
+        var out = runs.map { simplify(it, tol) }
+        var guard = 0
+        while (out.sumOf { it.size } > max(maxPoints, 2) && guard++ < 24) {
+            tol = if (tol <= 0.0) 1.0 else tol * 1.6
+            out = runs.map { simplify(it, tol) }
+        }
+        return out
+    }
+
+    const val EMPTY ="""{"type":"FeatureCollection","features":[]}"""
 
     /** Everything the screen draws. Null when there is no position. */
     fun compute(points: JSONArray, p: Params): Result? = compute(extract(points), p)
@@ -193,12 +249,25 @@ object TraceGeometry {
 
     fun compute(pts: List<P>, p: Params): Result? {
         if (pts.isEmpty()) return null
-        // Heat: cluster the stops, simplify, then density per ~500 m cell.
-        val heatPts = simplify(clusterStops(pts), p.toleranceM)
+        // UI-A3: the runs the line is drawn in (cut at the gaps, a stay keeps only its two ends); without a design one run, as before.
+        var gapsOut = EMPTY
+        var staysOut = EMPTY
+        val runs: List<List<P>> = if (p.design == null || pts.any { it.t <= 0L }) listOf(pts) else {
+            val dp = pts.map { TraceDesign.Pt(it.lat, it.lon, it.acc, it.t, it.until) }
+            val gaps = TraceDesign.gaps(dp, p.design)
+            val stays = TraceDesign.stays(dp, gaps, p.design)
+            gapsOut = gapsJson(gaps.map { pts[it.i - 1] to pts[it.i] })
+            staysOut = staysJson(stays)
+            TraceDesign.runs(pts.size, gaps, stays).map { r -> r.map { pts[it] } }
+        }
+        // Heat: cluster the stops, simplify, then density per ~500 m cell (inside a run only: no heat across a hole).
+        val heatRuns = runs.map { simplify(clusterStops(it), p.toleranceM) }
+        val heatSegs = ArrayList<Pair<P, P>>()
+        for (hr in heatRuns) for (i in 0 until hr.size - 1) heatSegs.add(hr[i] to hr[i + 1])
         val cellCount = HashMap<Long, Int>()
         val segCells = ArrayList<List<Long>>()
-        for (i in 0 until heatPts.size - 1) {
-            val cells = rasterize(heatPts[i], heatPts[i + 1])
+        for ((a0, b0) in heatSegs) {
+            val cells = rasterize(a0, b0)
             segCells.add(cells)
             for (c in cells) cellCount[c] = (cellCount[c] ?: 0) + 1
         }
@@ -211,12 +280,19 @@ object TraceGeometry {
             if (i > 0) seg.append(',')
             seg.append("""{"type":"Feature","properties":{"a":""").append(Math.round(a * 1000) / 1000.0)
                 .append("""},"geometry":{"type":"LineString","coordinates":[""")
-            appendCoord(seg, heatPts[i]); seg.append(','); appendCoord(seg, heatPts[i + 1]); seg.append("]}}")
+            appendCoord(seg, heatSegs[i].first); seg.append(','); appendCoord(seg, heatSegs[i].second); seg.append("]}}")
         }
         seg.append("]}")
 
-        val simple = simplifyCapped(pts, p.toleranceM, p.maxPoints)
-        val detail = if (pts.size > p.detailMaxPoints) pts.subList(pts.size - max(p.detailMaxPoints, 2), pts.size) else pts
+        // The simplified line: every run keeps its first and its last real fix (so the last fix before a hole is never dropped).
+        val simpleRuns = simplifyRunsCapped(runs, p.toleranceM, p.maxPoints)
+        // The detail line: the newest points, whole runs from the end.
+        val detailRuns = ArrayList<List<P>>()
+        var budget = max(p.detailMaxPoints, 2)
+        for (r in runs.asReversed()) {
+            if (budget <= 0) break
+            if (r.size <= budget) { detailRuns.add(0, r); budget -= r.size } else { detailRuns.add(0, r.subList(r.size - budget, r.size)); budget = 0 }
+        }
 
         var minLat = Double.MAX_VALUE; var maxLat = -Double.MAX_VALUE
         var minLon = Double.MAX_VALUE; var maxLon = -Double.MAX_VALUE
@@ -229,10 +305,10 @@ object TraceGeometry {
         val minSpanDeg = p.minWidthM / 111320.0
         val latHalf = max((maxLat - minLat) / 2, minSpanDeg / 2)
         val lonHalf = max((maxLon - minLon) / 2, minSpanDeg / 2 / cos(Math.toRadians(cLat)).coerceAtLeast(0.01))
-        val first = heatPts.firstOrNull() ?: pts[0]
+        val first = heatRuns.firstOrNull { it.isNotEmpty() }?.first() ?: pts[0]
         return Result(
-            seg.toString(), lineJson(simple), lineJson(detail), cLat, cLon, latHalf, lonHalf, first.lat, first.lon,
-            pts.size, simple.size, segCells.size,
+            seg.toString(), linesJson(simpleRuns), linesJson(detailRuns), cLat, cLon, latHalf, lonHalf, first.lat, first.lon,
+            pts.size, simpleRuns.sumOf { it.size }, segCells.size, gapsOut, staysOut,
         )
     }
 }

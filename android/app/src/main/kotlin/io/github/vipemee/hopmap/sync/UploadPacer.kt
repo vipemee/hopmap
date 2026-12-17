@@ -192,6 +192,7 @@ object UploadPacer {
      * with the class, so the log tells the three apart.
      */
     internal fun noteFailure(context: Context, e: Exception, nowMs: Long) {
+        if (UploadFailure.isCancellation(e)) return // F3/F8: a cancelled job is no failure
         val kind = UploadFailure.classify(e)
         LogFile.log(TAG, "solo slot error (queue kept, class=${kind.code}): ${LogFile.brief(e)}")
         if (UploadFailure.meansOffline(kind)) {
@@ -203,7 +204,10 @@ object UploadPacer {
         val n = SecureStore.loadUploadFailures(context) + 1
         SecureStore.saveUploadFailures(context, n)
         SecureStore.saveUploadLastFailureTs(context, nowMs)
-        if (SecureStore.loadUploadFailingSince(context) == 0L) SecureStore.saveUploadFailingSince(context, nowMs)
+        if (SecureStore.loadUploadFailingSince(context) == 0L) {
+            SecureStore.saveUploadFailingSince(context, nowMs)
+            LogFile.log(TAG, "first upload failure: ${UploadFailure.verbAndCode(e)}") // F8: the verb and the HTTP code, once per failing period
+        }
         SecureStore.saveUploadFailingDetail(context, UploadFailure.statusDetail(kind))
         val wait = UploadBackoff.delayMs(n, UploadBackoff.parseSteps(SecureStore.loadUploadBackoffCsv(context)))
         LogFile.log(TAG, "upload backoff: failure $n, the history waits ${wait / 60_000} min")

@@ -221,6 +221,7 @@ internal fun putHistBatch(
                 dav.mkcol(histUrl, creds)
                 dav.mkcol(dayUrl, creds)
                 LogFile.log(tag, "hist/ folder was missing, recreated")
+                HistFolderState.note("recreated")
             }
             LogFile.log(tag, "hist day folder created, retrying the batch")
         }
@@ -313,4 +314,11 @@ internal object HistNames {
 
 /** F3: the listing for READING the server trace: a missing hist/ folder (deleted on the server, nothing uploaded since) is an empty trace, not an error. */
 internal fun listHistFilesOrEmpty(dav: WebDavClient, histUrl: String, creds: DavCredentials, cutoffMs: Long): List<String> =
-    try { listHistFiles(dav, histUrl, creds, cutoffMs) } catch (nf: WebDavClient.NotFoundException) { emptyList() }
+    try { listHistFiles(dav, histUrl, creds, cutoffMs).also { HistFolderState.note("present") } } catch (nf: WebDavClient.NotFoundException) { HistFolderState.note("missing"); emptyList() }
+
+/** F8: what the last upload or trace read saw of the server `hist/` folder (in memory: "unknown" after a process restart), for the export header. */
+object HistFolderState {
+    @Volatile var state: String = "unknown"
+    @Volatile var atMs: Long = 0L
+    fun note(s: String) { state = s; atMs = System.currentTimeMillis() }
+}

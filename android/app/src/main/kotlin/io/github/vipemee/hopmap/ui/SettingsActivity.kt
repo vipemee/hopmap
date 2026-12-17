@@ -467,6 +467,8 @@ class SettingsActivity : AppCompatActivity() {
                     put("uploadFailingSinceMs", SecureStore.loadUploadFailingSince(this@SettingsActivity))
                     put("queuedPositions", SecureStore.pendingPositionCount(this@SettingsActivity))
                     // F1: the step counter state, to settle "no steps" against "no data" (counts and times only)
+                    put("gasp", JSONObject().put("value", SecureStore.loadGasp(this@SettingsActivity) ?: "none").put("bootCountNow", SecureStore.currentBoot(this@SettingsActivity).count)) // F8
+                    put("histFolder", JSONObject().put("state", io.github.vipemee.hopmap.sync.HistFolderState.state).put("atMs", io.github.vipemee.hopmap.sync.HistFolderState.atMs)) // F8: the server hist/ folder as last seen
                     put("stepCounter", JSONObject().put("present", io.github.vipemee.hopmap.location.StepCounter.present(this@SettingsActivity)).put("allowed", io.github.vipemee.hopmap.location.StepCounter.allowed(this@SettingsActivity))
                         .put("listenerActive", io.github.vipemee.hopmap.location.StepSensor.active).put("baselineCount", SecureStore.loadLastStepCount(this@SettingsActivity))
                         .put("baselineAtMs", SecureStore.loadLastStepMs(this@SettingsActivity)).put("lastNonZeroAtMs", SecureStore.loadLastStepNonZeroMs(this@SettingsActivity)))
