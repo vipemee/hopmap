@@ -2,6 +2,20 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## Unreleased (0.1.0-beta35-dev, branch fixes-1217)
+
+### Fixes from the 17 December beta35 log (F1-F8, UI-A3)
+- **Steps (F1).** The recording service now keeps ONE batched step-counter listener (about 10 minutes of batching, the hardware counter does the counting, the battery cost is very low) instead of a one-shot read per cycle, which never received a value. Steps = 0 from a counter that never moved is treated as unknown, not as "no steps". The day total and the baseline are in the Days screen and the diagnostic export.
+- **Shutdown warning (F2).** A "shutdown" warning from before a restart is dropped at the first start after a new boot; tapping the warning on the map offers to hide it until the reason changes.
+- **Upload after "Delete all my trace" (F3).** The history folder on the server is recreated when it is missing, an empty server trace is no error, and a cancelled job is never shown as an error.
+- **Activity guess (F4).** A walk of 5.9 km/h without step data is a walk, not a bike (the no-steps bike branch needs 8 km/h), and a single GPS spike no longer inflates the distance.
+- **Vehicle ends sooner (F5).** The vehicle state holds 5 minutes after a slow ride (15 minutes only after a fast one: train, car in a tunnel), ends when few satellites are used for 2 minutes, and one slow reading with a low speed between fixes downgrades after 1 minute.
+- **Missed rides and walks (F6).** A move proven by the distance between two fixes (at least 2.5 m/s, at least 5 times the accuracies, over 2 minutes) asks for one extra GPS fix and upgrades at once; a walk read as zero speed is checked the same way; a fix borrowed from another app must be GPS and at most 10 seconds old; the next check comes within 1 minute after a displacement.
+- **Fewer holes, a quicker car (F7).** The 12 second fix wait also applies while stopped, a cycle that ended coarse is retried once after 60 to 90 seconds, the continuous GPS in a vehicle has no minimum distance (was 20 m), a real jump in a vehicle is no longer rejected as drift, and the continuous GPS starts at the first credible reading.
+- **Log (F8).** One line per movement evaluation (state, candidate, speed and provider, implied speed, displacement, probation); the first upload failure with its verb and HTTP code; the gasp and the server history folder state in the export.
+- **Trace screen (UI-A3).** My trace uses the viewer's design: a grey long dash across a data hole, one marker per stay (a stay that was merged into one point is a stay, not a hole). Two buttons and a tap on the left or right third of the map move the highlighted point to the previous or next one; the info line shows number, date and time, accuracy, source and activity.
+- Every threshold is an Advanced setting with Reset. Tests: F1StepsTest, F2GaspTest, F3UploadAfterDeleteTest, F4GuessTest, F5VehicleEndsTest, F6MissedMovesTest, F7HolesTest, F8LoggingTest, TraceDesignTest, TraceHopTest.
+
 ## 0.1.0-beta35 (vs 0.1.0-beta34)
 
 ### The map point shows the whole-trace number, also inside a period (EX2)
