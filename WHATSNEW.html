@@ -29,6 +29,33 @@
 </ul>
 </div>
 
+<h2>0.1.0-beta36 <span class="version">(vs 0.1.0-beta35)</span></h2>
+
+<div class="feature">
+<h3>New features</h3>
+<ul>
+  <li><b>Trace screen like the viewer.</b> A grey dashed line across data holes, one marker per stay, and two ways to hop between recorded points: the previous and next buttons, or a tap on the left or right third of the map (the middle keeps the map gestures). One line says the point number, date and time, accuracy, source and activity. "Find a moment" stays.</li>
+  <li><b>Hide the shutdown warning.</b> Tap the warning on the map: Hide or Keep. The choice is remembered until the reason changes.</li>
+</ul>
+</div>
+
+<div class="improvement">
+<h3>Improvements</h3>
+<ul>
+  <li><b>Steps are counted all day.</b> A batched step listener runs in the recording service (it used to count only while the map was open). With no step data the app no longer assumes "no steps": the activity guess is more careful (a walking pace of 5.9 km/h is a walk, not a bike).</li>
+  <li><b>Vehicle detection.</b> A move is detected from the distance covered, even with a borrowed or coarse fix; a walking probation fix; the next check within one minute after a move; the vehicle state ends sooner after a ride (300 s, or 15 min only after a fast train; 1 min after two slow readings; 2 min with 4 or fewer satellites).</li>
+  <li><b>Fewer holes and less delay in the car.</b> The GPS wait is 12 s when 8 or more satellites are used, one retry follows a coarse cycle, the continuous GPS has no minimum distance in a vehicle, and a real move is no longer rejected as a jump.</li>
+  <li><b>Better diagnostics</b> (no coordinates): one line per movement evaluation, the first upload failure, the step counter and the server folder state in the export.</li>
+</ul>
+</div>
+
+<div class="fix">
+<h3>Fixes</h3>
+<ul>
+  <li><b>The "phone was shutting down" warning is dropped after the phone restarts</b> (it stayed for days).</li>
+  <li><b>After "Delete all my trace" the uploads work again:</b> the server folder is recreated, an empty server trace is not an error, and "Job was cancelled" is no longer shown as an error.</li>
+</ul>
+</div>
 <h2>0.1.0-beta35 <span class="version">(vs 0.1.0-beta34)</span></h2>
 
 <div class="improvement">

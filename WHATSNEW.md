@@ -2,7 +2,7 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
-## Unreleased (0.1.0-beta35-dev, branch fixes-1217)
+## 0.1.0-beta36 (vs 0.1.0-beta35)
 
 ### Fixes from the 17 December beta35 log (F1-F8, UI-A3)
 - **Steps (F1).** The recording service now keeps ONE batched step-counter listener (about 10 minutes of batching, the hardware counter does the counting, the battery cost is very low) instead of a one-shot read per cycle, which never received a value. Steps = 0 from a counter that never moved is treated as unknown, not as "no steps". The day total and the baseline are in the Days screen and the diagnostic export.
