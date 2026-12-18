@@ -107,12 +107,19 @@ object TraceDesign {
 
 /** UI-A3: which part of the map screen a tap is in, and the point it hops to. Pure. */
 object TraceHop {
-    /** -1 = left third (previous point), +1 = right third (next point), 0 = the middle (the map keeps its gestures). */
-    fun zone(x: Float, width: Float): Int = when {
-        width <= 0f -> 0
-        x < width / 3f -> -1
-        x > width * 2f / 3f -> 1
-        else -> 0
+    /**
+     * -1 = the left side (previous pad), +1 = the right side (next pad), 0 = the middle (nothing). [side] = the share of the width
+     * each side takes (UI-A3b: 0.5 by default, the whole map is left or right; 0.33 gives the UI-A3 thirds). A tap is never a
+     * pan or a zoom (MapLibre reports only single taps), so the sides cost the map no gesture.
+     */
+    fun zone(x: Float, width: Float, side: Float = 0.5f): Int {
+        if (width <= 0f) return 0
+        val s = side.coerceIn(0.05f, 0.5f)
+        return when {
+            x < width * s -> -1
+            x >= width * (1f - s) -> 1
+            else -> 0
+        }
     }
 
     /** The index [dir] steps from [cur] among [n] points in time order, kept inside 0..n-1; [cur] < 0 (nothing shown yet) starts from the newest. */

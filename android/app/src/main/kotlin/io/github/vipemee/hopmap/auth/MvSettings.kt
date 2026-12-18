@@ -116,6 +116,10 @@ object MvSettings {
     val GASP_BATTERY_OK_PCT = S("gasp_battery_ok_pct", 20f, R.string.set_gasp_battery_ok)
     // CR-B10: hard limit of the wake lock held by an alarm cycle
     val CYCLE_WAKELOCK_S = S("cycle_wakelock_s", 120f, R.string.set_cycle_wakelock)
+    // UI-A3b: the pond look and the hop
+    val TRACE_ARC_VERTICES = S("trace_arc_vertices", 40000f, R.string.set_trace_arc_vertices)
+    val TRACE_HOP_MS = S("trace_hop_ms", 450f, R.string.set_trace_hop_ms)
+    val TRACE_SIDE_PCT = S("trace_side_tap_pct", 50f, R.string.set_trace_side_pct)
 
     val ALL: List<S> = listOf(
         MAX_GPS_SPEED, MAX_GPS_SPEED_ACC, PROBATION, PROBATION_ACC, PROBATION_DELAY, BIKE_SPEED, BIKE_MAX_STEPS,
@@ -126,7 +130,7 @@ object MvSettings {
         STEP_BATCH_S, STEP_FLUSH_WAIT_S, STEP_ALIVE_H,
         RETRY_MIN_S, RETRY_MAX_S, EXT_WAIT_STOPPED, STATIONARY_JUMP_VEHICLE, GNSS_AT_PROBATION,
         DISP_MIN_DT_S, DISP_FACTOR, DISP_MIN_MPS, DISP_MAX_ACC, WALK_PROBATION, ZERO_DISP_MIN, ZERO_DISP_MAX, NEXT_AFTER_DISP_S, BORROW_GPS_ONLY, BORROW_MAX_AGE_S,
-        TRACE_GAP_S, TRACE_GAP_SAME_M, TRACE_GAP_LONG_H, TRACE_GAP_MPS, TRACE_GAP_MIN_M, TRACE_STAY_R_MIN, TRACE_STAY_R_MAX,
+        TRACE_GAP_S, TRACE_GAP_SAME_M, TRACE_GAP_LONG_H, TRACE_GAP_MPS, TRACE_GAP_MIN_M, TRACE_STAY_R_MIN, TRACE_STAY_R_MAX, TRACE_ARC_VERTICES, TRACE_HOP_MS, TRACE_SIDE_PCT,
         EXPORT_KEEP_S, GASP_BATTERY_OK_PCT, CYCLE_WAKELOCK_S,
         HOLD_SHORT_S, HOLD_FAST_MPS, HOLD_FAST_HITS, LOWSAT_MAX, LOWSAT_S, SLOW_IMPLIED_MPS, SLOW_IMPLIED_SPAN_S, ONE_SLOW_DOWNGRADE_S,
     )
