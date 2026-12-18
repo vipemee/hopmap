@@ -1559,7 +1559,8 @@ class MapActivity : AppCompatActivity() {
         if (io.github.vipemee.hopmap.trace.TraceHop.padSeen(sp.x, sp.y, w, freeTop, freeBottom, 40f * d, 48f * d)) return
         // UI-A3b-11: the new centre comes from the map scale only (not from the current, maybe still moving, camera), and the
         // camera keeps no padding, so the animal lands in the middle of the free part above the panel, never at an edge.
-        val c = io.github.vipemee.hopmap.trace.TraceHop.centreForPad(pad.lat, pad.lon, h, freeTop, freeBottom, m.projection.getMetersPerPixelAtLatitude(pad.lat))
+        // getMetersPerPixelAtLatitude counts density-independent pixels: divide by the density for screen pixels.
+        val c = io.github.vipemee.hopmap.trace.TraceHop.centreForPad(pad.lat, pad.lon, h, freeTop, freeBottom, m.projection.getMetersPerPixelAtLatitude(pad.lat) / d)
         m.animateCamera(CameraUpdateFactory.newCameraPosition(
             org.maplibre.android.camera.CameraPosition.Builder().target(LatLng(c[0], c[1])).zoom(m.cameraPosition.zoom).padding(0.0, 0.0, 0.0, 0.0).build()))
     }
