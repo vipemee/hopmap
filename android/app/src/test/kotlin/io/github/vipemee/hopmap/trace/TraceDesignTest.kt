@@ -87,6 +87,31 @@ class TraceHopTest {
         val y = 1700f - (c[1] - 2300f / 2f) // where the pad is once the camera centre moved to c
         assertTrue(TraceHop.padSeen(700f, y, 1440f, 150f, 1500f, 40f, 120f))
     }
+
+    @Test fun `UI-A3b-11 a redraw keeps the selected pad by time, only a user on the newest pad follows a new one`() {
+        val starts = longArrayOf(100, 200, 300, 400)
+        val ends = longArrayOf(100, 250, 300, 400)
+        assertEquals(1, TraceHop.keepSelection(200, false, starts, ends))           // same trace: same pad
+        assertEquals(1, TraceHop.keepSelection(230, false, starts, ends))           // inside a stay span
+        // a new point arrived: the user who was three hops back stays there; the one on the newest pad follows
+        val s2 = longArrayOf(100, 200, 300, 400, 500); val e2 = longArrayOf(100, 250, 300, 400, 500)
+        assertEquals(1, TraceHop.keepSelection(200, false, s2, e2))
+        assertEquals(4, TraceHop.keepSelection(400, true, s2, e2))
+        // the selected point was merged away (thinning): the last pad that began before it
+        assertEquals(2, TraceHop.keepSelection(350, false, starts, ends))
+        assertEquals(0, TraceHop.keepSelection(50, false, starts, ends))
+        assertEquals(3, TraceHop.keepSelection(null, false, starts, ends))          // nothing selected yet: the newest
+        assertEquals(-1, TraceHop.keepSelection(200, false, LongArray(0), LongArray(0)))
+    }
+
+    @Test fun `UI-A3b-11 a pan puts the pad in the middle of the free part, whatever the current camera`() {
+        // map 2300 px high, free part 150..1500 (middle 825): the pad must sit 325 px above the centre
+        val c = TraceHop.centreForPad(50.0, 4.0, 2300f, 150f, 1500f, 0.5)
+        assertEquals(50.0 - 325 * 0.5 / 111_320.0, c[0], 1e-12)
+        assertEquals(4.0, c[1], 1e-12)
+        // free part already centred: the centre is the pad
+        assertEquals(50.0, TraceHop.centreForPad(50.0, 4.0, 2000f, 0f, 2000f, 0.5)[0], 1e-12)
+    }
     @Test fun `hops stay inside the trace`() {
         assertEquals(4, TraceHop.hop(5, -1, 10)); assertEquals(0, TraceHop.hop(0, -1, 10)); assertEquals(9, TraceHop.hop(9, 1, 10))
         assertEquals(9, TraceHop.hop(-1, -1, 10)); assertEquals(-1, TraceHop.hop(0, 1, 0))

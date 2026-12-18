@@ -136,4 +136,32 @@ object TraceHop {
     /** UI-A3b-9A: the screen point the camera must centre on so that the pad at ([x], [y]) lands in the middle of the free part. */
     fun centreToReveal(x: Float, y: Float, height: Float, freeTop: Float, freeBottom: Float): FloatArray =
         floatArrayOf(x, y + height / 2f - (freeTop + freeBottom) / 2f)
+
+    /**
+     * UI-A3b-11 (owner y7 feedback on dev3): the pad to select after the trace is drawn again (a map poll, a new local point, a
+     * reload). The selection is kept by TIME, not by index: the pad whose time span holds [selectedT] (else the last pad that
+     * began before it). Only a user who was on the newest pad ([wasNewest]) follows a new newest pad. Nothing selected yet
+     * ([selectedT] null): the newest pad. [starts] and [ends] are the pads' t0 and t1 in time order.
+     */
+    fun keepSelection(selectedT: Long?, wasNewest: Boolean, starts: LongArray, ends: LongArray): Int {
+        val n = starts.size
+        if (n == 0) return -1
+        if (selectedT == null || wasNewest) return n - 1
+        var best = 0
+        for (k in 0 until n) {
+            if (selectedT in starts[k]..maxOf(starts[k], ends[k])) return k
+            if (starts[k] <= selectedT) best = k
+        }
+        return best
+    }
+
+    /**
+     * UI-A3b-11: the camera centre (lat, lon) that puts a pad at ([lat], [lon]) in the MIDDLE of the free part of the map
+     * (between [freeTop] and [freeBottom], in pixels of a map [height] high), computed from the map scale only
+     * ([metersPerPixel] at that latitude), so it does not depend on where the camera is (or is still moving to) now.
+     */
+    fun centreForPad(lat: Double, lon: Double, height: Float, freeTop: Float, freeBottom: Float, metersPerPixel: Double): DoubleArray {
+        val shiftPx = height / 2.0 - (freeTop + freeBottom) / 2.0 // > 0: the pad must sit above the map centre
+        return doubleArrayOf(lat - shiftPx * metersPerPixel / 111_320.0, lon)
+    }
 }

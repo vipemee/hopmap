@@ -776,7 +776,9 @@ class MapActivity : AppCompatActivity() {
                 // Network sync and local trace redraw are decoupled: a sync failure must NOT
                 // prevent the trace view from showing points recorded locally meanwhile.
                 try {
-                    val fresh = syncOnce()
+                    // UI-A3b-11: in My trace the poll fetches nothing: its result (positions, this phone's own pos.bin) is only
+                    // drawn in live mode, and uploads run on their own slots. The trace is redrawn below only when it changed.
+                    val fresh = if (traceMode) JSONArray() else syncOnce()
                     if (!traceMode && fresh.length() > 0) {
                         withContext(Dispatchers.Main) { if (!traceMode) drawPoints(fresh) }
                     }
@@ -1215,7 +1217,7 @@ class MapActivity : AppCompatActivity() {
     /** "Live position" button: back to live mode, refresh the data and focus on the current position. */
     private fun showLive() {
         hopAnimator?.cancel(); hopAnimator = null
-        traceGeom = null; curPad = -1; popupOpen = false
+        traceGeom = null; curPad = -1; popupOpen = false; traceSig = null; traceFramed = false
         rangeFromMs = 0L
         rangeToMs = 0L
         traceMode = false
@@ -1234,6 +1236,7 @@ class MapActivity : AppCompatActivity() {
     /** "My trace" button: switch to trace mode and (re)load the trace. */
     private fun showTrace() {
         if (traceMode) return // already in trace mode
+        traceSig = null; traceFramed = false // UI-A3b-11: a new opening frames the camera once
         traceMode = true
         updateFabUi()
         // Show the locally cached trace immediately — local storage is always the primary
@@ -1308,6 +1311,10 @@ class MapActivity : AppCompatActivity() {
      */
     private suspend fun redrawTrace(points: io.github.vipemee.hopmap.trace.TraceData? = null, tOpen: Long = 0L, tLoaded: Long = 0L) {
         val all = points ?: withContext(Dispatchers.IO) { io.github.vipemee.hopmap.trace.TraceData(SecureStore.loadOwnTraceRows(this@MapActivity)) }
+        // UI-A3b-11: the poll redraws only when the stored trace changed (same rows = nothing to do, the selection stays).
+        val sig = "${all.size}:${all.rows.lastOrNull()?.hashCode()}:$rangeFromMs:$rangeToMs"
+        if (points == null && sig == traceSig) return
+        traceSig = sig
         val from = rangeFromMs
         val to = rangeToMs
         val pts = if (from <= 0L) all else all.between(from, to) { r -> io.github.vipemee.hopmap.trace.TraceFields.timestamp(r)?.let { io.github.vipemee.hopmap.days.FixParser.parseTime(it) } } // EX2: keeps the whole-trace numbers
@@ -1319,8 +1326,16 @@ class MapActivity : AppCompatActivity() {
             if (!traceMode) return@withContext
             traceData = pts
             val tR0 = System.currentTimeMillis()
-            renderHeatmap(geom)
-            setupTraceTimeline(pts)
+            // UI-A3b-11: keep the pad the user is on (by time), and the camera, across redraws; only the first draw frames.
+            val oldPads = traceGeom?.pads
+            val keepT = oldPads?.getOrNull(curPad)?.t0
+            val keepNewest = oldPads != null && curPad == oldPads.size - 1
+            val frame = !traceFramed
+            renderHeatmap(geom, frame)
+            if (geom != null) traceFramed = true
+            val keepPad = if (geom == null) -1 else io.github.vipemee.hopmap.trace.TraceHop.keepSelection(
+                keepT, keepNewest, LongArray(geom.pads.size) { geom.pads[it].t0 }, LongArray(geom.pads.size) { geom.pads[it].t1 })
+            setupTraceTimeline(pts, geom?.padRow?.getOrNull(keepPad) ?: -1)
             val tR1 = System.currentTimeMillis()
             // F4-1: where the time goes (counts and milliseconds only).
             if (tOpen > 0L) {
@@ -1337,7 +1352,7 @@ class MapActivity : AppCompatActivity() {
         }
     }
 
-    private fun renderHeatmap(geom: io.github.vipemee.hopmap.trace.TraceGeometry.Result?) {
+    private fun renderHeatmap(geom: io.github.vipemee.hopmap.trace.TraceGeometry.Result?, frame: Boolean = true) {
         val m = map ?: return
         clearPointLayers()
         highlightMarker?.let { m.removeMarker(it) }
@@ -1432,7 +1447,7 @@ class MapActivity : AppCompatActivity() {
         val b = org.maplibre.android.geometry.LatLngBounds.Builder()
             .include(LatLng(f[0] - f[2], f[1] - f[3]))
             .include(LatLng(f[0] + f[2], f[1] + f[3]))
-        try {
+        if (frame) try {
             // UI-A3b-9A: the frame sits in the part of the map above the info panel and its buttons. The zoom comes from the
             // padded fit; the camera keeps NO padding (the hop code reasons in plain screen pixels), the centre is shifted instead.
             val dp = resources.displayMetrics.density
@@ -1496,6 +1511,10 @@ class MapActivity : AppCompatActivity() {
     private var hopHintDone = false
     /** UI-A3b: a marker popup is open; the next map tap only closes it (MapLibre closes it before it reports the tap). */
     private var popupOpen = false
+    /** UI-A3b-11: the stored trace last drawn (size, last row, period): the poll redraws only when it changed. */
+    private var traceSig: String? = null
+    /** UI-A3b-11: the camera was framed once for this opening of My trace; later redraws keep the camera. */
+    private var traceFramed = false
 
     /** Moves the animal [dir] pads in time: -1 previous, +1 next (a stay is ONE pad, a gap is hopped across). The buttons, the side taps and TalkBack all call this. */
     private fun hopTrace(dir: Int) {
@@ -1537,9 +1556,12 @@ class MapActivity : AppCompatActivity() {
         val freeBottom = traceFreeBottom()
         val freeTop = 56f * d // the status icons at the top of the map
         val sp = m.projection.toScreenLocation(target)
-        if (io.github.vipemee.hopmap.trace.TraceHop.padSeen(sp.x, sp.y, w, freeTop, freeBottom, 16f * d, 48f * d)) return
-        val c = io.github.vipemee.hopmap.trace.TraceHop.centreToReveal(sp.x, sp.y, h, freeTop, freeBottom)
-        m.animateCamera(CameraUpdateFactory.newLatLng(m.projection.fromScreenLocation(android.graphics.PointF(c[0], c[1]))))
+        if (io.github.vipemee.hopmap.trace.TraceHop.padSeen(sp.x, sp.y, w, freeTop, freeBottom, 40f * d, 48f * d)) return
+        // UI-A3b-11: the new centre comes from the map scale only (not from the current, maybe still moving, camera), and the
+        // camera keeps no padding, so the animal lands in the middle of the free part above the panel, never at an edge.
+        val c = io.github.vipemee.hopmap.trace.TraceHop.centreForPad(pad.lat, pad.lon, h, freeTop, freeBottom, m.projection.getMetersPerPixelAtLatitude(pad.lat))
+        m.animateCamera(CameraUpdateFactory.newCameraPosition(
+            org.maplibre.android.camera.CameraPosition.Builder().target(LatLng(c[0], c[1])).zoom(m.cameraPosition.zoom).padding(0.0, 0.0, 0.0, 0.0).build()))
     }
 
     /** UI-A3b-9A: the y (in map pixels) where the trace panel begins (the panel and the buttons below it hide the map). */
@@ -1697,7 +1719,7 @@ class MapActivity : AppCompatActivity() {
     }
 
     /** Timeline: a SeekBar sweeps the trace; the nearest position is highlighted. */
-    private fun setupTraceTimeline(points: io.github.vipemee.hopmap.trace.TraceData) {
+    private fun setupTraceTimeline(points: io.github.vipemee.hopmap.trace.TraceData, selectRow: Int = -1) {
         // The timeline belongs to trace mode only — never leave it visible in live mode.
         if (!traceMode) {
             binding.llTracePanel.visibility = android.view.View.GONE
@@ -1727,8 +1749,9 @@ class MapActivity : AppCompatActivity() {
                 override fun onStopTrackingTouch(seekBar: android.widget.SeekBar?) {}
             })
         }
-        binding.seekTrace.progress = points.size - 1
-        highlightTracePoint(points.size - 1)
+        val row = if (selectRow in 0 until points.size) selectRow else points.size - 1 // UI-A3b-11: the kept selection
+        binding.seekTrace.progress = row
+        highlightTracePoint(row)
     }
 
     /**

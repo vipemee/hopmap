@@ -2,7 +2,7 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
-## 0.1.0-beta36-dev3 (integrated dev build, branch dev-cr-ui = cr-fixes-main + ui-a3b + owner decisions; not released)
+## 0.1.0-beta36-dev4 (integrated dev build, branch dev-cr-ui = cr-fixes-main + ui-a3b + owner decisions; not released)
 
 ### From cr-fixes-main (0.1.0-beta36-dev1, code review CR of 2026-12-17)
 
@@ -25,6 +25,7 @@ Tests: CrB1DataKeyTest, CrB2WipeTest, CrB3ServerWipeTest, CrB4BatteryGaspTest, C
 - **My trace opens on your last movement (UI-A3b, 8B; dev2 opened on the latest day, 3A).** The map frames the last hours of movement (3 hours before your last move, Advanced setting) and the place where you then stayed, so a stay of several days no longer opens on one lone pad; the frame sits above the info panel. Zoom out to see everything; the time slider and Find a moment still reach every point. A period opened from Days still shows that whole period. Tests: TracePondTest (7).
 - **The animal is never hidden behind the panel (UI-A3b, 9A).** A pad behind the info panel or the buttons counts as off-screen: a hop, a tap on a pad or the slider pans the map so the animal shows above the panel. Test: TraceHopTest (4).
 - **No more log flood when My trace opens (10A).** Opening My trace downloaded every upload file of `hist/` and wrote one line per point "undecryptable ... (local cache used)" (about 480 lines on the dev phone, also in beta34): this phone cannot decrypt the points it encrypted itself (MLS forward secrecy: a sender keeps no key for its own messages), so the reading was useless. It is now off by default (Advanced setting "also download the server history"), and when on it writes one summary line per refresh and does not fetch an upload file again once it proved unreadable. Faster opening, less data and battery. Nothing on the phone is lost: the local trace holds every point.
+- **The frog stays where you hopped (UI-A3b-11, owner feedback on dev3).** While My trace was open, the map poll (every 20 s) drew the trace again and put the frog back on the newest pad and the camera back on the opening frame. Now the trace is drawn again only when it changed; the selected pad is kept by its time (a user on the newest pad follows a new point, the others stay where they are) and the camera stays where you left it. In My trace the poll no longer downloads this phone's own position file (pos.bin, about 1 KB every 20 s), which only the live map shows. When a hop pans the map, the frog lands in the middle of the part above the panel, not at an edge. Tests: TraceHopTest (6).
 - **Unpair keeps your history on Murena (q14 A).** Unpair only ends the desktop pairing; the encrypted history (`hist/`) is deleted only by "Delete all my trace" (contract: docs/UPLOAD-LAYOUT.md 5.1, docs/PAIRING-V2.md 9).
 
 ### New features (from ui-a3b)
