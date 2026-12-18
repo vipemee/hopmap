@@ -145,7 +145,81 @@ re-seal:
 - Phone setting `viewer_delta_enabled`, default OFF until the viewer supports it. While OFF:
   the whole base is re-sealed at the old interval (`viewer_reseal_interval_ms`, 1 h), without
   raw, and no delta is written.
-- `unpair` and "delete all my trace" delete the base, the `viewer-delta/` folder and `hist/`.
+- `unpair` and "delete all my trace": see section 5.1 (they differ: only unpair ends the pairing).
+
+### 5.1 Unpair and "Delete all my trace" (CR-B16, CR-X1, owner decision 3A, 2026-12-17)
+
+Problem solved: the viewer treated "folder listed, `keystore.sealed.viewer` gone (404)" as "the
+phone unpaired me" and forgot the passphrase `P`. "Delete all my trace" also deleted the base
+while the phone stayed paired, so the viewer forgot a phone that was still paired. Old deltas
+sealed with the old `P` also stayed on Murena after an unpair.
+
+Decision: an EXPLICIT, SEALED unpair marker for unpair, and an EMPTY base (not a deleted one)
+for "Delete all my trace". Rationale:
+- Only the holder of `P` can write a marker that opens with `P`: the untrusted server cannot
+  forge an unpair, and a marker left from an earlier pairing never opens with the new `P` (every
+  pairing creates a new random `P`). The marker is bound to one pairing with no counter or id to
+  keep in sync, and it says nothing to the server that the deletion of the base does not already say.
+- A missing base is ambiguous (not written yet, deleted, server hiccup); a marker is not. The
+  404 heuristic goes.
+- An empty base is an ordinary v2 envelope: every viewer that reads F9-3 envelopes shows it as an
+  empty trace and keeps the pairing, so delete-all stops looking like an unpair even for a viewer
+  that is not updated.
+- Both forms are harmless to a viewer that does not know them: the marker is an unknown file of
+  the device folder (ignored, section 7) and the empty base is a valid base. The phone therefore
+  writes them without a switch (checked against hopmap-viewer 0148eaa: `traceSets` accepts
+  `filtered: []`; `src/unpair.mjs` looks only at `keystore.sealed.viewer`). A viewer without
+  rule 1 below still forgets on the base 404 that follows the marker, as today.
+
+**Unpair marker**: `viewer-unpaired.sealed` in the device folder. Same seal as the base (FNDMKEY1,
+see `PAIRING-V2.md`), sealed with the `P` being forgotten. Content (JSON, may carry the padding
+field; readers ignore unknown fields):
+`{ "v": 1, "kind": "hopmap-viewer-unpaired", "unpairedAt": "<ISO>" }`.
+
+**Phone, unpair** (in this order; each server step best effort and logged):
+1. PUT `viewer-unpaired.sealed` (plain PUT, replaces an older marker).
+2. DELETE `keystore.sealed.viewer`, the `viewer-delta/` folder (one DELETE of the folder),
+   `days/`, `parking.sealed`, `status.sealed`, `watch.req` (`DAYS.md`, `WATCH-REQUEST.md`).
+3. Forget `P`; reset `viewer_base_id` = 0, `viewer_delta_seq` = 0, `viewer_covered_iso` = "",
+   and the base and upload times, so a later pairing starts with a fresh base.
+4. `hist/` is NOT deleted by unpair in the current phone build. Whether unpair must also delete
+   `hist/` is an open owner question (hopmap `checklist.md`). `hist/` is the phone's own
+   MLS-encrypted history; the viewer does not read it and MUST NOT depend on it being present
+   or absent after an unpair.
+The local trace stays on the phone (unpair is not a deletion).
+
+**Phone, new pairing** (`Pairing.confirm`): DELETE `viewer-unpaired.sealed` (best effort) before
+publishing the new base. With deltas ON the new base resets the delta values like a normal BASE
+step (new `baseId`, `seq` 0, older deltas purged).
+
+**Phone, "Delete all my trace"** (the pairing is kept):
+1. DELETE `pos.bin`, `keystore.sealed`, `hist/` (one DELETE of the folder), `viewer-delta/`,
+   `days/`, `parking.sealed`, `status.sealed`, `watch.req`.
+2. If paired: PUT an EMPTY base over `keystore.sealed.viewer`:
+   `{ "v": 2, "kind": "hopmap-trace", "exportedAt": "<ISO>", "baseId": "<now ms>", "filtered": [] }`
+   (`baseId` only when deltas are ON), and reset `viewer_base_id` (to that id, or 0),
+   `viewer_delta_seq` = 0, `viewer_covered_iso` = "". Never a marker. If not paired: DELETE
+   `keystore.sealed.viewer` (leftover).
+3. A step that fails is remembered ("server deletion pending") and retried by the next upload
+   slot; the slot uploads nothing else before the deletion has gone through (CR-B3).
+
+**Viewer (MUST)**. The phone writes both forms from the build after 0.1.0-beta36; they are safe
+for older viewers (see above), but rules 1 to 3 are what makes delete-all and unpair distinct:
+1. Auto-forget a device ONLY when `viewer-unpaired.sealed` exists in its folder AND opens with
+   the stored `P` AND its `kind` is `hopmap-viewer-unpaired`. Then forget `P` and drop every
+   cache of that device: the base, the delta cache (all `viewer-delta/` entries, any `baseId`),
+   days and parking.
+2. A marker that does not open with the stored `P` is a leftover of an earlier pairing: ignore it
+   (no error, no forget).
+3. Base missing (404) and no valid marker: NOT an unpair. Show "this phone's copy is missing" (keep
+   the last good trace on screen if cached) and keep `P`. The viewer MAY offer "Forget this
+   phone" as a manual action: phones up to 0.1.0-beta36 unpair without a marker, so their unpair
+   is seen only as a missing base.
+4. An empty base (`filtered: []`) is a normal base: show an empty trace ("the phone deleted its
+   trace"), keep the pairing, drop cached deltas whose `baseId` differs from the base (the rule
+   of section 5).
+5. Never auto-forget on a network error, a 5xx, a listing failure or a base that fails to decrypt
+   (as today).
 
 ## 6. Counters (F9-7, phone only)
 
@@ -160,6 +234,8 @@ action needed.
 3. Optional: read `hist/` in both layouts (section 3) if it ever downloads history.
 4. Do not infer "phone dead" from an old `pos.bin`: the phone uploads at most every slot
    (default 5 minutes, 15 minutes at night) and not at all while nothing is new.
+5. Unpair and "Delete all my trace" (section 5.1): forget a phone only on a `viewer-unpaired.sealed`
+   that opens with its `P`, then drop its delta cache; an empty base is an empty trace, not an unpair.
 
 ## 7. Day summaries and parking (FX-D)
 
