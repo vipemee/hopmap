@@ -182,10 +182,10 @@ field; readers ignore unknown fields):
    `days/`, `parking.sealed`, `status.sealed`, `watch.req` (`DAYS.md`, `WATCH-REQUEST.md`).
 3. Forget `P`; reset `viewer_base_id` = 0, `viewer_delta_seq` = 0, `viewer_covered_iso` = "",
    and the base and upload times, so a later pairing starts with a fresh base.
-4. `hist/` is NOT deleted by unpair in the current phone build. Whether unpair must also delete
-   `hist/` is an open owner question (hopmap `checklist.md`). `hist/` is the phone's own
-   MLS-encrypted history; the viewer does not read it and MUST NOT depend on it being present
-   or absent after an unpair.
+4. Unpair does NOT delete `hist/` (owner decision q14 A, 2026-12-18; the phone code already does
+   this). Unpair only ends the desktop pairing. `hist/` is the phone's own MLS-encrypted
+   history (its Murena backup); only "Delete all my trace" deletes it. The viewer does not read it
+   and MUST NOT depend on it being present or absent after an unpair.
 The local trace stays on the phone (unpair is not a deletion).
 
 **Phone, new pairing** (`Pairing.confirm`): DELETE `viewer-unpaired.sealed` (best effort) before

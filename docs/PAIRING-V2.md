@@ -135,6 +135,9 @@ This catches a swapped QR (for example the phone scanned someone else's screen).
   `P` being forgotten), deletes `keystore.sealed.viewer` and `viewer-delta/`, forgets `P`. Pairing
   again creates a new `P` and deletes the old marker. The viewer forgets the phone only when the
   marker opens with its `P` (contract: `UPLOAD-LAYOUT.md` section 5.1).
+- Unpair does NOT delete `hist/` (owner decision q14 A, 2026-12-18): unpair only ends the desktop
+  pairing; `hist/`, the phone's own encrypted history on Murena, stays (only "Delete all my trace"
+  deletes it). The local trace stays on the phone too.
 - Cleanup on both sides: delete `pairing/<id>.resp.json` after use. There are no v1 leftovers to
   clean: HopMap is a new app writing to a new `HopMap/` folder; the old `FindMe/pairing/` files
   belong to the old app (A1-11).
