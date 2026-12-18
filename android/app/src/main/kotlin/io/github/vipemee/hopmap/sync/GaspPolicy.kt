@@ -30,4 +30,8 @@ object GaspPolicy {
     fun dismissKey(reason: String, reasonSince: Long): String = "$reason@$reasonSince"
 
     fun dismissed(storedKey: String?, reason: String, reasonSince: Long): Boolean = storedKey != null && storedKey == dismissKey(reason, reasonSince)
+
+    /** CR-B4: a battery_low gasp is over when the phone charges or the level is at least [okPct] (BATTERY_OKAY can be missed). */
+    fun batteryRecovered(gasp: String?, levelPct: Int, charging: Boolean, okPct: Int): Boolean =
+        gasp == "battery_low" && (charging || levelPct >= okPct)
 }

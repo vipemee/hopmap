@@ -37,6 +37,7 @@ object StatusPublisher {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val locOff = try { !lm.isLocationEnabled } catch (e: Exception) { false }
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+        clearRecoveredBatteryGasp(context) // CR-B4
         return Facts(perm, locOff, !SecureStore.loadSharingActive(context), pm.isPowerSaveMode, SecureStore.loadOfflineSince(context), SecureStore.loadGasp(context),
             SecureStore.loadUploadFailingSince(context), SecureStore.loadUploadFailingDetail(context), SecureStore.loadNoGpsSince(context))
     }
@@ -92,6 +93,20 @@ object StatusPublisher {
     private fun appVersion(context: Context): String = try {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
     } catch (e: Exception) { "" }
+
+    /**
+     * CR-B4: a battery_low gasp ends when the battery is charging or back above the setting (BATTERY_OKAY is missed when
+     * the service does not run, so the warning used to stay for ever).
+     */
+    private fun clearRecoveredBatteryGasp(context: Context) {
+        val gasp = SecureStore.loadGasp(context) ?: return
+        if (gasp != "battery_low") return
+        val b = runCatching { battery(context) }.getOrNull() ?: return
+        if (GaspPolicy.batteryRecovered(gasp, b.pct, b.charging, io.github.vipemee.hopmap.auth.MvSettings.get(context, io.github.vipemee.hopmap.auth.MvSettings.GASP_BATTERY_OK_PCT).toInt())) {
+            LogFile.log("StatusPublisher", "battery_low gasp cleared (battery ${b.pct}%, charging=${b.charging})")
+            SecureStore.saveGasp(context, null)
+        }
+    }
 
     private fun battery(context: Context): StatusReport.Battery? {
         val i = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null
