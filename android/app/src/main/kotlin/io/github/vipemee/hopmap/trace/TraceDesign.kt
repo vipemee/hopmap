@@ -124,4 +124,16 @@ object TraceHop {
 
     /** The index [dir] steps from [cur] among [n] points in time order, kept inside 0..n-1; [cur] < 0 (nothing shown yet) starts from the newest. */
     fun hop(cur: Int, dir: Int, n: Int): Int = if (n <= 0) -1 else if (cur < 0) n - 1 else (cur + dir).coerceIn(0, n - 1)
+
+    /**
+     * UI-A3b-9A (owner 2026-12-18): is a pad at screen point ([x], [y]) really seen? The free part of the map is between
+     * [freeTop] and [freeBottom] (the top of the info panel: a pad behind the panel or the buttons counts as off-screen), with
+     * [margin] on the sides and [above] free above the pad for the animal drawn on it.
+     */
+    fun padSeen(x: Float, y: Float, width: Float, freeTop: Float, freeBottom: Float, margin: Float, above: Float): Boolean =
+        x >= margin && x <= width - margin && y >= freeTop + above && y <= freeBottom - margin
+
+    /** UI-A3b-9A: the screen point the camera must centre on so that the pad at ([x], [y]) lands in the middle of the free part. */
+    fun centreToReveal(x: Float, y: Float, height: Float, freeTop: Float, freeBottom: Float): FloatArray =
+        floatArrayOf(x, y + height / 2f - (freeTop + freeBottom) / 2f)
 }

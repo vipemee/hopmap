@@ -58,6 +58,9 @@ class SoloSync private constructor(
         /** Per solo folder: when config.bin was last verified in this process (see [prepare]). */
         private val configChecked = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
+        /** UI-A3b-10A: layout-2 batch files (never rewritten) in which no point could be decrypted: not fetched again in this process. */
+        private val ownOnlyFiles: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
         /**
          * Dossier privé d'un appareil : HopMap/solo/<memberId>/ — un sous-dossier par appareil
          * pour éviter les 423 (Locked) quand plusieurs téléphones partagent le même compte
@@ -473,29 +476,42 @@ class SoloSync private constructor(
             add(f)
         }
 
-        // 2. Decryptable server points (published before the state restore, or another device).
-        // Both layouts (docs/UPLOAD-LAYOUT.md): legacy day files and layout-2 batch files; points are
-        // keyed by timestamp, so a day present in both layouts merges without duplicates.
-        // F3: no hist/ folder (the owner deleted the whole trace on the server, nothing uploaded since) is an empty server trace, not an error.
-        val serverFiles = listHistFilesOrEmpty(dav, "$root/hist", creds, cutoff)
-        for (href in serverFiles) {
-            val day = href.substringAfterLast('/').removeSuffix(".bin")
-            try {
-                val dayFile = JSONObject(String(dav.get(href, creds), Charsets.UTF_8))
-                val points = dayFile.optJSONArray("points") ?: continue
-                for (i in 0 until points.length()) {
-                    try {
-                        val blob = Base64.decode(points.getString(i), Base64.NO_WRAP)
-                        add(JSONObject(String(engine.decryptApplicationMessage(blob), Charsets.UTF_8)).apply { remove(io.github.vipemee.hopmap.util.Padding.FIELD) })
-                    } catch (ex: Exception) {
-                        // Point published by us after a state restore: already in the
-                        // local cache, skipped here.
-                        LogFile.log(TAG, "undecryptable hist/$day point (local cache used): ${LogFile.brief(ex)}")
+        // 2. Server history (hist/). UI-A3b-10A: this folder is this phone's OWN (solo/<memberId>/), and an MLS sender can never
+        // decrypt its own application messages (its sender keys are deleted once used: "Generation N already consumed"). Reading
+        // it back cost one GET per batch file (up to about 288 a day) and one log line per point at EVERY opening of My trace, for
+        // nothing: the local trace already holds these points. So it is read only when the Advanced setting asks for it, and then
+        // with ONE summary line per refresh.
+        if (io.github.vipemee.hopmap.auth.MvSettings.flag(context, io.github.vipemee.hopmap.auth.MvSettings.HIST_READ_ON_OPEN)) {
+            // Both layouts (docs/UPLOAD-LAYOUT.md): legacy day files and layout-2 batch files; points are keyed by timestamp,
+            // so a day present in both layouts merges without duplicates. F3: no hist/ folder is an empty server trace, not an error.
+            val serverFiles = listHistFilesOrEmpty(dav, "$root/hist", creds, cutoff)
+            var ok = 0; var own = 0; var badFiles = 0; var skipped = 0
+            var firstError: String? = null
+            for (href in serverFiles) {
+                if (href in ownOnlyFiles) { skipped++; continue } // a batch file is never rewritten: no need to try it again
+                val day = href.substringAfterLast('/').removeSuffix(".bin")
+                try {
+                    val dayFile = JSONObject(String(dav.get(href, creds), Charsets.UTF_8))
+                    val points = dayFile.optJSONArray("points") ?: continue
+                    var okHere = 0
+                    for (i in 0 until points.length()) {
+                        try {
+                            val blob = Base64.decode(points.getString(i), Base64.NO_WRAP)
+                            add(JSONObject(String(engine.decryptApplicationMessage(blob), Charsets.UTF_8)).apply { remove(io.github.vipemee.hopmap.util.Padding.FIELD) })
+                            ok++; okHere++
+                        } catch (ex: Exception) {
+                            own++ // our own point: already in the local trace
+                            if (firstError == null) firstError = LogFile.brief(ex)
+                        }
                     }
+                    if (okHere == 0 && points.length() > 0 && href.trimEnd('/').substringBeforeLast('/').substringAfterLast('/').length == 10) ownOnlyFiles.add(href)
+                } catch (ex: Exception) {
+                    badFiles++
+                    LogFile.log(TAG, "hist/$day unreadable (class=${UploadFailure.classify(ex).code}): ${LogFile.brief(ex)}")
                 }
-            } catch (ex: Exception) {
-                LogFile.log(TAG, "hist/$day unreadable (class=${UploadFailure.classify(ex).code}): ${LogFile.brief(ex)}")
             }
+            LogFile.log(TAG, "hist read: files=${serverFiles.size} (skipped $skipped known own-only), points decrypted=$ok, own points not decryptable=$own (local trace used)" +
+                (if (badFiles > 0) ", unreadable files=$badFiles" else "") + (firstError?.let { ", first: $it" } ?: ""))
         }
         readCurrentPosition(context)?.let { add(it) }
 

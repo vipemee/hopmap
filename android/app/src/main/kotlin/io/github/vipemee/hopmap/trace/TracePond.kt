@@ -73,17 +73,18 @@ object TracePond {
     }
 
     /**
-     * UI-A3b-3A (owner 2026-12-18): the pads of the LATEST DAY, the one My trace opens on: from the first pad of the local day
-     * ([zone]) of the newest pad up to the newest pad (a stay that began the day before and goes on into it counts as that
-     * day's). Empty when there is no pad.
+     * UI-A3b-8B (owner 2026-12-18): the pads My trace opens on = the LAST HOURS OF MOVEMENT. The last moving pad (not a stay) and
+     * every pad up to [windowMs] before it, plus what follows it (the final stay, however long). A trace that ends with a stay of
+     * several days thus opens on the walk or the drive that led there, not on one lone pad. Without any moving pad: the last pad.
+     * Empty when there is no pad.
      */
-    fun latestDayRange(pads: List<Pad>, zone: java.time.ZoneId): IntRange {
+    fun lastMovementRange(pads: List<Pad>, windowMs: Long): IntRange {
         if (pads.isEmpty()) return IntRange.EMPTY
-        fun day(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
         val last = pads.size - 1
-        val d = day(pads[last].t1)
-        var k = last
-        while (k > 0 && day(pads[k - 1].t1) == d) k--
+        val move = (last downTo 0).firstOrNull { !pads[it].stay } ?: return last..last
+        val from = pads[move].t1 - max(0L, windowMs)
+        var k = move
+        while (k > 0 && pads[k - 1].t1 >= from) k--
         return k..last
     }
 

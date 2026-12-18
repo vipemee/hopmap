@@ -1425,15 +1425,27 @@ class MapActivity : AppCompatActivity() {
         gapsSrc.setGeoJson(geom.gapsJson)
         arcsSrc.setGeoJson(geom.arcsJson)
         padsSrc.setGeoJson(geom.padsJson)
-        // UI-A3b-3A (owner 2026-12-18): My trace opens zoomed on the LATEST DAY; zooming out or the slider reach the whole
+        // UI-A3b-8B (owner 2026-12-18): My trace opens on the LAST HOURS OF MOVEMENT (a final long stay is not the frame); zooming out or the slider reach the whole
         // period. A period opened from Days (D3) still frames the whole period asked for.
-        val day = if (rangeFromMs <= 0L) geom.latestDay else null
+        val day = if (rangeFromMs <= 0L) geom.openFrame else null
         val f = day ?: doubleArrayOf(geom.cLat, geom.cLon, geom.latHalf, geom.lonHalf)
         val b = org.maplibre.android.geometry.LatLngBounds.Builder()
             .include(LatLng(f[0] - f[2], f[1] - f[3]))
             .include(LatLng(f[0] + f[2], f[1] + f[3]))
         try {
-            m.moveCamera(CameraUpdateFactory.newLatLngBounds(b.build(), 60))
+            // UI-A3b-9A: the frame sits in the part of the map above the info panel and its buttons. The zoom comes from the
+            // padded fit; the camera keeps NO padding (the hop code reasons in plain screen pixels), the centre is shifted instead.
+            val dp = resources.displayMetrics.density
+            val freeTop = 56f * dp
+            val freeBottom = traceFreeBottom()
+            val below = (mapView.height - freeBottom).toInt().coerceAtLeast(0)
+            val fit = m.getCameraForLatLngBounds(b.build(), intArrayOf((24 * dp).toInt(), freeTop.toInt(), (24 * dp).toInt(), below + (16 * dp).toInt()))
+            val zoom = fit?.zoom ?: 15.0
+            m.moveCamera(CameraUpdateFactory.newCameraPosition(
+                org.maplibre.android.camera.CameraPosition.Builder().target(LatLng(f[0], f[1])).zoom(zoom).padding(0.0, 0.0, 0.0, 0.0).build()))
+            val h = mapView.height.toFloat()
+            val c = io.github.vipemee.hopmap.trace.TraceHop.centreToReveal(mapView.width / 2f, h / 2f, h, freeTop, freeBottom)
+            m.moveCamera(CameraUpdateFactory.newLatLng(m.projection.fromScreenLocation(android.graphics.PointF(c[0], c[1]))))
         } catch (e: Exception) {
             m.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(geom.firstLat, geom.firstLon), 13.0))
         }
@@ -1469,6 +1481,7 @@ class MapActivity : AppCompatActivity() {
                 minWidthM = minWidthM.toDouble(),
                 design = SecureStore.loadTraceDesign(this),
                 arcVertexBudget = io.github.vipemee.hopmap.auth.MvSettings.get(this, io.github.vipemee.hopmap.auth.MvSettings.TRACE_ARC_VERTICES).toInt(),
+                openWindowMs = (io.github.vipemee.hopmap.auth.MvSettings.get(this, io.github.vipemee.hopmap.auth.MvSettings.TRACE_OPEN_HOURS) * 3_600_000f).toLong(),
             ),
         )
 
@@ -1507,20 +1520,37 @@ class MapActivity : AppCompatActivity() {
         hopHintDone = true
         binding.seekTrace.progress = row
         highlightTracePoint(row, animateFrom = from, padIndex = k)
-        val m = map ?: return
-        val target = LatLng(pad.lat, pad.lon)
-        val bounds = m.projection.visibleRegion.latLngBounds
-        if (!bounds.contains(target)) m.animateCamera(CameraUpdateFactory.newLatLng(target))
+        followPadIfHidden(k) // UI-A3b-9A: also when the pad is behind the panel
     }
 
-    /** UI-A3b-3A: moves the camera to pad [k] only when it is off-screen (the latest-day view is kept otherwise). */
+    /**
+     * UI-A3b-9A: pans the map when pad [k] is off-screen OR hidden behind the info panel or the buttons, so that the animal
+     * shows in the free part above the panel. Used by hops, pad taps, the slider and Find a moment.
+     */
     private fun followPadIfHidden(k: Int) {
         val m = map ?: return
         val pad = traceGeom?.pads?.getOrNull(k) ?: return
         val target = LatLng(pad.lat, pad.lon)
-        if (!m.projection.visibleRegion.latLngBounds.contains(target)) m.animateCamera(CameraUpdateFactory.newLatLng(target))
+        val d = resources.displayMetrics.density
+        val w = mapView.width.toFloat(); val h = mapView.height.toFloat()
+        if (w <= 0f || h <= 0f) return
+        val freeBottom = traceFreeBottom()
+        val freeTop = 56f * d // the status icons at the top of the map
+        val sp = m.projection.toScreenLocation(target)
+        if (io.github.vipemee.hopmap.trace.TraceHop.padSeen(sp.x, sp.y, w, freeTop, freeBottom, 16f * d, 48f * d)) return
+        val c = io.github.vipemee.hopmap.trace.TraceHop.centreToReveal(sp.x, sp.y, h, freeTop, freeBottom)
+        m.animateCamera(CameraUpdateFactory.newLatLng(m.projection.fromScreenLocation(android.graphics.PointF(c[0], c[1]))))
     }
 
+    /** UI-A3b-9A: the y (in map pixels) where the trace panel begins (the panel and the buttons below it hide the map). */
+    private fun traceFreeBottom(): Float {
+        val h = mapView.height.toFloat()
+        val panel = binding.llTracePanel
+        if (panel.visibility != android.view.View.VISIBLE || panel.height == 0) return h * 0.62f // not laid out yet: about where it lands
+        val a = IntArray(2); val b = IntArray(2)
+        panel.getLocationOnScreen(a); mapView.getLocationOnScreen(b)
+        return (a[1] - b[1]).toFloat().coerceIn(h * 0.3f, h)
+    }
     /** UI-A3b: puts the animal (My icon) on [to]; with [from], a short hop along the viewer's arc (a straight jump across a gap). */
     private fun moveFrog(to: io.github.vipemee.hopmap.trace.TracePond.Pad, from: io.github.vipemee.hopmap.trace.TracePond.Pad?, title: String, snippet: String) {
         val m = map ?: return

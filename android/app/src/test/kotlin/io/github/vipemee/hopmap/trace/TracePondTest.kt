@@ -110,25 +110,31 @@ class TracePondTest {
         assertTrue(r.arcsJson.contains("MultiLineString")); assertTrue(r.padsJson.contains(""""s":1"""))
     }
 
-    @Test fun `UI-A3b-3A the screen opens on the latest local day, never narrower than the minimum width`() {
-        val zone = java.time.ZoneId.of("UTC")
-        val day0 = 1_700_000_000_000L - 1_700_000_000_000L % 86_400_000L // a UTC midnight
-        fun pad(lat: Double, lon: Double, t0: Long, t1: Long = t0) = TracePond.Pad(lat, lon, 0, 0, false, t0, t1, false, null)
+    @Test fun `UI-A3b-8B the screen opens on the last hours of movement, skipping a long final stay, never narrower than the minimum width`() {
+        val h = 3_600_000L
+        val t = 1_700_000_000_000L
+        fun pad(lat: Double, lon: Double, t0: Long, t1: Long = t0, stay: Boolean = false) = TracePond.Pad(lat, lon, 0, 0, stay, t0, t1, false, null)
         val pads = listOf(
-            pad(50.0, 4.0, day0 + 8 * 3_600_000L), pad(50.5, 4.5, day0 + 20 * 3_600_000L),           // yesterday
-            pad(50.1, 4.1, day0 + 23 * 3_600_000L, day0 + 26 * 3_600_000L),                           // a stay into today counts as today
-            pad(50.2, 4.2, day0 + 30 * 3_600_000L), pad(50.3, 4.3, day0 + 33 * 3_600_000L),           // today
+            pad(50.0, 4.0, t),                    // a morning walk, long before
+            pad(50.9, 4.9, t + 2 * h, t + 4 * h, stay = true),
+            pad(50.1, 4.1, t + 6 * h), pad(50.2, 4.2, t + 7 * h), pad(50.3, 4.3, t + 8 * h), // the last walk
+            pad(50.3, 4.3, t + 8 * h, t + 6 * 24 * h, stay = true),                              // then six days in one place
         )
-        assertEquals(2..4, TracePond.latestDayRange(pads, zone))
-        val f = TracePond.frame(pads, 2..4, 300.0)!!
+        // 3 hours before the last move (t + 8 h): the pads from t + 5 h on, the final stay included
+        assertEquals(2..5, TracePond.lastMovementRange(pads, 3 * h))
+        assertEquals(4..5, TracePond.lastMovementRange(pads, 0L))
+        assertEquals(0..5, TracePond.lastMovementRange(pads, 24 * h))
+        // only stays: the last pad; nothing: empty
+        assertEquals(1..1, TracePond.lastMovementRange(listOf(pads[1], pads[5]), 3 * h))
+        assertTrue(TracePond.lastMovementRange(emptyList(), 3 * h).isEmpty())
+        val f = TracePond.frame(pads, 2..5, 300.0)!!
         assertEquals(50.2, f[0], 1e-9); assertEquals(4.2, f[1], 1e-9); assertEquals(0.1, f[2], 1e-9); assertEquals(0.1, f[3], 1e-9)
-        // one pad only: the frame keeps the minimum width
-        val one = TracePond.frame(pads, 4..4, 300.0)!!
+        val one = TracePond.frame(pads, 5..5, 300.0)!!
         assertEquals(300.0 / 111_320.0 / 2, one[2], 1e-12)
-        assertTrue(TracePond.latestDayRange(emptyList(), zone).isEmpty()); assertEquals(null, TracePond.frame(pads, IntRange.EMPTY, 300.0))
-        // the geometry hands the screen the latest-day frame
+        assertEquals(null, TracePond.frame(pads, IntRange.EMPTY, 300.0))
+        // the geometry hands the screen this frame
         val rows = listOf(feat(0, 0.0, "walking"), feat(1, 80.0, "walking"))
-        assertTrue(TraceGeometry.compute(TraceData(rows), TraceGeometry.Params(5.0, 4000, 8000, 300.0, p))!!.latestDay != null)
+        assertTrue(TraceGeometry.compute(TraceData(rows), TraceGeometry.Params(5.0, 4000, 8000, 300.0, p))!!.openFrame != null)
     }
 
     private fun feat(tMin: Long, eastM: Double, mv: String?): String {

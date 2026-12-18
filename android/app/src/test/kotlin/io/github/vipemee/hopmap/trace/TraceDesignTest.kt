@@ -2,6 +2,7 @@ package io.github.vipemee.hopmap.trace
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 /** UI-A3: gaps, stays and runs of the trace screen. Invented positions on a local grid (no real places). */
@@ -71,6 +72,21 @@ class TraceHopTest {
         assertEquals(0, TraceHop.zone(10f, 0f))
     }
 
+
+    @Test fun `UI-A3b-9A a pad behind the panel is not seen, and the camera centre brings it above the panel`() {
+        // map 1440 x 2300 px, free part from 150 (status icons) to 1500 (top of the info panel)
+        assertTrue(TraceHop.padSeen(700f, 900f, 1440f, 150f, 1500f, 40f, 120f))
+        assertFalse(TraceHop.padSeen(700f, 1700f, 1440f, 150f, 1500f, 40f, 120f))   // behind the panel
+        assertFalse(TraceHop.padSeen(700f, 2250f, 1440f, 150f, 1500f, 40f, 120f))   // behind the buttons
+        assertFalse(TraceHop.padSeen(700f, 200f, 1440f, 150f, 1500f, 40f, 120f))    // the animal would be under the icons
+        assertFalse(TraceHop.padSeen(10f, 900f, 1440f, 150f, 1500f, 40f, 120f))     // at the edge
+        assertFalse(TraceHop.padSeen(700f, -300f, 1440f, 150f, 1500f, 40f, 120f))   // off-screen
+        // centring on (700, 1700 + 1150 - 825): the pad lands at the middle of the free part (825)
+        val c = TraceHop.centreToReveal(700f, 1700f, 2300f, 150f, 1500f)
+        assertEquals(700f, c[0], 0.001f); assertEquals(1700f + 1150f - 825f, c[1], 0.001f)
+        val y = 1700f - (c[1] - 2300f / 2f) // where the pad is once the camera centre moved to c
+        assertTrue(TraceHop.padSeen(700f, y, 1440f, 150f, 1500f, 40f, 120f))
+    }
     @Test fun `hops stay inside the trace`() {
         assertEquals(4, TraceHop.hop(5, -1, 10)); assertEquals(0, TraceHop.hop(0, -1, 10)); assertEquals(9, TraceHop.hop(9, 1, 10))
         assertEquals(9, TraceHop.hop(-1, -1, 10)); assertEquals(-1, TraceHop.hop(0, 1, 0))

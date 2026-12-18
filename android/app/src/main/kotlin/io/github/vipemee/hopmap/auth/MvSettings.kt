@@ -120,6 +120,10 @@ object MvSettings {
     val TRACE_ARC_VERTICES = S("trace_arc_vertices", 40000f, R.string.set_trace_arc_vertices)
     val TRACE_HOP_MS = S("trace_hop_ms", 450f, R.string.set_trace_hop_ms)
     val TRACE_SIDE_PCT = S("trace_side_tap_pct", 50f, R.string.set_trace_side_pct)
+    // UI-A3b-10A: read this phone's own hist/ back when My trace opens (its own MLS messages cannot be decrypted by it: off)
+    val HIST_READ_ON_OPEN = S("hist_read_on_open", 0f, R.string.set_hist_read_on_open)
+    // UI-A3b-8B: My trace opens on the last movement: this many hours before the last moving pad
+    val TRACE_OPEN_HOURS = S("trace_open_hours", 3f, R.string.set_trace_open_hours)
 
     val ALL: List<S> = listOf(
         MAX_GPS_SPEED, MAX_GPS_SPEED_ACC, PROBATION, PROBATION_ACC, PROBATION_DELAY, BIKE_SPEED, BIKE_MAX_STEPS,
@@ -130,7 +134,7 @@ object MvSettings {
         STEP_BATCH_S, STEP_FLUSH_WAIT_S, STEP_ALIVE_H,
         RETRY_MIN_S, RETRY_MAX_S, EXT_WAIT_STOPPED, STATIONARY_JUMP_VEHICLE, GNSS_AT_PROBATION,
         DISP_MIN_DT_S, DISP_FACTOR, DISP_MIN_MPS, DISP_MAX_ACC, WALK_PROBATION, ZERO_DISP_MIN, ZERO_DISP_MAX, NEXT_AFTER_DISP_S, BORROW_GPS_ONLY, BORROW_MAX_AGE_S,
-        TRACE_GAP_S, TRACE_GAP_SAME_M, TRACE_GAP_LONG_H, TRACE_GAP_MPS, TRACE_GAP_MIN_M, TRACE_STAY_R_MIN, TRACE_STAY_R_MAX, TRACE_ARC_VERTICES, TRACE_HOP_MS, TRACE_SIDE_PCT,
+        TRACE_GAP_S, TRACE_GAP_SAME_M, TRACE_GAP_LONG_H, TRACE_GAP_MPS, TRACE_GAP_MIN_M, TRACE_STAY_R_MIN, TRACE_STAY_R_MAX, TRACE_ARC_VERTICES, TRACE_HOP_MS, TRACE_SIDE_PCT, HIST_READ_ON_OPEN, TRACE_OPEN_HOURS,
         EXPORT_KEEP_S, GASP_BATTERY_OK_PCT, CYCLE_WAKELOCK_S,
         HOLD_SHORT_S, HOLD_FAST_MPS, HOLD_FAST_HITS, LOWSAT_MAX, LOWSAT_S, SLOW_IMPLIED_MPS, SLOW_IMPLIED_SPAN_S, ONE_SLOW_DOWNGRADE_S,
     )
