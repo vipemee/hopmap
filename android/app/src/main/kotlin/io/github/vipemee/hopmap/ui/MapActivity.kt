@@ -80,6 +80,11 @@ class MapActivity : AppCompatActivity() {
         private const val LYR_TRACE_GAPS = "trace-gaps-line"
         private const val SRC_TRACE_STAYS = "trace-stays"
         private const val LYR_TRACE_STAYS = "trace-stays-circle"
+        private const val SRC_TRACE_ARCS = "trace-arcs"
+        private const val LYR_TRACE_ARCS = "trace-arcs-line"
+        private const val SRC_TRACE_PADS = "trace-pads"
+        private const val LYR_TRACE_PADS = "trace-pads-circle"
+        private const val LYR_TRACE_STAY_PADS = "trace-stay-pads-circle"
 
         /** Passed by HomeActivity after a Murena sign-in: starts solo recording. */
         const val EXTRA_AUTO_START_SOLO = "auto_start_solo"
@@ -217,6 +222,7 @@ class MapActivity : AppCompatActivity() {
         binding.fabShare.setOnClickListener { toggleSharing() }
         // Two separate mode buttons: live position (refresh + focus) and trace.
         binding.fabFocus.setOnClickListener { showLive() }
+        binding.fabTrace.setOnClickListener { showTrace() } // UI-A3b: My trace one tap away on the map (it was only in Journal > Trace)
         binding.fabPhones.setOnClickListener { showPhonesPanel() }
         JournalBar.bind(this, binding.bottomBar, R.id.nav_map)
         binding.btnFindMoment.setOnClickListener { findMoment() }
@@ -1208,6 +1214,8 @@ class MapActivity : AppCompatActivity() {
     /** Toggles between the "live positions" view and the "my trace" view (heatmap + timeline). */
     /** "Live position" button: back to live mode, refresh the data and focus on the current position. */
     private fun showLive() {
+        hopAnimator?.cancel(); hopAnimator = null
+        traceGeom = null; curPad = -1; popupOpen = false
         rangeFromMs = 0L
         rangeToMs = 0L
         traceMode = false
@@ -1281,6 +1289,8 @@ class MapActivity : AppCompatActivity() {
         val dark = android.content.res.ColorStateList.valueOf(activeBg)
         binding.fabFocus.backgroundTintList = android.content.res.ColorStateList.valueOf(if (traceMode) inactiveBg else activeBg)
         binding.fabFocus.imageTintList = if (traceMode) dark else white
+        binding.fabTrace.backgroundTintList = android.content.res.ColorStateList.valueOf(if (traceMode) activeBg else inactiveBg)
+        binding.fabTrace.imageTintList = if (traceMode) white else dark
     }
 
     /**
@@ -1336,79 +1346,85 @@ class MapActivity : AppCompatActivity() {
         highlightPolygon = null
         neighbourMarker?.let { map?.removeMarker(it) }
         neighbourMarker = null
+        traceGeom = geom
+        curPad = -1
         if (geom == null) return
         val style = m.style ?: return
-        // ONE source + ONE layer for all segments (data-driven opacity), instead of one
-        // Polyline annotation per segment — the annotation path was O(n) native objects.
-        val heat = style.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>(SRC_TRACE_HEAT)
-            ?: org.maplibre.android.style.sources.GeoJsonSource(SRC_TRACE_HEAT).also { style.addSource(it) }
-        val link = style.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>(SRC_TRACE_LINK)
-            ?: org.maplibre.android.style.sources.GeoJsonSource(SRC_TRACE_LINK).also { style.addSource(it) }
-        val detail = style.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>(SRC_TRACE_DETAIL)
-            ?: org.maplibre.android.style.sources.GeoJsonSource(SRC_TRACE_DETAIL).also { style.addSource(it) }
-        // F4-2: the simplified line when zoomed out, every point (the newest ones) from the detail zoom on.
-        val detailZoom = SecureStore.loadTraceDetailZoom(this)
-        if (style.getLayer(LYR_TRACE_LINK) == null) {
-            style.addLayer(
-                org.maplibre.android.style.layers.LineLayer(LYR_TRACE_LINK, SRC_TRACE_LINK).withProperties(
-                    org.maplibre.android.style.layers.PropertyFactory.lineColor("#2962FF"),
-                    org.maplibre.android.style.layers.PropertyFactory.lineOpacity(0.5f),
-                    org.maplibre.android.style.layers.PropertyFactory.lineWidth(4f),
-                )
-            )
-        }
-        if (style.getLayer(LYR_TRACE_DETAIL) == null) {
-            style.addLayer(
-                org.maplibre.android.style.layers.LineLayer(LYR_TRACE_DETAIL, SRC_TRACE_DETAIL).withProperties(
-                    org.maplibre.android.style.layers.PropertyFactory.lineColor("#2962FF"),
-                    org.maplibre.android.style.layers.PropertyFactory.lineOpacity(0.5f),
-                    org.maplibre.android.style.layers.PropertyFactory.lineWidth(4f),
-                )
-            )
-        }
-        style.getLayerAs<org.maplibre.android.style.layers.LineLayer>(LYR_TRACE_LINK)?.setMaxZoom(detailZoom)
-        style.getLayerAs<org.maplibre.android.style.layers.LineLayer>(LYR_TRACE_DETAIL)?.setMinZoom(detailZoom)
-        if (style.getLayer(LYR_TRACE_HEAT) == null) {
-            style.addLayer(
-                org.maplibre.android.style.layers.LineLayer(LYR_TRACE_HEAT, SRC_TRACE_HEAT).withProperties(
-                    org.maplibre.android.style.layers.PropertyFactory.lineColor("#2962FF"),
-                    org.maplibre.android.style.layers.PropertyFactory.lineOpacity(
-                        org.maplibre.android.style.expressions.Expression.get("a")
-                    ),
-                    org.maplibre.android.style.layers.PropertyFactory.lineWidth(7f),
-                )
-            )
-        }
-        heat.setGeoJson(geom.segmentsJson)
-        link.setGeoJson(geom.lineJson)
-        detail.setGeoJson(geom.detailJson)
-        // UI-A3: the same design as the viewer: a grey long dash across a data hole, ONE marker per stay.
-        val gapsSrc = style.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>(SRC_TRACE_GAPS)
-            ?: org.maplibre.android.style.sources.GeoJsonSource(SRC_TRACE_GAPS).also { style.addSource(it) }
-        val staysSrc = style.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>(SRC_TRACE_STAYS)
-            ?: org.maplibre.android.style.sources.GeoJsonSource(SRC_TRACE_STAYS).also { style.addSource(it) }
+        // UI-A3b: the viewer's pond (hopmap-viewer trace-render.mjs): grey long dash across a data hole, dashed hop arcs coloured
+        // by activity, a lily pad per point fading with age, ONE bigger pad per stay; the animal sits on the selected pad.
+        // One GeoJSON source per kind and data-driven styles: a handful of map objects whatever the trace length (F4).
+        fun src(id: String) = style.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>(id)
+            ?: org.maplibre.android.style.sources.GeoJsonSource(id).also { style.addSource(it) }
+        val gapsSrc = src(SRC_TRACE_GAPS)
+        val arcsSrc = src(SRC_TRACE_ARCS)
+        val padsSrc = src(SRC_TRACE_PADS)
+        val animal = Math.floorMod(SecureStore.loadOwnStyle(this), io.github.vipemee.hopmap.trace.TracePond.PAD_FILL.size)
+        val padFill = io.github.vipemee.hopmap.trace.TracePond.PAD_FILL[animal]
+        val padStroke = io.github.vipemee.hopmap.trace.TracePond.PAD_STROKE[animal]
         if (style.getLayer(LYR_TRACE_GAPS) == null) {
-            style.addLayer(
+            addBelowAnnotations(style, 
                 org.maplibre.android.style.layers.LineLayer(LYR_TRACE_GAPS, SRC_TRACE_GAPS).withProperties(
                     org.maplibre.android.style.layers.PropertyFactory.lineColor("#6B7280"),
-                    org.maplibre.android.style.layers.PropertyFactory.lineOpacity(0.7f),
-                    org.maplibre.android.style.layers.PropertyFactory.lineWidth(2.5f),
-                    org.maplibre.android.style.layers.PropertyFactory.lineDasharray(arrayOf(5f, 4f)),
+                    org.maplibre.android.style.layers.PropertyFactory.lineOpacity(0.6f),
+                    org.maplibre.android.style.layers.PropertyFactory.lineWidth(2f),
+                    org.maplibre.android.style.layers.PropertyFactory.lineDasharray(arrayOf(5f, 4f)), // viewer '10 8' px at width 2
                 )
             )
         }
-        if (style.getLayer(LYR_TRACE_STAYS) == null) {
-            style.addLayer(
-                org.maplibre.android.style.layers.CircleLayer(LYR_TRACE_STAYS, SRC_TRACE_STAYS).withProperties(
-                    org.maplibre.android.style.layers.PropertyFactory.circleRadius(10f),
-                    org.maplibre.android.style.layers.PropertyFactory.circleColor("#8FB2FF"),
-                    org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor("#2962FF"),
-                    org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth(3f),
+        if (style.getLayer(LYR_TRACE_ARCS) == null) {
+            addBelowAnnotations(style, 
+                org.maplibre.android.style.layers.LineLayer(LYR_TRACE_ARCS, SRC_TRACE_ARCS).withProperties(
+                    org.maplibre.android.style.layers.PropertyFactory.lineColor(
+                        org.maplibre.android.style.expressions.Expression.toColor(org.maplibre.android.style.expressions.Expression.get("c"))),
+                    org.maplibre.android.style.layers.PropertyFactory.lineOpacity(org.maplibre.android.style.expressions.Expression.get("o")),
+                    org.maplibre.android.style.layers.PropertyFactory.lineWidth(3f),
+                    org.maplibre.android.style.layers.PropertyFactory.lineCap(org.maplibre.android.style.layers.Property.LINE_CAP_ROUND),
+                    org.maplibre.android.style.layers.PropertyFactory.lineDasharray(arrayOf(0.67f, 2.33f)), // viewer '2 7' px at width 3
                 )
             )
         }
+        val zoomRadius = { lo: Float, mid: Float, hi: Float ->
+            org.maplibre.android.style.expressions.Expression.interpolate(
+                org.maplibre.android.style.expressions.Expression.linear(), org.maplibre.android.style.expressions.Expression.zoom(),
+                org.maplibre.android.style.expressions.Expression.stop(10, lo),
+                org.maplibre.android.style.expressions.Expression.stop(14, mid),
+                org.maplibre.android.style.expressions.Expression.stop(17, hi),
+            )
+        }
+        val fadeOf = { base: Float, span: Float ->
+            org.maplibre.android.style.expressions.Expression.sum(
+                org.maplibre.android.style.expressions.Expression.literal(base),
+                org.maplibre.android.style.expressions.Expression.product(
+                    org.maplibre.android.style.expressions.Expression.literal(span),
+                    org.maplibre.android.style.expressions.Expression.get("o")),
+            )
+        }
+        style.getLayer(LYR_TRACE_PADS)?.let { style.removeLayer(it) } // the animal (My icon) may have changed: new pad colours
+        style.getLayer(LYR_TRACE_STAY_PADS)?.let { style.removeLayer(it) }
+        addBelowAnnotations(style, 
+            org.maplibre.android.style.layers.CircleLayer(LYR_TRACE_PADS, SRC_TRACE_PADS).withProperties(
+                org.maplibre.android.style.layers.PropertyFactory.circleRadius(zoomRadius(2.5f, 5f, 7f)),
+                org.maplibre.android.style.layers.PropertyFactory.circleColor(padFill),
+                org.maplibre.android.style.layers.PropertyFactory.circleOpacity(fadeOf(0.35f, 0.65f)),
+                org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor(padStroke),
+                org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth(1f),
+                org.maplibre.android.style.layers.PropertyFactory.circleStrokeOpacity(fadeOf(0.4f, 0.6f)),
+            ).withFilter(org.maplibre.android.style.expressions.Expression.eq(
+                org.maplibre.android.style.expressions.Expression.get("s"), org.maplibre.android.style.expressions.Expression.literal(0)))
+        )
+        addBelowAnnotations(style, 
+            org.maplibre.android.style.layers.CircleLayer(LYR_TRACE_STAY_PADS, SRC_TRACE_PADS).withProperties(
+                org.maplibre.android.style.layers.PropertyFactory.circleRadius(zoomRadius(6f, 10f, 12f)),
+                org.maplibre.android.style.layers.PropertyFactory.circleColor(padFill),
+                org.maplibre.android.style.layers.PropertyFactory.circleOpacity(0.9f),
+                org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor(padStroke),
+                org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth(3f),
+            ).withFilter(org.maplibre.android.style.expressions.Expression.eq(
+                org.maplibre.android.style.expressions.Expression.get("s"), org.maplibre.android.style.expressions.Expression.literal(1)))
+        )
         gapsSrc.setGeoJson(geom.gapsJson)
-        staysSrc.setGeoJson(geom.staysJson)
+        arcsSrc.setGeoJson(geom.arcsJson)
+        padsSrc.setGeoJson(geom.padsJson)
         val b = org.maplibre.android.geometry.LatLngBounds.Builder()
             .include(LatLng(geom.cLat - geom.latHalf, geom.cLon - geom.lonHalf))
             .include(LatLng(geom.cLat + geom.latHalf, geom.cLon + geom.lonHalf))
@@ -1417,6 +1433,12 @@ class MapActivity : AppCompatActivity() {
         } catch (e: Exception) {
             m.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(geom.firstLat, geom.firstLon), 13.0))
         }
+    }
+
+    /** UI-A3b: the trace layers go under the marker annotations (the animal, popups), whatever the order they are added in. */
+    private fun addBelowAnnotations(style: org.maplibre.android.maps.Style, layer: org.maplibre.android.style.layers.Layer) {
+        val ann = style.layers.firstOrNull { it.id.contains("annotations") }?.id
+        if (ann != null) style.addLayerBelow(layer, ann) else style.addLayer(layer)
     }
 
     /** Empties the trace heatmap sources (live mode / any full redraw). */
@@ -1428,6 +1450,8 @@ class MapActivity : AppCompatActivity() {
         style.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>(SRC_TRACE_DETAIL)?.setGeoJson(empty)
         style.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>(SRC_TRACE_GAPS)?.setGeoJson(empty)
         style.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>(SRC_TRACE_STAYS)?.setGeoJson(empty)
+        style.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>(SRC_TRACE_ARCS)?.setGeoJson(empty)
+        style.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>(SRC_TRACE_PADS)?.setGeoJson(empty)
     }
 
     /** Pure geometry (no map, no UI, F4-2): safe on Dispatchers.Default. Null when there is nothing to draw. */
@@ -1440,35 +1464,81 @@ class MapActivity : AppCompatActivity() {
                 detailMaxPoints = SecureStore.loadTraceDetailMaxPoints(this),
                 minWidthM = minWidthM.toDouble(),
                 design = SecureStore.loadTraceDesign(this),
+                arcVertexBudget = io.github.vipemee.hopmap.auth.MvSettings.get(this, io.github.vipemee.hopmap.auth.MvSettings.TRACE_ARC_VERTICES).toInt(),
             ),
         )
 
 
-    // ------------------------------------------------------------------ UI-A3: hop from point to point in My trace
+    // ------------------------------------------------------------------ UI-A3 / UI-A3b: the animal hops from pad to pad in My trace
 
-    /** Moves the frog (the highlighted point) [dir] points in time: -1 previous, +1 next. The same buttons, taps on the left and right thirds of the map, and TalkBack all call this. */
+    /** UI-A3b: the pond of the shown trace (pads and their rows), and the pad the animal sits on (-1 = none yet). */
+    private var traceGeom: io.github.vipemee.hopmap.trace.TraceGeometry.Result? = null
+    private var curPad = -1
+    private var hopAnimator: android.animation.ValueAnimator? = null
+    /** UI-A3b: the "tap left or right" hint shows in the info line until the first hop of the session. */
+    private var hopHintDone = false
+    /** UI-A3b: a marker popup is open; the next map tap only closes it (MapLibre closes it before it reports the tap). */
+    private var popupOpen = false
+
+    /** Moves the animal [dir] pads in time: -1 previous, +1 next (a stay is ONE pad, a gap is hopped across). The buttons, the side taps and TalkBack all call this. */
     private fun hopTrace(dir: Int) {
         if (!traceMode || traceData.size == 0) return
+        val g = traceGeom ?: return
+        val n = g.pads.size
+        if (n == 0) return
+        val nk = io.github.vipemee.hopmap.trace.TraceHop.hop(curPad, dir, n)
+        if (nk == curPad) {
+            Toast.makeText(this, getString(if (dir < 0) R.string.trace_hop_first else R.string.trace_hop_last), Toast.LENGTH_SHORT).show()
+            return
+        }
+        hopToPad(nk)
+    }
+
+    /** The animal hops (animated along the arc) to pad [k]; the timeline, the info line and the accuracy circle follow; the camera follows when the pad is off-screen. */
+    private fun hopToPad(k: Int) {
+        val g = traceGeom ?: return
+        val pad = g.pads.getOrNull(k) ?: return
+        val row = g.padRow.getOrNull(k)?.takeIf { it >= 0 } ?: return
+        val from = g.pads.getOrNull(curPad)
+        hopHintDone = true
+        binding.seekTrace.progress = row
+        highlightTracePoint(row, animateFrom = from, padIndex = k)
         val m = map ?: return
-        uiScope.launch {
-            val idx = momentIndexFor(traceData)
-            val n = idx.rowIdx.size
-            if (n == 0) return@launch
-            val row = binding.seekTrace.progress
-            var cur = idx.rowIdx.indexOf(row)
-            if (cur < 0) cur = idx.rowIdx.indexOfFirst { it >= row }.let { if (it < 0) n - 1 else it }
-            val nk = io.github.vipemee.hopmap.trace.TraceHop.hop(cur, dir, n)
-            if (nk == cur) {
-                Toast.makeText(this@MapActivity, getString(if (dir < 0) R.string.trace_hop_first else R.string.trace_hop_last), Toast.LENGTH_SHORT).show()
-                return@launch
+        val target = LatLng(pad.lat, pad.lon)
+        val bounds = m.projection.visibleRegion.latLngBounds
+        if (!bounds.contains(target)) m.animateCamera(CameraUpdateFactory.newLatLng(target))
+    }
+
+    /** UI-A3b: puts the animal (My icon) on [to]; with [from], a short hop along the viewer's arc (a straight jump across a gap). */
+    private fun moveFrog(to: io.github.vipemee.hopmap.trace.TracePond.Pad, from: io.github.vipemee.hopmap.trace.TracePond.Pad?, title: String, snippet: String) {
+        val m = map ?: return
+        hopAnimator?.cancel()
+        hopAnimator = null
+        val dest = LatLng(to.lat, to.lon)
+        val frog = highlightMarker ?: m.addMarker(
+            MarkerOptions().position(if (from != null) LatLng(from.lat, from.lon) else dest).title(title).snippet(snippet)
+                .icon(org.maplibre.android.annotations.IconFactory.getInstance(this)
+                    .fromBitmap(AnimalStyles.bitmap(SecureStore.loadOwnStyle(this), resources.displayMetrics.density * 1.4f)))
+        ).also { highlightMarker = it }
+        frog.title = title
+        frog.snippet = snippet
+        val ms = io.github.vipemee.hopmap.auth.MvSettings.get(this, io.github.vipemee.hopmap.auth.MvSettings.TRACE_HOP_MS).toLong()
+        if (from == null || ms <= 0L || (from.lat == to.lat && from.lon == to.lon)) { frog.position = dest; m.updateMarker(frog); return }
+        val straight = to.gapBefore && to.first > from.last || from.gapBefore && from.first > to.last
+        hopAnimator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = ms
+            interpolator = android.view.animation.AccelerateDecelerateInterpolator()
+            addUpdateListener { a ->
+                val t = (a.animatedValue as Float).toDouble()
+                val q = if (straight) doubleArrayOf(from.lat + (to.lat - from.lat) * t, from.lon + (to.lon - from.lon) * t)
+                else io.github.vipemee.hopmap.trace.TracePond.arcPoint(from.lat, from.lon, to.lat, to.lon, t)
+                frog.position = LatLng(q[0], q[1])
+                m.updateMarker(frog)
             }
-            val target = idx.rowIdx[nk]
-            binding.seekTrace.progress = target
-            highlightTracePoint(target)
-            val ll = traceData.feature(target)?.optJSONObject("geometry")?.optJSONArray("coordinates")?.let { LatLng(it.getDouble(1), it.getDouble(0)) }
-            if (ll != null) m.animateCamera(CameraUpdateFactory.newLatLng(ll))
+            start()
         }
     }
+
     // ------------------------------------------------------------------ U8: find a moment in My trace
 
     /** The position points of the displayed trace in time order: index into the rows, time, and the end of the still period each stands for. */
@@ -1623,7 +1693,7 @@ class MapActivity : AppCompatActivity() {
      * fix's time when the point was kept) + accuracy value, and its accuracy circle — same
      * information as a live-mode point.
      */
-    private fun highlightTracePoint(index: Int) {
+    private fun highlightTracePoint(index: Int, animateFrom: io.github.vipemee.hopmap.trace.TracePond.Pad? = null, padIndex: Int = -1) {
         if (index < 0 || index >= traceData.size) return
         val m = map ?: return
         val f = traceData.feature(index) ?: return
@@ -1635,16 +1705,21 @@ class MapActivity : AppCompatActivity() {
         val ts = formatLocalTs(io.github.vipemee.hopmap.location.PositionPolicy.displayTimestamp(p).ifEmpty { "?" })
         val acc = p?.optDouble("accuracy_m", Double.NaN)?.takeIf { !it.isNaN() && it > 0 }
         val accLabel = if (acc != null) String.format(Locale.US, "±%.0f m", acc) else null
-        highlightMarker?.let { m.removeMarker(it) }
         highlightPolygon?.let { m.removePolygon(it) }
         neighbourMarker?.let { m.removeMarker(it) }
         neighbourMarker = null
-        highlightMarker = m.addMarker(
-            MarkerOptions()
-                .position(ll)
-                .title(icon + getString(R.string.trace_time_at, ts))
-                .snippet(accLabel ?: "")
-        )
+        // UI-A3b: the animal (My icon) sits on the pad of this point (a stay is one pad); the default pin only without a pond.
+        val g = traceGeom
+        val pk = if (padIndex >= 0) padIndex else g?.padOfRow?.getOrNull(index) ?: -1
+        val pad = g?.pads?.getOrNull(pk)
+        val title = icon + getString(R.string.trace_time_at, ts)
+        if (pad != null) {
+            curPad = pk
+            moveFrog(pad, animateFrom, title, accLabel ?: "")
+        } else {
+            highlightMarker?.let { m.removeMarker(it) }
+            highlightMarker = m.addMarker(MarkerOptions().position(ll).title(title).snippet(accLabel ?: ""))
+        }
         if (acc != null) {
             highlightPolygon = m.addPolygon(
                 PolygonOptions()
@@ -1673,8 +1748,10 @@ class MapActivity : AppCompatActivity() {
 
         binding.tvTraceTime.text = listOfNotNull(
             head,
-            stay?.let { getString(R.string.trace_stay, formatLocalTs(p?.optString("timestamp", "") ?: ""), formatLocalTs(p?.optString("replaced_timestamp", "") ?: "")) },
+            stay?.let { getString(R.string.trace_stay, formatLocalTs(p?.optString("timestamp", "") ?: ""), formatLocalTs(p?.optString("replaced_timestamp", "") ?: "")) }
+                ?: pad?.takeIf { it.stay }?.let { getString(R.string.trace_stay, formatLocalMs(it.t0), formatLocalMs(it.t1)) }, // UI-A3b: a stay drawn as one pad
             reason,
+            if (!hopHintDone && pad != null) getString(R.string.trace_hop_hint) else null,
         ).joinToString("\n")
     }
 
@@ -1738,6 +1815,10 @@ class MapActivity : AppCompatActivity() {
             isoUtc
         }
     }
+
+    /** UI-A3b: an epoch-ms time in the same local format as [formatLocalTs]. */
+    private fun formatLocalMs(ms: Long): String =
+        java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).apply { timeZone = java.util.TimeZone.getDefault() }.format(java.util.Date(ms))
 
     @Volatile private var ownLoginHash: String? = null
     @Volatile private var ownMemberId: String? = null
@@ -1977,12 +2058,31 @@ class MapActivity : AppCompatActivity() {
             map = m
             // A manual pan (finger) or zoom cuts auto-follow.
             m.addOnMapLongClickListener { ll -> askMarkParking(ll); true } // D5-2: manual mark
-            // UI-A3: in My trace a tap on the left third of the screen hops to the previous point, on the right third to the next; the middle keeps the map gestures.
+            // UI-A3 / UI-A3b: in My trace a tap on a pad hops the animal there; elsewhere a tap on the left side hops back one pad,
+            // on the right side forward (the side width is a setting, half the map by default). MapLibre calls this only for a
+            // single tap that is not on a marker (the animal, a popup): pans, zooms and double taps never come here. A tap that only
+            // closes an open popup does not hop.
+            m.setOnMarkerClickListener { _ -> popupOpen = true; false }
             m.addOnMapClickListener { ll ->
                 if (!traceMode || traceData.size == 0) false
+                else if (popupOpen) { popupOpen = false; false }
                 else {
-                    val z = io.github.vipemee.hopmap.trace.TraceHop.zone(m.projection.toScreenLocation(ll).x, mapView.width.toFloat())
-                    if (z == 0) false else { hopTrace(z); true }
+                    val sp = m.projection.toScreenLocation(ll)
+                    val r = 14f * resources.displayMetrics.density
+                    val hit = m.queryRenderedFeatures(android.graphics.RectF(sp.x - r, sp.y - r, sp.x + r, sp.y + r), LYR_TRACE_STAY_PADS, LYR_TRACE_PADS)
+                        .mapNotNull { f ->
+                            val k = f.getNumberProperty("i")?.toInt() ?: return@mapNotNull null
+                            val pt = f.geometry() as? org.maplibre.geojson.Point ?: return@mapNotNull null
+                            val s = m.projection.toScreenLocation(LatLng(pt.latitude(), pt.longitude()))
+                            k to Math.hypot((s.x - sp.x).toDouble(), (s.y - sp.y).toDouble())
+                        }
+                        .minByOrNull { it.second }?.first
+                    if (hit != null && hit != curPad) { hopToPad(hit); true }
+                    else {
+                        val side = io.github.vipemee.hopmap.auth.MvSettings.get(this, io.github.vipemee.hopmap.auth.MvSettings.TRACE_SIDE_PCT) / 100f
+                        val z = io.github.vipemee.hopmap.trace.TraceHop.zone(sp.x, mapView.width.toFloat(), side)
+                        if (z == 0) false else { hopTrace(z); true }
+                    }
                 }
             }
             m.setOnInfoWindowClickListener { marker -> if (marker == ownMarker && ownStatusBadge) { askDismissWarning(); true } else false } // F2

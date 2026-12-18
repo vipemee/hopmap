@@ -182,6 +182,17 @@
             app:fabSize="mini" />
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton
+            android:id="@+id/fabTrace"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="12dp"
+            android:contentDescription="@string/my_trace"
+            android:src="@drawable/ic_trace"
+            app:backgroundTint="@android:color/white"
+            app:tint="@color/ic_launcher_background"
+            app:fabSize="mini" />
+
+        <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/fabPhones"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
