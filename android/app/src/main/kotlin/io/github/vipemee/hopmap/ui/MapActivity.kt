@@ -1425,9 +1425,13 @@ class MapActivity : AppCompatActivity() {
         gapsSrc.setGeoJson(geom.gapsJson)
         arcsSrc.setGeoJson(geom.arcsJson)
         padsSrc.setGeoJson(geom.padsJson)
+        // UI-A3b-3A (owner 2026-12-18): My trace opens zoomed on the LATEST DAY; zooming out or the slider reach the whole
+        // period. A period opened from Days (D3) still frames the whole period asked for.
+        val day = if (rangeFromMs <= 0L) geom.latestDay else null
+        val f = day ?: doubleArrayOf(geom.cLat, geom.cLon, geom.latHalf, geom.lonHalf)
         val b = org.maplibre.android.geometry.LatLngBounds.Builder()
-            .include(LatLng(geom.cLat - geom.latHalf, geom.cLon - geom.lonHalf))
-            .include(LatLng(geom.cLat + geom.latHalf, geom.cLon + geom.lonHalf))
+            .include(LatLng(f[0] - f[2], f[1] - f[3]))
+            .include(LatLng(f[0] + f[2], f[1] + f[3]))
         try {
             m.moveCamera(CameraUpdateFactory.newLatLngBounds(b.build(), 60))
         } catch (e: Exception) {
@@ -1507,6 +1511,14 @@ class MapActivity : AppCompatActivity() {
         val target = LatLng(pad.lat, pad.lon)
         val bounds = m.projection.visibleRegion.latLngBounds
         if (!bounds.contains(target)) m.animateCamera(CameraUpdateFactory.newLatLng(target))
+    }
+
+    /** UI-A3b-3A: moves the camera to pad [k] only when it is off-screen (the latest-day view is kept otherwise). */
+    private fun followPadIfHidden(k: Int) {
+        val m = map ?: return
+        val pad = traceGeom?.pads?.getOrNull(k) ?: return
+        val target = LatLng(pad.lat, pad.lon)
+        if (!m.projection.visibleRegion.latLngBounds.contains(target)) m.animateCamera(CameraUpdateFactory.newLatLng(target))
     }
 
     /** UI-A3b: puts the animal (My icon) on [to]; with [from], a short hop along the viewer's arc (a straight jump across a gap). */
@@ -1679,6 +1691,7 @@ class MapActivity : AppCompatActivity() {
                 override fun onProgressChanged(seekBar: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {
                     if (!fromUser && progress != seekBar?.progress) return
                     highlightTracePoint(progress)
+                    if (fromUser) followPadIfHidden(curPad) // UI-A3b-3A: the slider reaches the whole period, the map follows
                 }
                 override fun onStartTrackingTouch(seekBar: android.widget.SeekBar?) {}
                 override fun onStopTrackingTouch(seekBar: android.widget.SeekBar?) {}

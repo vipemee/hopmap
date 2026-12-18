@@ -21,6 +21,10 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 
 Tests: CrB1DataKeyTest, CrB2WipeTest, CrB3ServerWipeTest, CrB4BatteryGaspTest, CrB5PersistTest, CrB9SlotAlarmTest, CrS1ExportFilesTest. Not seen on a device (deploy hold).
 
+### Improvements (owner decisions 2026-12-18)
+- **My trace opens on your latest day (UI-A3b, 3A).** The map frames the pads of the last day that has points, not the whole period; zoom out to see everything, and the time slider and Find a moment still reach every point (the map follows when the point is off-screen). A period opened from Days still shows that whole period. Test: TracePondTest (7).
+- **Unpair keeps your history on Murena (q14 A).** Unpair only ends the desktop pairing; the encrypted history (`hist/`) is deleted only by "Delete all my trace" (contract: docs/UPLOAD-LAYOUT.md 5.1, docs/PAIRING-V2.md 9).
+
 ### New features (from ui-a3b)
 - **My trace looks like the viewer, and the animal hops (UI-A3b).** The trace screen now draws the viewer's pond instead of a blue line: a lily pad per point, fading with age, in the pad colours of your animal (Settings > My icon, the frog by default); ONE bigger pad per stay; dashed hop arcs between successive pads (the viewer's curve), coloured by activity with the shared palette (walk green, vehicle orange, still or unknown grey); the grey long dash across a data hole stays. Your animal sits on the selected pad. A tap on the left half of the map hops it back one pad, on the right half forward, with a short hop along the arc; a tap on a pad hops straight there; the map follows when the pad is off-screen. The buttons, the time slider, Find a moment and the info line stay; a first hint says "Tap the left or right side of the map to hop". Pans, zooms and taps on a marker or a popup are never hops.
 - **My trace is one tap away (UI-A3b).** A new trace button next to the live-position button on the map (before, My trace was only in Journal > Trace).

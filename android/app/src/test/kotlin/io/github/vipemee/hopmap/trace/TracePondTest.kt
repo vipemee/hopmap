@@ -110,6 +110,27 @@ class TracePondTest {
         assertTrue(r.arcsJson.contains("MultiLineString")); assertTrue(r.padsJson.contains(""""s":1"""))
     }
 
+    @Test fun `UI-A3b-3A the screen opens on the latest local day, never narrower than the minimum width`() {
+        val zone = java.time.ZoneId.of("UTC")
+        val day0 = 1_700_000_000_000L - 1_700_000_000_000L % 86_400_000L // a UTC midnight
+        fun pad(lat: Double, lon: Double, t0: Long, t1: Long = t0) = TracePond.Pad(lat, lon, 0, 0, false, t0, t1, false, null)
+        val pads = listOf(
+            pad(50.0, 4.0, day0 + 8 * 3_600_000L), pad(50.5, 4.5, day0 + 20 * 3_600_000L),           // yesterday
+            pad(50.1, 4.1, day0 + 23 * 3_600_000L, day0 + 26 * 3_600_000L),                           // a stay into today counts as today
+            pad(50.2, 4.2, day0 + 30 * 3_600_000L), pad(50.3, 4.3, day0 + 33 * 3_600_000L),           // today
+        )
+        assertEquals(2..4, TracePond.latestDayRange(pads, zone))
+        val f = TracePond.frame(pads, 2..4, 300.0)!!
+        assertEquals(50.2, f[0], 1e-9); assertEquals(4.2, f[1], 1e-9); assertEquals(0.1, f[2], 1e-9); assertEquals(0.1, f[3], 1e-9)
+        // one pad only: the frame keeps the minimum width
+        val one = TracePond.frame(pads, 4..4, 300.0)!!
+        assertEquals(300.0 / 111_320.0 / 2, one[2], 1e-12)
+        assertTrue(TracePond.latestDayRange(emptyList(), zone).isEmpty()); assertEquals(null, TracePond.frame(pads, IntRange.EMPTY, 300.0))
+        // the geometry hands the screen the latest-day frame
+        val rows = listOf(feat(0, 0.0, "walking"), feat(1, 80.0, "walking"))
+        assertTrue(TraceGeometry.compute(TraceData(rows), TraceGeometry.Params(5.0, 4000, 8000, 300.0, p))!!.latestDay != null)
+    }
+
     private fun feat(tMin: Long, eastM: Double, mv: String?): String {
         val ts = java.time.Instant.ofEpochMilli(1_700_000_000_000L + tMin * min).toString()
         val lon = 4.0 + eastM / kx

@@ -35,6 +35,8 @@ object TraceGeometry {
         val design: TraceDesign.Params? = null,
         /** UI-A3b: most vertices of all the hop arcs together (the samples per arc shrink on long traces, down to a straight hop). */
         val arcVertexBudget: Int = 40_000,
+        /** UI-A3b-3A: the time zone of "the latest day" the screen opens on. */
+        val zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
     )
 
     class Result(
@@ -67,6 +69,8 @@ object TraceGeometry {
         val padRow: IntArray = IntArray(0),
         /** For each TraceData row, the index of its pad (-1 for an event or a row past the end). */
         val padOfRow: IntArray = IntArray(0),
+        /** UI-A3b-3A: camera frame of the latest day (centre lat, centre lon, half height, half width), null without pads. */
+        val latestDay: DoubleArray? = null,
     )
 
     /** Positions of a GeoJSON feature array in order; events (null geometry) are skipped. */
@@ -333,6 +337,7 @@ object TraceGeometry {
         return Result(
             seg.toString(), linesJson(simpleRuns), linesJson(detailRuns), cLat, cLon, latHalf, lonHalf, first.lat, first.lon,
             pts.size, simpleRuns.sumOf { it.size }, segCells.size, gapsOut, staysOut, padsOut, arcsOut, pads, padRow, padOfRow,
+            TracePond.frame(pads, TracePond.latestDayRange(pads, p.zone), p.minWidthM),
         )
     }
 }

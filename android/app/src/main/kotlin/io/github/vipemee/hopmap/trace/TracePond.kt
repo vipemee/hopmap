@@ -72,6 +72,36 @@ object TracePond {
         return out
     }
 
+    /**
+     * UI-A3b-3A (owner 2026-12-18): the pads of the LATEST DAY, the one My trace opens on: from the first pad of the local day
+     * ([zone]) of the newest pad up to the newest pad (a stay that began the day before and goes on into it counts as that
+     * day's). Empty when there is no pad.
+     */
+    fun latestDayRange(pads: List<Pad>, zone: java.time.ZoneId): IntRange {
+        if (pads.isEmpty()) return IntRange.EMPTY
+        fun day(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
+        val last = pads.size - 1
+        val d = day(pads[last].t1)
+        var k = last
+        while (k > 0 && day(pads[k - 1].t1) == d) k--
+        return k..last
+    }
+
+    /**
+     * Camera frame (centre lat, centre lon, half height, half width in degrees) of pads [r], never narrower than [minWidthM]
+     * (the trace minimum width setting); null for an empty range.
+     */
+    fun frame(pads: List<Pad>, r: IntRange, minWidthM: Double): DoubleArray? {
+        if (r.isEmpty()) return null
+        var minLat = Double.MAX_VALUE; var maxLat = -Double.MAX_VALUE
+        var minLon = Double.MAX_VALUE; var maxLon = -Double.MAX_VALUE
+        for (k in r) { val p = pads[k]; minLat = min(minLat, p.lat); maxLat = max(maxLat, p.lat); minLon = min(minLon, p.lon); maxLon = max(maxLon, p.lon) }
+        val cLat = (minLat + maxLat) / 2
+        val cLon = (minLon + maxLon) / 2
+        val span = minWidthM / 111_320.0
+        return doubleArrayOf(cLat, cLon, max((maxLat - minLat) / 2, span / 2), max((maxLon - minLon) / 2, span / 2 / cos(Math.toRadians(cLat)).coerceAtLeast(0.01)))
+    }
+
     /** For each point index, the index of its pad (every point belongs to exactly one pad). */
     fun padOfPoint(nPts: Int, pads: List<Pad>): IntArray {
         val out = IntArray(nPts) { -1 }
