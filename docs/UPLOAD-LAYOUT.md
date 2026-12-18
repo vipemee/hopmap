@@ -176,7 +176,7 @@ see `PAIRING-V2.md`), sealed with the `P` being forgotten. Content (JSON, may ca
 field; readers ignore unknown fields):
 `{ "v": 1, "kind": "hopmap-viewer-unpaired", "unpairedAt": "<ISO>" }`.
 
-**Phone, unpair** (in this order; each server step best effort and logged):
+**Phone, unpair** (in this order; the marker PUT and the base DELETE must succeed, else the unpair is reported as failed and `P` is kept; the other server steps are best effort and logged):
 1. PUT `viewer-unpaired.sealed` (plain PUT, replaces an older marker).
 2. DELETE `keystore.sealed.viewer`, the `viewer-delta/` folder (one DELETE of the folder),
    `days/`, `parking.sealed`, `status.sealed`, `watch.req` (`DAYS.md`, `WATCH-REQUEST.md`).

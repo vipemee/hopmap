@@ -2,6 +2,23 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## 0.1.0-beta36-dev1 (branch cr-fixes-main, not released; code review CR of 2026-12-17)
+
+### Fixes
+- **The trace can no longer be lost after one Keystore error (CR-B1).** When the stored key of the trace database could not be read at start, a new key was written over it and the whole trace became unreadable for good. Now the stored key is never replaced: the database is not opened and is retried at the next access; only a Keystore key that is certainly gone lets a new key be made, and the old one is kept aside. Nothing is uploaded from an unreadable store (the viewer copy is not replaced by an empty trace).
+- **"Delete all my trace" deletes the upload queue too (CR-B2).** The queued points were uploaded again after the deletion. The queue, the point held back by thinning, the acceptance and speed windows (last accepted coordinates) and the last status go with the trace.
+- **"Delete all my trace" on Murena, step by step (CR-B3).** One failed step (for example the history folder) no longer stops the others. What could not be deleted is remembered and retried at the next upload, and nothing else is uploaded before it is done. The history folder goes with one request.
+- **Unpair follows the contract (CR-B16, 3A).** Unpair writes a sealed "unpaired" marker for the desktop app, deletes the viewer copy and its delta files, and starts the viewer copy state from zero. "Delete all my trace" keeps the pairing: the desktop copy becomes an empty trace instead of disappearing, so the desktop app no longer forgets the phone. A new pairing starts a fresh base (also cures CR-B7: no day-long wait for deltas after a re-pairing). Contract: docs/UPLOAD-LAYOUT.md section 5.1.
+- **No ciphertext leaves when the MLS state was not saved (CR-B5).** A failed save of the encryption state was ignored, so a restart could reuse a key and nonce. Now the encryption fails instead (decryption stays tolerant).
+- **The low battery warning ends (CR-B4, second half).** It is cleared when the phone charges or is back at 20 % (Advanced setting), even if the "battery OK" broadcast was missed. (The shutdown half was fixed in beta36, F2.)
+- **One alarm per upload slot, not two (CR-B9).** The safety-net alarm set while a slot runs no longer fires again 1 second later.
+- **The alarm cycle is not put to sleep halfway (CR-B10).** A partial wake lock with a hard limit (Advanced setting, 120 s) keeps the CPU on until the cycle ends. New permission: WAKE_LOCK (normal permission, no prompt).
+
+### Security
+- **Plaintext exports are deleted (CR-S1).** The diagnostic backup (the whole trace in clear) and shared GPX files are deleted 10 minutes after the share (Advanced setting) at the next start or return to Settings, and at once by "Delete all my trace".
+
+Tests: CrB1DataKeyTest, CrB2WipeTest, CrB3ServerWipeTest, CrB4BatteryGaspTest, CrB5PersistTest, CrB9SlotAlarmTest, CrS1ExportFilesTest. Not seen on a device (deploy hold).
+
 ## 0.1.0-beta36 (vs 0.1.0-beta35)
 
 ### Fixes from the 17 December beta35 log (F1-F8, UI-A3)
