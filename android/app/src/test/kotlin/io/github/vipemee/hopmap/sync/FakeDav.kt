@@ -24,6 +24,9 @@ class FakeDav(val base: String = "https://dav.test/remote.php/dav/files/u/HopMap
     /** Forces a status for a PUT of a path, once per call (null = normal behaviour). */
     var forcePut: (String) -> Int? = { null }
 
+    /** CR-B3: forces a status for a DELETE of a path (null = normal behaviour). */
+    var forceDelete: (String) -> Int? = { null }
+
     /** F3: MKCOL answers 409 when the parent folder is missing (a real server does). */
     var strictMkcol = false
     private var etagCounter = 0
@@ -101,10 +104,13 @@ class FakeDav(val base: String = "https://dav.test/remote.php/dav/files/u/HopMap
         }
         "MKCOL" -> if (p.trimEnd('/') in folders) resp(req, 405) else if (strictMkcol && p.trimEnd('/').substringBeforeLast('/') !in folders) resp(req, 409) else { folders += p.trimEnd('/'); resp(req, 201) }
         "DELETE" -> {
-            val q = p.trimEnd('/')
-            files.keys.removeAll { it == q || it.startsWith("$q/") }
-            folders.removeAll { it == q || it.startsWith("$q/") }
-            resp(req, 204)
+            val forcedDel = forceDelete(p)
+            if (forcedDel != null) resp(req, forcedDel) else {
+                val q = p.trimEnd('/')
+                files.keys.removeAll { it == q || it.startsWith("$q/") }
+                folders.removeAll { it == q || it.startsWith("$q/") }
+                resp(req, 204)
+            }
         }
         "PROPFIND" -> {
             val q = p.trimEnd('/')

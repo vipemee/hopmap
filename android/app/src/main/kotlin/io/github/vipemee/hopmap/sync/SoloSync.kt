@@ -188,6 +188,7 @@ class SoloSync private constructor(
      */
     @Throws(Exception::class)
     fun publishPosition(context: Context, geojson: String, currentGeojson: String = geojson) {
+        requireNoPendingWipe(context) // CR-B3: a pending "Delete all my trace" goes first
 
         // Local cache of our own trace in plaintext: after an MLS state restore,
         // we can no longer decrypt our own blobs (transient sentKeys on the lib side).
@@ -326,6 +327,7 @@ class SoloSync private constructor(
      */
     @Throws(Exception::class)
     fun publishSlot(context: Context, pending: List<String>, current: String?, historyBackedOff: Boolean = false): Boolean {
+        requireNoPendingWipe(context) // CR-B3: a pending "Delete all my trace" goes first
         val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
         val bucket = SecureStore.loadPadBucketPosition(context)
         PublishSerializer.lock.lock()
@@ -394,6 +396,7 @@ class SoloSync private constructor(
      */
     @Throws(Exception::class)
     fun backupLocalTrace(context: Context): Int {
+        requireNoPendingWipe(context) // CR-B3: a pending "Delete all my trace" goes first
         val local = SecureStore.loadOwnTrace(context)
         // Grouped by the point's OWN UTC day, one batched append per day file (it used to be a
         // full publishPosition per point: GET+PUT of the whole day file each time — quadratic —
@@ -517,6 +520,8 @@ class SoloSync private constructor(
      * fresh pairing passphrase, leaving the phone's original keystore.sealed untouched.
      */
     fun publishSealedTraceAs(context: Context, passphrase: String, fileName: String, baseId: String? = null): String {
+        // CR-B1: an unreadable store gives an empty trace that must never replace a copy.
+        check(SecureStore.traceStoreAvailable(context)) { "trace storage unavailable: viewer copy not replaced" }
         // F9-3: ONLY the filtered trace leaves the phone (accepted points + the displayed current
         // position). The raw trace stays on the phone; the envelope has no "raw" key at all.
         val filtered = UploadEnvelope.filtered(
@@ -582,26 +587,66 @@ class SoloSync private constructor(
     }
 
     /**
-     * Deletes the ENTIRE server-side solo trace (user-initiated "delete all my trace"):
-     * pos.bin, keystore.sealed and the whole hist/ folder. The local cache is cleared
-     * separately by the caller (SecureStore.clearOwnTrace).
+     * CR-B3, 3A: deletes the server-side solo trace ("Delete all my trace", docs/UPLOAD-LAYOUT.md section 5.1) one step
+     * at a time: pos.bin, keystore.sealed, hist/, viewer-delta/, days/, parking.sealed, status, watch request, and the
+     * viewer copy replaced by an EMPTY base when paired (the pairing is kept). The steps that fail are stored as
+     * "server deletion pending" and retried by [finishPendingWipe]; returns them (empty = everything deleted). The local
+     * trace is cleared by the caller (SecureStore.clearOwnTrace), before this call.
      */
-    @Throws(Exception::class)
-    fun deleteAllServerSide() {
-        runCatching { dav.delete("$root/pos.bin", creds) }
-        runCatching { dav.delete("$root/keystore.sealed", creds) }
-        // The desktop app's copy is the same trace: it must go too.
-        runCatching { dav.delete("$root/${io.github.vipemee.hopmap.pairing.Pairing.VIEWER_SEALED_NAME}", creds) }
-        runCatching { dav.delete("$root/status.sealed", creds) } // F10
-        runCatching { dav.delete("$root/watch.req", creds) } // F6
-        for (e in try { dav.list("$root/hist", creds) } catch (nf: WebDavClient.NotFoundException) { emptyList() }) {
-            if (!e.isCollection) runCatching { dav.delete(e.href, creds) }
+    fun deleteAllServerSide(context: Context, steps: List<String> = ServerWipe.ALL_STEPS): List<String> {
+        val failed = ServerWipe.run(dav, root, creds, steps) { writeViewerBaseAfterWipe(context) }
+        SecureStore.saveServerWipePending(context, ServerWipe.encode(failed))
+        if (failed.isEmpty()) LogFile.log(TAG, "server-side solo trace deleted (${steps.size} step(s))")
+        else LogFile.log(TAG, "server-side deletion incomplete, retried at the next slot: ${failed.joinToString(",")}")
+        return failed
+    }
+
+    /**
+     * CR-B3: a deletion left pending by "Delete all my trace" goes through before anything else is uploaded.
+     * Returns true when nothing is pending any more.
+     */
+    fun finishPendingWipe(context: Context): Boolean {
+        val steps = ServerWipe.decode(SecureStore.loadServerWipePending(context))
+        if (steps.isEmpty()) return true
+        LogFile.log(TAG, "retrying the pending server deletion: ${steps.joinToString(",")}")
+        return deleteAllServerSide(context, steps).isEmpty()
+    }
+
+    private fun requireNoPendingWipe(context: Context) {
+        if (!finishPendingWipe(context)) throw java.io.IOException("server deletion still pending: nothing uploaded")
+    }
+
+    /** 3A: after "Delete all my trace", the viewer copy is an EMPTY base (still paired), or deleted (not paired). */
+    private fun writeViewerBaseAfterWipe(context: Context) {
+        val viewerName = io.github.vipemee.hopmap.pairing.Pairing.VIEWER_SEALED_NAME
+        val passphrase = SecureStore.loadViewerPassphrase(context)
+        if (passphrase == null) {
+            dav.delete("$root/$viewerName", creds)
+            return
         }
-        runCatching { dav.delete("$root/hist", creds) }
-        runCatching { dav.delete("$root/$VIEWER_DELTA_FOLDER", creds) }
-        runCatching { dav.delete("$root/${DaysUpload.DAYS_FOLDER}", creds) } // FX-D
-        runCatching { dav.delete("$root/${DaysUpload.PARKING_FILE}", creds) }
-        LogFile.log(TAG, "server-side solo trace fully deleted (pos.bin, keystore.sealed[.viewer], hist/)")
+        val now = System.currentTimeMillis()
+        val baseId = if (SecureStore.loadViewerDeltaEnabled(context)) now.toString() else null
+        val envelope = UploadEnvelope.base(JSONArray(), GroupRepository.isoNow(), baseId)
+        val sealed = io.github.vipemee.hopmap.mls.SealedKey.seal(io.github.vipemee.hopmap.util.Padding.padJson(envelope.toString(), SecureStore.loadPadBucketTrace(context)).toByteArray(Charsets.UTF_8), passphrase)
+        dav.put("$root/$viewerName", sealed, creds)
+        io.github.vipemee.hopmap.pairing.Pairing.resetViewerCopyState(context, baseIdMs = baseId?.toLong() ?: 0L, baseWrittenAtMs = now)
+        LogFile.log(TAG, "$viewerName replaced by an empty base (still paired)")
+    }
+
+    /** 3A: the sealed unpair marker (docs/UPLOAD-LAYOUT.md section 5.1), sealed with the passphrase being forgotten. */
+    @Throws(Exception::class)
+    fun publishUnpairMarker(context: Context, passphrase: String) {
+        val json = ViewerUnpairMarker.envelope(GroupRepository.isoNow()).toString()
+        val sealed = io.github.vipemee.hopmap.mls.SealedKey.seal(json.toByteArray(Charsets.UTF_8), passphrase)
+        dav.put("$root/${ViewerUnpairMarker.FILE}", sealed, creds)
+        LogFile.log(TAG, "${ViewerUnpairMarker.FILE} written (${sealed.size} bytes)")
+    }
+
+    /** Deletes one folder of the solo folder with one DELETE (404 = already gone). */
+    @Throws(Exception::class)
+    fun deleteFolder(name: String) {
+        require(!name.contains('/') && name.isNotBlank()) { "folder name only" }
+        dav.delete("$root/$name", creds)
     }
 
     /** Deletes one file of the solo folder (404 = already gone). */

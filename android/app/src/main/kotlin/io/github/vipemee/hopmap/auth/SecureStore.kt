@@ -216,16 +216,17 @@ object SecureStore {
     }
 
     private const val KEY_MLS_STATE_PREFIX = "mls_state_"
-
-    /** A0-5: MLS state of ONE group (several groups each keep their own state). */
+    /** A0-5: MLS state of ONE group (several groups each keep their own state). CR-B5: throws when it is not on disk. */
     fun saveMlsStateFor(context: Context, groupId: String, state: ByteArray) {
-        try {
+        val ok = try {
             prefs(context).edit()
                 .putString(KEY_MLS_STATE_PREFIX + groupId.lowercase(), Base64.encodeToString(state, Base64.NO_WRAP))
                 .commit() // synchronous: the epoch secrets must be on disk before we act on them
         } catch (e: Exception) {
             Log.e(TAG, "Failed to store a group MLS state", e)
+            throw IllegalStateException("group MLS state not stored", e)
         }
+        check(ok) { "group MLS state not stored (commit failed)" }
     }
 
     fun loadMlsStateFor(context: Context, groupId: String): ByteArray? = try {
@@ -269,15 +270,17 @@ object SecureStore {
         }
     }
 
-    /** Solo-mode MLS state (single-member group), base64-encoded. */
+    /** Solo-mode MLS state (single-member group), base64-encoded. CR-B5: throws when it is not on disk (the result must not be used). */
     fun saveSoloMlsState(context: Context, state: ByteArray) {
-        try {
+        val ok = try {
             prefs(context).edit()
                 .putString(KEY_SOLO_MLS_STATE, Base64.encodeToString(state, Base64.NO_WRAP))
                 .commit() // synchronous: the epoch secrets must be on disk before we act on them
         } catch (e: Exception) {
             Log.e(TAG, "Failed to store the solo MLS state encrypted", e)
+            throw IllegalStateException("solo MLS state not stored", e)
         }
+        check(ok) { "solo MLS state not stored (commit failed)" }
     }
 
     fun loadSoloMlsState(context: Context): ByteArray? {
@@ -557,6 +560,13 @@ object SecureStore {
         }
     }
 
+    /**
+     * CR-B1: false while the trace database cannot be opened (its data key cannot be unwrapped now). Then [loadOwnTrace]
+     * returns an empty trace that is NOT the real one: nothing built from it may be uploaded (it would replace the copies).
+     */
+    fun traceStoreAvailable(context: Context): Boolean =
+        try { store(context).writableDatabase; true } catch (e: Exception) { false }
+
     /** Local FILTERED trace (GeoJSON JSONArray) — the one displayed on the map. */
     fun loadOwnTrace(context: Context): JSONArray =
         try { store(context).loadTrace(io.github.vipemee.hopmap.store.TraceStore.KIND_FILTERED) } catch (e: Exception) { JSONArray() }
@@ -618,10 +628,14 @@ object SecureStore {
     fun clearOwnTrace(context: Context) {
         try {
             putBoolPref(context, "days_upload_dirty", true) // FX-D: the remote days and parking files go at the next slot
-            store(context).clearTraces() // also the day summaries, the daily steps and the places (D1-3)
-            prefs(context).edit().remove(KEY_OWN_LAST_POSITION).apply()
-            // D4: GPX files shared from the Days screens hold coordinates: they go with the trace.
-            java.io.File(context.cacheDir, "exports").listFiles { f -> f.name.endsWith(".gpx") }?.forEach { it.delete() }
+            store(context).clearTraces() // also the day summaries, the daily steps, the places and the upload queue (D1-3, CR-B2)
+            // CR-B2: every stored value that holds an own position: the held-back thinning point, the
+            // acceptance gate and implied-speed windows (last accepted coordinates), the last status.
+            val e = prefs(context).edit()
+            io.github.vipemee.hopmap.store.OwnTraceWipe.PREF_KEYS.forEach { e.remove(it) }
+            e.commit()
+            // D4 GPX and CR-S1 backup files hold coordinates: they go with the trace.
+            io.github.vipemee.hopmap.util.ExportFiles.deleteAll(java.io.File(context.cacheDir, "exports"))
         } catch (e: Exception) {
             Log.e(TAG, "Failed to clear local trace", e)
         }
@@ -785,6 +799,12 @@ object SecureStore {
     fun saveViewerCoveredIso(context: Context, iso: String) { try { prefs(context).edit().putString("viewer_covered_iso", iso).apply() } catch (e: Exception) { Log.e(TAG, "viewer covered", e) } }
     fun loadViewerLastUploadAt(context: Context): Long = getLongPref(context, "viewer_last_upload_at", 0L)
     fun saveViewerLastUploadAt(context: Context, ts: Long) = putLongPref(context, "viewer_last_upload_at", ts)
+
+    /** CR-B3: steps of a "Delete all my trace" still to do on the server (see sync/ServerWipe), "" = none. Written synchronously. */
+    fun loadServerWipePending(context: Context): String = try { prefs(context).getString("server_wipe_pending", "") ?: "" } catch (e: Exception) { "" }
+    fun saveServerWipePending(context: Context, steps: String) {
+        try { prefs(context).edit().putString("server_wipe_pending", steps).commit() } catch (e: Exception) { Log.e(TAG, "server wipe pending", e) }
+    }
     fun loadViewerDeltaMinIntervalMs(context: Context): Long = getLongPref(context, "viewer_delta_min_interval_ms", 15 * 60_000L)
 
     fun saveFixedUploadIntervalMs(context: Context, ms: Long) {
@@ -1495,6 +1515,8 @@ object SecureStore {
     }
 
     fun loadAdvFloat(context: Context, key: String, def: Float): Float = getFloatPref(context, key, def)
+    /** CR-S1: how long a shared export file (plaintext backup, GPX) stays in cache/exports. */
+    fun loadExportKeepMs(context: Context): Long = MvSettings.ms(context, MvSettings.EXPORT_KEEP_S)
     fun saveAdvFloat(context: Context, key: String, v: Float) = putFloatPref(context, key, v)
 
     private fun getFloatPref(context: Context, key: String, def: Float): Float =

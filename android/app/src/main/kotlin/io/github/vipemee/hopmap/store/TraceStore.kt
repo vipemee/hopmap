@@ -186,14 +186,50 @@ class TraceStore private constructor(context: Context, dbName: String = DB_NAME)
         if (dataKeyHolder != null || db.isReadOnly) return
         val existing = db.query("meta", arrayOf("v"), "k = ?", arrayOf("dk"), null, null, null)
             .use { c -> if (c.moveToNext()) c.getBlob(0) else null }
-        val raw = existing?.let { ksDecryptBytes(it) }
-        dataKeyHolder = if (raw != null && raw.size == 32) {
-            javax.crypto.spec.SecretKeySpec(raw, "AES")
-        } else {
-            val fresh = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
-            db.insertWithOnConflict("meta", null, ContentValues().apply { put("k", "dk"); put("v", ksEncryptBytes(fresh)) }, SQLiteDatabase.CONFLICT_REPLACE)
-            javax.crypto.spec.SecretKeySpec(fresh, "AES")
+        // CR-B1: ask whether the wrapping key exists BEFORE touching encKey (its getter creates a missing key).
+        val wrappingPresent = if (existing == null) null else runCatching { keyStore.containsAlias(ENC_KEY_ALIAS) }.getOrNull()
+        var unwrapError: Throwable? = null
+        val raw = if (existing == null || wrappingPresent == false) null else ksDecryptBytesOrError(existing).let { (k, e) -> unwrapError = e; k }
+        when (DataKeyPolicy.decide(existing != null, raw, wrappingPresent)) {
+            DataKeyPolicy.Decision.USE -> dataKeyHolder = javax.crypto.spec.SecretKeySpec(raw!!, "AES")
+            DataKeyPolicy.Decision.CREATE -> dataKeyHolder = createDataKey(db)
+            DataKeyPolicy.Decision.RETIRE_AND_CREATE -> {
+                // The Keystore key is gone: nothing can unwrap the old data key any more. Keep its row for diagnostics.
+                val name = DataKeyPolicy.retiredName(System.currentTimeMillis())
+                db.beginTransaction()
+                val key = try {
+                    db.insertWithOnConflict("meta", null, ContentValues().apply { put("k", name); put("v", existing) }, SQLiteDatabase.CONFLICT_ABORT)
+                        .also { if (it == -1L) throw TraceKeyUnavailableException("could not keep the old trace storage key") }
+                    db.delete("meta", "k = ?", arrayOf("dk"))
+                    createDataKey(db).also { db.setTransactionSuccessful() }
+                } finally {
+                    db.endTransaction()
+                }
+                io.github.vipemee.hopmap.util.LogFile.log(TAG, "trace data key: its Keystore key is gone, old wrapped key kept as $name, new key created (older rows are unreadable)")
+                dataKeyHolder = key
+            }
+            DataKeyPolicy.Decision.FAIL -> {
+                val why = unwrapError?.let { it.javaClass.simpleName } ?: "wrong key size"
+                io.github.vipemee.hopmap.util.LogFile.log(TAG, "trace data key cannot be unwrapped now ($why, keystore key present=$wrappingPresent): store NOT opened, stored key kept, retried at the next access")
+                throw TraceKeyUnavailableException("The trace storage key cannot be read now ($why); nothing was changed, it is retried later")
+            }
         }
+    }
+
+    private fun createDataKey(db: SQLiteDatabase): SecretKey {
+        val fresh = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+        // CR-B1: CONFLICT_ABORT, never REPLACE: a stored key is never overwritten.
+        val id = db.insertWithOnConflict("meta", null, ContentValues().apply { put("k", "dk"); put("v", ksEncryptBytes(fresh)) }, SQLiteDatabase.CONFLICT_ABORT)
+        if (id == -1L) throw TraceKeyUnavailableException("A trace storage key already exists; not replaced")
+        return javax.crypto.spec.SecretKeySpec(fresh, "AES")
+    }
+
+    private fun ksDecryptBytesOrError(blob: ByteArray): Pair<ByteArray?, Throwable?> = try {
+        val c = Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(Cipher.DECRYPT_MODE, encKey, GCMParameterSpec(128, blob, 0, 12))
+        c.doFinal(blob, 12, blob.size - 12) to null
+    } catch (e: Exception) {
+        null to e
     }
 
     private fun ksEncryptBytes(plain: ByteArray): ByteArray {
@@ -201,12 +237,6 @@ class TraceStore private constructor(context: Context, dbName: String = DB_NAME)
         c.init(Cipher.ENCRYPT_MODE, encKey)
         return c.iv + c.doFinal(plain)
     }
-
-    private fun ksDecryptBytes(blob: ByteArray): ByteArray? = runCatching {
-        val c = Cipher.getInstance("AES/GCM/NoPadding")
-        c.init(Cipher.DECRYPT_MODE, encKey, GCMParameterSpec(128, blob, 0, 12))
-        c.doFinal(blob, 12, blob.size - 12)
-    }.getOrNull()
 
     private val rng = java.security.SecureRandom()
 
@@ -456,12 +486,9 @@ class TraceStore private constructor(context: Context, dbName: String = DB_NAME)
         val db = writableDatabase
         db.beginTransaction()
         try {
-            db.delete("trace", null, null)
-            // D1-3: "Delete all my trace" also deletes the day summaries, the steps and the place table.
-            db.delete("days", null, null)
-            db.delete("daysteps", null, null)
-            db.delete("places", null, null)
-            db.delete("parking", null, null) // D5: the parked-car records hold coordinates
+            // D1-3: "Delete all my trace" also deletes the day summaries, the steps and the place table;
+            // D5 the parked-car records; CR-B2 the upload queue (else the deleted points are uploaded again).
+            for (t in OwnTraceWipe.TABLES) db.delete(t, null, null)
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()

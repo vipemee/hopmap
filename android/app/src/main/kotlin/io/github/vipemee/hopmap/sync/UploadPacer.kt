@@ -63,6 +63,13 @@ object UploadPacer {
     /** The first slot boundary strictly after [nowMs]: slots are aligned on multiples of [intervalMs]. */
     fun nextSlotAfter(nowMs: Long, intervalMs: Long): Long = UploadSchedule.nextSlotAfter(nowMs, intervalMs)
 
+    /**
+     * CR-B9: the slot time the alarm aims at. While the caller runs a due slot ([slotRunning]), a stored slot time that is
+     * already due would ask an alarm 1 s later (an extra wake-up per slot, while-idle quota in Doze): the next boundary is used.
+     */
+    fun alarmSlotTime(storedSlotMs: Long, nowMs: Long, intervalMs: Long, slotRunning: Boolean): Long =
+        if (slotRunning && storedSlotMs <= nowMs) nextSlotAfter(nowMs, intervalMs) else storedSlotMs
+
     /** Time of the next slot (stored; initialised or repaired if missing or too far ahead). */
     fun nextSlot(context: Context, nowMs: Long = System.currentTimeMillis()): Long {
         val interval = intervalMs(context, nowMs)
@@ -111,6 +118,17 @@ object UploadPacer {
                 } catch (e: Exception) {
                     LogFile.log(TAG, "group slot error: ${LogFile.brief(e)}")
                     NetBackoff.noteFailure(context, e, now)
+                }
+            }
+            // CR-B3: a "Delete all my trace" whose server part failed is retried first, whatever else is due.
+            if (account != null && ServerWipe.decode(SecureStore.loadServerWipePending(context)).isNotEmpty()) {
+                try {
+                    val dav = WebDavClient()
+                    val base = dav.findAccountBase(account.server, DavCredentials.Account(account.loginName, account.appPassword))
+                    SoloSync.prepare(context, dav, account, base, SecureStore.getOrCreateMemberId(context)).finishPendingWipe(context)
+                } catch (e: Exception) {
+                    if (UploadFailure.isCancellation(e)) throw e
+                    LogFile.log(TAG, "pending server deletion not retried: ${LogFile.brief(e)}")
                 }
             }
             if (account != null && UploadSchedule.soloDue(now, SecureStore.loadLastSoloUploadTs(context), soloIntervalMs(context, now))) {

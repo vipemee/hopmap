@@ -546,26 +546,33 @@ class SettingsActivity : AppCompatActivity() {
                 // leaves the screen: NonCancellable; the UI update is skipped once destroyed.
                 TaskProgress(this, uiScope).run(R.string.progress_delete, work = { withContext(kotlinx.coroutines.NonCancellable) {
                     var serverNote = ""
+                    val ctx = this@SettingsActivity
+                    // Same lock as the uploads: no slot sends the queue while it is being deleted.
+                    io.github.vipemee.hopmap.sync.PublishSerializer.lock.lock()
                     try {
-                        val account = SecureStore.loadAccount(this@SettingsActivity)
+                        val account = SecureStore.loadAccount(ctx)
+                        // CR-B3: the server deletion is recorded as pending FIRST (survives a crash or a network loss), then
+                        // the phone is wiped (queue included, CR-B2), then the server steps run; what fails is retried by the slot.
+                        if (account != null) SecureStore.saveServerWipePending(ctx, io.github.vipemee.hopmap.sync.ServerWipe.encode(io.github.vipemee.hopmap.sync.ServerWipe.ALL_STEPS))
+                        SecureStore.clearOwnTrace(ctx)
                         if (account != null) {
-                            val dav = io.github.vipemee.hopmap.webdav.WebDavClient()
-                            val base = dav.findAccountBase(
-                                account.server,
-                                io.github.vipemee.hopmap.webdav.DavCredentials.Account(account.loginName, account.appPassword),
-                            )
-                            SoloSync.prepare(
-                                this@SettingsActivity, dav, account, base,
-                                SecureStore.getOrCreateMemberId(this@SettingsActivity),
-                            ).deleteAllServerSide()
-                            SecureStore.saveHistLegacyChecked(this@SettingsActivity, false) // F3: hist/ is gone, the next upload re-checks and recreates it
-                            serverNote = " (+ Murena backup)"
+                            SecureStore.saveHistLegacyChecked(ctx, false) // F3: hist/ is gone, the next upload re-checks and recreates it
+                            try {
+                                val dav = io.github.vipemee.hopmap.webdav.WebDavClient()
+                                val base = dav.findAccountBase(
+                                    account.server,
+                                    io.github.vipemee.hopmap.webdav.DavCredentials.Account(account.loginName, account.appPassword),
+                                )
+                                val failed = SoloSync.prepare(ctx, dav, account, base, SecureStore.getOrCreateMemberId(ctx)).deleteAllServerSide(ctx)
+                                serverNote = if (failed.isEmpty()) getString(R.string.delete_all_trace_server_done) else getString(R.string.delete_all_trace_server_pending)
+                            } catch (e: Exception) {
+                                LogFile.log(TAG, "deleteAllServerSide error: ${LogFile.brief(e)}")
+                                serverNote = getString(R.string.delete_all_trace_server_pending)
+                            }
                         }
-                    } catch (e: Exception) {
-                        LogFile.log(TAG, "deleteAllServerSide error: ${e.message}")
-                        serverNote = " (Murena backup deletion failed: ${e.message})"
+                    } finally {
+                        io.github.vipemee.hopmap.sync.PublishSerializer.lock.unlock()
                     }
-                    SecureStore.clearOwnTrace(this@SettingsActivity)
                     serverNote
                 } }, onDone = { serverNote ->
                     if (!isDestroyed) {
@@ -586,6 +593,11 @@ class SettingsActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refreshStepsRow() // the owner may have changed it in the system settings page
+        // CR-S1: back from the share sheet: an export older than the keep time (Advanced) is deleted.
+        val exportsDir = java.io.File(cacheDir, "exports")
+        uiScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { io.github.vipemee.hopmap.util.ExportFiles.deleteOlderThan(exportsDir, System.currentTimeMillis(), SecureStore.loadExportKeepMs(applicationContext)) }
+        }
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {

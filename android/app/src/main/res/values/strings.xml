@@ -151,6 +151,9 @@
     <string name="set_trace_gap_dist">Trace screen: ...unless it is shorter than this (m)</string>
     <string name="set_trace_stay_rmin">Trace screen: a stay radius is at least (m)</string>
     <string name="set_trace_stay_rmax">Trace screen: a stay radius is at most (m)</string>
+    <string name="set_export_keep">Shared exports (backup, GPX) are deleted from the phone after (s)</string>
+    <string name="set_gasp_battery_ok">Status: the low battery warning ends at this battery level or when charging (%)</string>
+    <string name="set_cycle_wakelock">Alarm cycle: keep the CPU awake at most (s)</string>
     <string name="set_mv_gnss_gps_only">The continuous GPS in a vehicle asks for the GPS provider only, not the fused one (1 = on, 0 = old behaviour)</string>
     <string name="set_mv_nofix_interval">Time between cycles while there is no GPS signal (s)</string>
     <string name="set_parking_median">Parking: drive median speed at least (km/h, 0 = off)</string>
@@ -363,6 +366,8 @@
     <string name="export_backup_failed">Backup export failed, see the diagnostic log.</string>
     <string name="delete_all_trace_confirm">Delete ALL your recorded positions, your day summaries (trips, stays, steps and the place names), the parking mark, and the GPX files you exported from the app — on this device AND in your Murena backup (HopMap/solo/)? This cannot be undone.\n\nNote: Murena (Nextcloud) keeps deleted files in its Trash and older copies in file Versions for a while. They stay encrypted, but to remove them now, empty the Trash and delete the versions of the HopMap folder on murena.io.</string>
     <string name="delete_all_trace_done">All trace and day summaries deleted (local + Murena backup). Remember to empty the Trash on murena.io to remove the encrypted copies Nextcloud keeps.</string>
+    <string name="delete_all_trace_server_done">" (+ Murena backup)"</string>
+    <string name="delete_all_trace_server_pending">" (Murena backup: not everything could be deleted now, HopMap retries at the next upload and sends nothing before it is done)"</string>
     <string name="section_general">General</string>
     <string name="history_depth">Position history kept</string>
     <string name="history_depth_summary">Older positions are deleted from the server (WebDAV).</string>
