@@ -31,8 +31,18 @@ object TraceFields {
         return if (e < 0) null else json.substring(st, e)
     }
 
+    /** UI-A3b: the stored `movement` word (walking, vehicle, stopped), or null; only short plain words are taken. */
+    fun movement(json: String): String? {
+        val k = "\"movement\":\""
+        val i = json.indexOf(k)
+        if (i < 0) return null
+        val s = i + k.length
+        val e = json.indexOf('"', s)
+        return if (e < 0 || e - s > 16) null else json.substring(s, e).ifEmpty { null }
+    }
+
     /** Position and accuracy of a point feature; null for events (null geometry) and unreadable text. */
-    fun position(json: String): TraceGeometry.P? {
+    fun position(json: String, row: Int = -1): TraceGeometry.P? {
         if (json.contains("\"geometry\":null")) return null
         val k = "\"coordinates\":["
         val i = json.indexOf(k)
@@ -46,7 +56,7 @@ object TraceFields {
         val lat = json.substring(comma + 1, end).toDoubleOrNull() ?: return null
         val t = timestamp(json)?.let { io.github.vipemee.hopmap.days.FixParser.parseTime(it) } ?: 0L
         val until = replacedTimestamp(json)?.let { io.github.vipemee.hopmap.days.FixParser.parseTime(it) } ?: t
-        return TraceGeometry.P(lat, lon, number(json, "\"accuracy_m\":") ?: 50.0, t, maxOf(t, until))
+        return TraceGeometry.P(lat, lon, number(json, "\"accuracy_m\":") ?: 50.0, t, maxOf(t, until), row, movement(json))
     }
 
     private fun number(json: String, key: String): Double? {

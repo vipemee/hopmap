@@ -59,9 +59,16 @@ class TraceDesignTest {
 }
 
 class TraceHopTest {
-    @Test fun `left third is previous, right third is next, the middle is the map`() {
-        assertEquals(-1, TraceHop.zone(100f, 1080f)); assertEquals(0, TraceHop.zone(540f, 1080f)); assertEquals(1, TraceHop.zone(1000f, 1080f))
-        assertEquals(0, TraceHop.zone(360f, 1080f)); assertEquals(0, TraceHop.zone(720f, 1080f))
+    @Test fun `with thirds the left third is previous, the right third is next, the middle is nothing`() {
+        val t = 1f / 3f
+        assertEquals(-1, TraceHop.zone(100f, 1080f, t)); assertEquals(0, TraceHop.zone(540f, 1080f, t)); assertEquals(1, TraceHop.zone(1000f, 1080f, t))
+        assertEquals(0, TraceHop.zone(400f, 1080f, t)); assertEquals(0, TraceHop.zone(700f, 1080f, t))
+    }
+
+    @Test fun `UI-A3b default halves the whole map is left or right`() {
+        assertEquals(-1, TraceHop.zone(0f, 1080f)); assertEquals(-1, TraceHop.zone(539f, 1080f))
+        assertEquals(1, TraceHop.zone(540f, 1080f)); assertEquals(1, TraceHop.zone(1079f, 1080f))
+        assertEquals(0, TraceHop.zone(10f, 0f))
     }
 
     @Test fun `hops stay inside the trace`() {
