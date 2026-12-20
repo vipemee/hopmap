@@ -61,37 +61,8 @@ class HopMapApp : Application() {
         // App context for the HTTP clients, so their timeouts are user settings (AGENTS.md rule).
         io.github.vipemee.hopmap.auth.MurenaClient.appContext = this
         io.github.vipemee.hopmap.webdav.WebDavClient.appContext = this
-        // Main-thread watchdog: if the UI looper is blocked > 5 s (the ANR threshold), dump
-        // the main thread's stack to hopmap.log — release builds have no StrictMode, so this
-        // is how an "App not responding" leaves its culprit in the exportable log.
-        // The main looper only bumps a tick; a BACKGROUND thread checks it and samples the main
-        // stack WHILE it is blocked (a check run on the main looper itself only ever saw the
-        // stack after the block was over, i.e. its own frame).
-        run {
-            val mainThread = Looper.getMainLooper().thread
-            val handler = android.os.Handler(Looper.getMainLooper())
-            val lastTick = java.util.concurrent.atomic.AtomicLong(android.os.SystemClock.uptimeMillis())
-            handler.post(object : Runnable {
-                override fun run() {
-                    lastTick.set(android.os.SystemClock.uptimeMillis())
-                    handler.postDelayed(this, 1000)
-                }
-            })
-            Thread({
-                var reported = 0L
-                val thresholdMs = SecureStore.loadWatchdogBlockMs(this) // read here, off the main thread
-                while (true) {
-                    try { Thread.sleep(1000) } catch (_: InterruptedException) { return@Thread }
-                    val tick = lastTick.get()
-                    val blockedMs = android.os.SystemClock.uptimeMillis() - tick
-                    if (blockedMs > thresholdMs && tick != reported) {
-                        reported = tick
-                        val frames = mainThread.stackTrace.take(16).joinToString(" <- ") { it.toString() }
-                        LogFile.log("Watchdog", "main thread blocked ${blockedMs} ms: $frames")
-                    }
-                }
-            }, "main-watchdog").apply { isDaemon = true }.start()
-        }
+        // Main-thread watchdog (CR-I4): only while an activity is visible, or always in debug builds.
+        io.github.vipemee.hopmap.util.MainWatchdog.install(this, BuildConfig.DEBUG)
         // SecureStore = EncryptedSharedPreferences = Android Keystore disk I/O: NEVER on the
         // main thread (startup ANR — see hopmap.log StrictMode DiskRead/DiskWrite bursts at
         // process start). MLS engine restore + sync alarm therefore run on a background thread;
