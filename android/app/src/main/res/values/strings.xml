@@ -188,6 +188,16 @@
     <string name="sharing_toggle_stop">Stop location recording</string>
     <string name="sharing_started_msg">📍 Location recording ON: your position is recorded locally at the configured frequency, backed up to Murena if signed in, and shared with the group if one is active.</string>
     <string name="sharing_stopped_msg">📍 Location recording OFF: recording and sharing stopped.</string>
+    <string name="recording_off_banner">Recording is OFF since %1$s. Tap to turn on.</string>
+    <string name="recording_off_unknown_since">an earlier time</string>
+    <string name="recording_off_refresh_msg">Recording is off: this refresh shows a position but nothing is recorded.</string>
+    <string name="recording_stop_confirm_title">Stop recording?</string>
+    <string name="recording_stop_confirm_msg">Your moves will not be recorded or shared until you turn recording on again.</string>
+    <string name="recording_stop_confirm_yes">Stop recording</string>
+    <string name="recording_stop_confirm_no">Keep recording</string>
+    <string name="recording_reminder_channel">Recording reminder</string>
+    <string name="recording_reminder_title">HopMap recording is off</string>
+    <string name="recording_reminder_text">Your moves are not being recorded. Tap to open the map and turn recording on.</string>
     <string name="no_group_title">No group configured</string>
     <string name="no_group_hint">Sign in to Murena or join a group with an invite link.</string>
     <string name="no_positions">No positions yet</string>

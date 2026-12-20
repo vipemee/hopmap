@@ -31,6 +31,23 @@
         android:textSize="15sp"
         android:visibility="gone" />
 
+    <!-- BF1-1: persistent warning while recording is off; tap = turn on. -->
+    <TextView
+        android:id="@+id/tvRecordingOff"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginHorizontal="24dp"
+        android:layout_marginTop="96dp"
+        android:background="@drawable/status_chip_background"
+        android:gravity="center"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="8dp"
+        android:textColor="#B00020"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
     <!-- F10: why the position is (not) updated, in plain words; F6: the watch banner. -->
     <TextView
         android:id="@+id/tvStatusLine"

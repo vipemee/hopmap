@@ -373,6 +373,13 @@ object SecureStore {
         }
     }
 
+    /** BF1: epoch ms when recording was switched off (0 = recording is on or was never switched off). */
+    fun loadRecordingOffSince(context: Context): Long = getLongPref(context, "recording_off_since", 0L)
+    fun saveRecordingOffSince(context: Context, ms: Long) = putLongPref(context, "recording_off_since", ms)
+
+    /** BF1-4 (setting): hours of "recording off" before a reminder notification; 0 = no reminder (default, owner decision pending). */
+    fun loadRecordingReminderHours(context: Context): Int = getLongPref(context, "recording_reminder_hours", 0L).toInt()
+
     fun loadSharingActive(context: Context): Boolean {
         return try {
             prefs(context).getBoolean(KEY_SHARING_ACTIVE, false)

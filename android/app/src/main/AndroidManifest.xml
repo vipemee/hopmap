@@ -117,6 +117,10 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+        <!-- BF1-4: reminder after N hours with recording off (N is a setting, 0 = off). -->
+        <receiver
+            android:name=".location.RecordingReminderReceiver"
+            android:exported="false" />
         <!-- Receiver for the periodic background sync alarm (AlarmManager, ~15 min). -->
         <receiver
             android:name=".sync.SyncReceiver"

@@ -30,6 +30,8 @@ import io.github.vipemee.hopmap.R
 import io.github.vipemee.hopmap.auth.SecureStore
 import io.github.vipemee.hopmap.databinding.ActivityMapBinding
 import io.github.vipemee.hopmap.location.LocationForegroundService
+import io.github.vipemee.hopmap.location.RecordingControl
+import io.github.vipemee.hopmap.location.RecordingPolicy
 import io.github.vipemee.hopmap.mls.InviteLink
 import io.github.vipemee.hopmap.mls.JoinPendingException
 import io.github.vipemee.hopmap.mls.MlsEngineUnavailableException
@@ -223,6 +225,7 @@ class MapActivity : AppCompatActivity() {
         // Two separate mode buttons: live position (refresh + focus) and trace.
         binding.fabFocus.setOnClickListener { showLive() }
         binding.fabTrace.setOnClickListener { showTrace() } // UI-A3b: My trace one tap away on the map (it was only in Journal > Trace)
+        binding.tvRecordingOff.setOnClickListener { toggleSharing() }
         binding.fabPhones.setOnClickListener { showPhonesPanel() }
         JournalBar.bind(this, binding.bottomBar, R.id.nav_map)
         binding.btnFindMoment.setOnClickListener { findMoment() }
@@ -274,6 +277,7 @@ class MapActivity : AppCompatActivity() {
                     }
                 }
                 if (autoStartSolo && hasAccount && !hasSession && !sharing) {
+                    pendingStartCause = RecordingPolicy.CAUSE_AUTO_START
                     toggleSharing()
                 }
                 // Guided tour, shown once.
@@ -538,8 +542,8 @@ class MapActivity : AppCompatActivity() {
                     // SecureStore = Keystore disk I/O: never on the main thread (ANR).
                     uiScope.launch(Dispatchers.IO) {
                         try {
-                            SecureStore.saveSharingActive(this@MapActivity, true)
-                            SecureStore.logEvent(this@MapActivity, "recording_on")
+                            RecordingControl.setActive(this@MapActivity, true, pendingStartCause)
+                            pendingStartCause = RecordingPolicy.CAUSE_BUTTON
                             SyncScheduler.enqueue(this@MapActivity) // movement-based interval from the settings while sharing is active
                         } catch (e: Exception) {
                             LogFile.log(TAG, "post-grant IO failed: ${e.stackTraceToString()}")
@@ -575,9 +579,27 @@ class MapActivity : AppCompatActivity() {
             sharingActive = false
             // SecureStore = Keystore disk I/O: never on the main thread (ANR).
             uiScope.launch(Dispatchers.IO) {
+    private var pendingStartCause = RecordingPolicy.CAUSE_BUTTON
+
+    /**
+     * Round button / banner. BF1-2: switching recording OFF asks for confirmation first
+     * (provisional wording, owner question bf-q1 in checklist.md).
+     */
                 try {
-                    SecureStore.saveSharingActive(this@MapActivity, false)
-                    SecureStore.logEvent(this@MapActivity, "recording_off")
+                    RecordingControl.setActive(this@MapActivity, false, cause)
+        if (sharingActive) {
+            androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(R.string.recording_stop_confirm_title)
+                .setMessage(R.string.recording_stop_confirm_msg)
+                .setPositiveButton(R.string.recording_stop_confirm_yes) { _, _ -> stopSharing(RecordingPolicy.CAUSE_BUTTON) }
+                .setNegativeButton(R.string.recording_stop_confirm_no, null)
+                .show()
+            return
+        }
+        startSharing()
+    }
+
+    private fun stopSharing(cause: String) {
                     SyncScheduler.enqueue(this@MapActivity) // sharing off: cancels the background alarm
                 } catch (e: Exception) {
                     LogFile.log(TAG, "stop-sharing IO failed: ${e.stackTraceToString()}")
@@ -599,7 +621,6 @@ class MapActivity : AppCompatActivity() {
             }
             updateShareUi()
             Toast.makeText(this, R.string.sharing_stopped_msg, Toast.LENGTH_LONG).show()
-            return
         }
         val perms = mutableListOf(
             Manifest.permission.ACCESS_FINE_LOCATION,
@@ -608,6 +629,9 @@ class MapActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             perms.add(Manifest.permission.POST_NOTIFICATIONS)
         }
+    }
+
+    private fun startSharing() {
         reqPermissions.launch(perms.toTypedArray())
     }
 
@@ -618,6 +642,25 @@ class MapActivity : AppCompatActivity() {
             ContextCompat.getColorStateList(this, if (active) R.color.sharing_on_color else R.color.sharing_off_color)
         binding.fabShare.contentDescription =
             getString(if (active) R.string.sharing_toggle_stop else R.string.sharing_toggle_start)
+    /** BF1-1: persistent warning while recording is off (since when), tap = turn on. */
+    private fun updateRecordingBanner(active: Boolean) {
+        if (!RecordingPolicy.bannerVisible(active)) {
+            binding.tvRecordingOff.visibility = android.view.View.GONE
+            return
+        }
+        uiScope.launch(Dispatchers.IO) {
+            val stored = SecureStore.loadSharingActive(this@MapActivity)
+            val since = SecureStore.loadRecordingOffSince(this@MapActivity)
+            val whenText = if (since > 0) java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(since)) else getString(R.string.recording_off_unknown_since)
+            withContext(Dispatchers.Main) {
+                if (!sharingActive && !stored) {
+                    binding.tvRecordingOff.text = getString(R.string.recording_off_banner, whenText)
+                    binding.tvRecordingOff.visibility = android.view.View.VISIBLE
+                }
+            }
+        }
+    }
+
         updateStatusIcons()
     }
 
@@ -625,6 +668,7 @@ class MapActivity : AppCompatActivity() {
      * 3 small indicators at the top of the map: location available (permission +
      * provider on — tap to re-check), Murena account signed in, position shared
      * with at least one group. The MEANINGFUL icon is always shown (white on a dot);
+        updateRecordingBanner(active)
      * the state is given by the dot color on the Okabe-Ito colorblind-safe palette
      * (blue #0072B2 = OK, orange #E69F00 = issue). Tap shows a detailed explanation.
      */
@@ -885,6 +929,8 @@ class MapActivity : AppCompatActivity() {
         updateStatusIcons() // refresh the top icons immediately (location switch etc.)
         uiScope.launch(Dispatchers.IO) {
             try {
+        // BF1-1: a refresh shows a fresh position even while recording is off: say so.
+        if (!sharingActive) Toast.makeText(this, R.string.recording_off_refresh_msg, Toast.LENGTH_LONG).show()
                 // 1. Current position published right away (offline: queue).
                 // A manual refresh ALWAYS requests a fresh fix (never a cached last-known one).
                 val lm = getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
