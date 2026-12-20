@@ -2,6 +2,14 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## 0.1.0-beta36-dev15 (branch phases-impl on origin/main; not released)
+
+### The phone labels your trace for the desktop viewer (PH-1 to PH-5; dev15)
+- The phone now decides, on the device, what you were doing at each point of your trace: walk, run, bike, vehicle, rest or parking, and groups the points into phases (a walk, a drive, a stay). It sends these labels, sealed, only to your own desktop viewer (in the trace copy, and in the day summaries when you switched them on); the viewer no longer has to guess. Labels carry no position and no address. An older viewer ignores them, and an older trace has none.
+- The newest phase of a trace is shown as "not final" until the next one starts; older ones are final.
+- Settings has a new "Re-analyse and share" button. When a later version of the analysis labels your days differently, days already sent keep their old labels until you tap it (you see how many days and about how many KB). Today there is nothing to re-analyse.
+- Technical: labels cost about 4 bytes per point on a real export of 86 points (1.3 percent of the trace copy; a group is written only when the phase changes, so denser traces cost less per point); a switch `phases_upload_enabled` (default on) turns them off.
+
 ## 0.1.0-beta36-dev14 (branch device-name on origin/main; not released)
 
 ### Choose your device name (DN2; dev14)

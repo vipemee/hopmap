@@ -1,6 +1,6 @@
 # PHASES - phase and activity contract (phone writes, viewer reads)
 
-Status: CONTRACT v1, FINAL PROPOSAL, 2026-12-20, no implementation yet. Three points still wait for an owner answer (section 10); this text is written for the RECOMMENDED answer of each (ph-q1 A, ph-q2 A, ph-q3 A), and says what changes for the other letters. Owner decisions already taken (2026-12-12): the app computes phases and activities itself, with refinement; the desktop viewer must NOT compute them, it only reads what the app supplies (1A: labels on each point; 2B: documents first; 3B: re-upload of already uploaded days only on the owner's tap).
+Status: CONTRACT v1, FINAL, 2026-12-20. Owner answers 2026-12-20: ph-q1 A (`phase_id` = start epoch ms), ph-q2 A (refined labels only with a new base: daily, or the owner's tap), ph-q3 A (day summaries off: the viewer groups by `phase_id`, no numbers). Implemented on the phone in 0.1.0-beta36-dev15 and later (section 12). Owner decisions of 2026-12-12: the app computes phases and activities itself, with refinement; the desktop viewer must NOT compute them, it only reads what the app supplies (1A: labels on each point; 2B: documents first; 3B: re-upload of already uploaded days only on the owner's tap).
 
 Readers: the phone app, the desktop viewer (hopmap-viewer WORKPLAN V-C1 to V-C10, CR-X2, CR-X3, CR-X4, CR-X6). Mirror this document in the hopmap-viewer WORKPLAN (manager). Conventions as in DAYS.md and UPLOAD-LAYOUT.md: JSON inside the existing sealed payloads, optional fields, unknown fields ignored, a reader never fails on an unknown value.
 
@@ -36,10 +36,10 @@ These four form ONE label group. A feature without any of them reads as `activit
 
 Example (delta excerpt, abridged; `...` = the usual properties and geometry):
 ```
-{"type":"Feature","geometry":{...},"properties":{"timestamp":"2026-12-20T10:00:00.000Z",...,"activity":"walk","phase_id":1797000000000,"activity_conf":80,"refined":false}}
-{"type":"Feature","geometry":{...},"properties":{"timestamp":"2026-12-20T10:00:30.000Z",...}}              <- carries walk, phase 1797000000000, conf 80
+{"type":"Feature","geometry":{...},"properties":{"timestamp":"2026-12-20T10:00:00.000Z",...,"activity":"walk","phase_id":1797760800000,"activity_conf":80,"refined":false}}
+{"type":"Feature","geometry":{...},"properties":{"timestamp":"2026-12-20T10:00:30.000Z",...}}              <- carries walk, phase 1797760800000, conf 80
 {"type":"Feature","geometry":null,"properties":{"timestamp":"2026-12-20T10:05:00.000Z","event":"..."}}    <- event, skipped
-{"type":"Feature","geometry":{...},"properties":{"timestamp":"2026-12-20T10:10:00.000Z",...,"activity":"vehicle","phase_id":1797000600000,"activity_conf":90,"refined":true}}
+{"type":"Feature","geometry":{...},"properties":{"timestamp":"2026-12-20T10:10:00.000Z",...,"activity":"vehicle","phase_id":1797761400000,"activity_conf":90,"refined":true}}
 ```
 Size: a label group is written once per phase change, a few dozen bytes per phase, about nothing per point. To be measured on the real exports before the format is frozen (PH-5).
 
@@ -74,7 +74,7 @@ Carried in the day file (`days/<yyyy-mm>.sealed`, DAYS.md section 9) as a `phase
 
 Example:
 ```
-{"phase_id":1797000600000,"start_ts":1797000600000,"end_ts":1797002400000,"activity":"vehicle","activity_conf":90,"refined":true,"distance_m":18400,"moving_ms":1500000,"point_count":61,"parking_ref":"p-20261212-0842"}
+{"phase_id":1797761400000,"start_ts":1797761400000,"end_ts":1797002400000,"activity":"vehicle","activity_conf":90,"refined":true,"distance_m":18400,"moving_ms":1500000,"point_count":61,"parking_ref":"p-20261212-0842"}
 ```
 The activity a viewer shows for a phase is `user_activity` if present, else `activity`. The existing trip/stay records (DAYS.md section 4) stay as they are; a stay is a phase with `activity` `rest` or `parking`, a trip is a phase with `walk`, `run`, `bike` or `vehicle` (PH-4: the day view reads the same phase records).
 
@@ -153,12 +153,42 @@ Everything below is removed or reduced to reading the fields above; the old name
 
 What the viewer MAY still do: draw, order, merge by timestamp (first copy wins, section 5 rule 4 for labels), count the points of a supplied phase, convert units, and show the phone's `activity_conf` and `refined` as text.
 
-## 10. Decisions that still need the owner
+## 10. Decisions (answered by the owner, 2026-12-20: ph-q1 A, ph-q2 A, ph-q3 A)
 
-- ph-q1 (phase key). A (recommended): `phase_id` = the phase's start in epoch ms (this text). B: keep a small per-day counter and add the day to the key: `tz_offset_min` becomes mandatory in every file and the viewer keys (local day, `phase_id`); more code on both sides, ids short.
-- ph-q2 (refined labels). A (recommended): only with a new base (daily, or the owner's tap), this text. B: also small "relabel" delta files that re-send changed points (higher `refine_version` wins, section 5 rule 4): refined colours appear within minutes, but the phone re-uploads points already sent, against 3B, and costs more key derivations.
-- ph-q3 (day summaries OFF). A (recommended): the viewer reads the runs of `phase_id` from the points, with no numbers (section 3.1). B: the phone also writes a small `phases` list (the section 3 record, no coordinates) in the base envelope even when day summaries are off: distance and counts are available by default, about 100 bytes per phase more in each base, and phase records would then leave the phone without the day-summary switch (privacy text of section 11 changes).
+- ph-q1 (phase key). A, CHOSEN: `phase_id` = the phase's start in epoch ms (this text). B: keep a small per-day counter and add the day to the key: `tz_offset_min` becomes mandatory in every file and the viewer keys (local day, `phase_id`); more code on both sides, ids short.
+- ph-q2 (refined labels). A, CHOSEN: only with a new base (daily, or the owner's tap), this text. B: also small "relabel" delta files that re-send changed points (higher `refine_version` wins, section 5 rule 4): refined colours appear within minutes, but the phone re-uploads points already sent, against 3B, and costs more key derivations.
+- ph-q3 (day summaries OFF). A, CHOSEN: the viewer reads the runs of `phase_id` from the points, with no numbers (section 3.1). B: the phone also writes a small `phases` list (the section 3 record, no coordinates) in the base envelope even when day summaries are off: distance and counts are available by default, about 100 bytes per phase more in each base, and phase records would then leave the phone without the day-summary switch (privacy text of section 11 changes).
 
 ## 11. Privacy
 
 Labels add no coordinates and no addresses. A label per point tells a reader of the viewer copy what the owner was doing when (walking, driving, at rest): the same class of data as `movement` already is, and it is inside the sealed copy only the owner's viewer can open. Phase records hold times, distances and the activity only; they live as long as the trace they come from and are removed by "Delete all my trace" and by the recording-period purge, like the day summaries (DAYS.md section 10). In MINIMUM data mode (M3) no phase data leaves the phone. The refinement and every label are computed on the phone, with no server and no Google service.
+
+## 12. Phone implementation notes and a sample (dev15, 2026-12-20)
+
+What the phone writes, and where:
+- Files: the BASE `keystore.sealed.viewer`, every DELTA `viewer-delta/<baseId>-<seq>.sealed`, and the month file `days/<yyyy-mm>.sealed` (only when day summaries are on). Nothing else changes; the group payload and `status.sealed` carry no labels.
+- Labels are computed from the FILTERED trace only, on the phone, from the existing segmentation (stays, trips, activity guess, parking). A stay is `rest`, or `parking` when a parking record says the drive before it ended there; a trip is its effective activity (the owner's correction is `user_activity` on the phase record and wins on the points). A gap-only trip has no point and no phase. A phase is final (`refined` true) when it is not the last phase of the window; the last phase is live (`refined` false) and `phases_complete_until_ts` is its start (omitted when the window has one phase).
+- A delta labels its new points over the whole window it was cut from, and a phase that goes on from the previous upload keeps its id (the phone keeps the last phase of each upload).
+- 3B marker: the phone keeps, per UTC day, the `refine_version` the day was last uploaded with and the label runs it sent. A base writes those stored runs for a day uploaded under a lower `refine_version`, until the owner taps Settings > "Re-analyse and share" (one new base with every day re-labelled). Today `refine_version` is 1, so there is nothing to re-analyse yet.
+- Settings: `phases_upload_enabled` (default on). When off, no label and no file field is written; a viewer then reads the file as old (section 7).
+- Month file phase records come from the same stays and trips as the day view, so a phase record's `phase_id` equals the id on the points, except when the day view merged two trips (TripMerge): then the record carries the merged trip's start and the points carry the ids of the parts. `point_count` is therefore not written in the month file; the viewer counts the points itself (allowed: it counts what the phone supplied).
+- `parking_ref` is not written yet (the parking record has no separate id); `activity` `parking` is written.
+- "Delete all my trace" removes the stored label runs and the cursor with the trace; the empty base written afterwards carries no labels.
+
+Sample (no real data; geometry replaced by 0,0; abridged). BASE `keystore.sealed.viewer` after sealing:
+```json
+{
+  "v": 2, "kind": "hopmap-trace", "exportedAt": "2026-12-20T11:50:00Z",
+  "deviceName": "Samsung SM-G973F", "baseId": "1797764000000",
+  "phases_version": 1, "refine_version": 1, "phases_complete_until_ts": 1797762600000, "tz_offset_min": 60,
+  "filtered": [
+    {"type":"Feature","geometry":{"type":"Point","coordinates":[0.0,0.0]},"properties":{"timestamp":"2026-12-20T10:00:00.000Z","accuracy_m":12.0,"movement":"stopped","activity":"rest","phase_id":1797760800000,"refined":true}},
+    {"type":"Feature","geometry":{"type":"Point","coordinates":[0.0,0.0]},"properties":{"timestamp":"2026-12-20T10:05:00.000Z","accuracy_m":11.0,"movement":"stopped"}},
+    {"type":"Feature","geometry":{"type":"Point","coordinates":[0.0,0.0]},"properties":{"timestamp":"2026-12-20T10:10:00.000Z","accuracy_m":9.0,"movement":"walking","activity":"walk","phase_id":1797761400000,"activity_conf":80,"refined":true}},
+    {"type":"Feature","geometry":null,"properties":{"timestamp":"2026-12-20T10:12:00.000Z","event":"movement_state"}},
+    {"type":"Feature","geometry":{"type":"Point","coordinates":[0.0,0.0]},"properties":{"timestamp":"2026-12-20T10:13:00.000Z","accuracy_m":9.0,"movement":"walking"}},
+    {"type":"Feature","geometry":{"type":"Point","coordinates":[0.0,0.0]},"properties":{"timestamp":"2026-12-20T10:30:00.000Z","accuracy_m":8.0,"movement":"vehicle","activity":"vehicle","phase_id":1797762600000,"activity_conf":90,"refined":false}}
+  ]
+}
+```
+Reading it per file (section 1.1): points 1 to 2 are `rest` / phase 1797760800000, points 3 to 5 are `walk` / phase 1797761400000 (the event is skipped), point 6 is the live `vehicle` phase. A DELTA has the same envelope with `"v": 3, "kind": "hopmap-trace-delta"`, `baseId`, `seq`, and the same optional fields; its first feature states its group. A month file phase record: `{"phase_id":1797761400000,"start_ts":1797761400000,"end_ts":1797761580000,"activity":"walk","activity_conf":80,"refined":true,"distance_m":1200,"moving_ms":1000000}` inside `days[].phases`, with `phases_version` and `refine_version` next to `month` and `seq`.
