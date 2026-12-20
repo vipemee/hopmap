@@ -144,6 +144,7 @@ object LocationProvider {
     @Throws(Exception::class)
     fun getFreshLocation(
         context: Context,
+        longWait: Boolean = false, // BF2: a retry after a coarse motion cycle waits longer for a real GPS fix
         onProvisional: ((Location) -> Unit)? = null,
     ): Location {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
@@ -151,8 +152,8 @@ object LocationProvider {
         ) {
             throw SecurityException("Location permission missing")
         }
-        val timeoutS = SecureStore.loadLocationTimeoutS(context)
-        val maxWaitMs = SecureStore.loadLocationMaxWaitMs(context)
+        val timeoutS = if (longWait) SecureStore.loadMotionRetryWaitS(context) else SecureStore.loadLocationTimeoutS(context)
+        val maxWaitMs = if (longWait) timeoutS * 1000L else SecureStore.loadLocationMaxWaitMs(context)
         // A2-1: a speed is required to qualify only when the device is moving — a stationary
         // phone has no meaningful speed/bearing and used to keep the GPS on for the full window.
         val requireSpeed = MovementState.fromLabel(SecureStore.loadMovementClass(context)) != MovementState.STOPPED

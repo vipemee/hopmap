@@ -997,6 +997,11 @@ object SecureStore {
         putLongPref(context, KEY_HELP_TOUR_SHOWN, if (shown) 1L else 0L)
     fun loadHelpTourShown(context: Context): Boolean = getLongPref(context, KEY_HELP_TOUR_SHOWN, 0L) == 1L
 
+    /** BF2 (settings): retries of a motion-triggered cycle that got no acceptable fix, delay between them, and the GPS wait of a retry. */
+    fun loadMotionRetryMax(context: Context): Int = getLongPref(context, "motion_retry_max", 3L).toInt()
+    fun loadMotionRetryDelayMs(context: Context): Long = getLongPref(context, "motion_retry_delay_ms", 45_000L)
+    fun loadMotionRetryWaitS(context: Context): Long = getLongPref(context, "motion_retry_wait_s", 30L)
+
     /** Min delay between two cycles (any trigger) — debounces the significant-motion storm. */
     fun loadMotionCycleMinIntervalMs(context: Context): Long =
         getLongPref(context, KEY_MOTION_CYCLE_MIN_INTERVAL_MS, 60_000L)

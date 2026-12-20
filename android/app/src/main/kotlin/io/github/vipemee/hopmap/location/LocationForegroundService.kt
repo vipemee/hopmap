@@ -163,6 +163,9 @@ class LocationForegroundService : Service() {
         var currentGroupId: String? = null
         var sync: GroupSync? = null
         var solo: SoloSync? = null
+        var motionWoken = false // BF2: the previous wait ended on a significant-motion trigger
+        var retryPending = false // BF2: this cycle is a quick retry after a motion cycle with no acceptable fix
+        var retriesDone = 0
         while (coroutineContext.isActive) {
             val session = SecureStore.loadGroupSession(this)
             val account = SecureStore.loadAccount(this)
@@ -184,6 +187,10 @@ class LocationForegroundService : Service() {
                 continue
             }
             val cycleStartTs = System.currentTimeMillis()
+            val thisWoken = motionWoken
+            val thisRetry = retryPending
+            motionWoken = false
+            retryPending = false
             // F5-2: the gap check compares with the PREVIOUS cycle, so it runs before the time is overwritten.
             SyncScheduler.checkRecordingGap(this, cycleStartTs)
             val prevCycleTs = SecureStore.loadLastCycleTs(this) // MV1: for the steps per second of this cycle
@@ -195,7 +202,7 @@ class LocationForegroundService : Service() {
             var machine = MovementStateMachine()
             try {
                 val retention = SecureStore.loadUserRetentionDays(this)
-                val loc = LocationProvider.getFreshLocation(this) { provisional ->
+                val loc = LocationProvider.getFreshLocation(this, longWait = thisRetry) { provisional ->
                     // Coarse provisional fixes received while waiting for a refined one go to
                     // the RAW trace verbatim (flagged provisional) — only the qualified fix can
                     // reach the filtered trace.
@@ -488,7 +495,16 @@ class LocationForegroundService : Service() {
             // the foreground loop keeps the daemon alive while the app process lives.
             // The alarm interval follows the same movement state as this loop.
             io.github.vipemee.hopmap.sync.StatusPublisher.answerIfWatched(this) // F6: the watch answer, then re-arm
-            val interval = io.github.vipemee.hopmap.sync.WatchMode.capInterval(this, AdaptiveInterval.next(this, machine.state, SecureStore.loadIntervalPresets(this)).let { if (noFixNow) maxOf(it, SecureStore.loadNoFixIntervalMs(this)) else it })
+            val normalInterval = io.github.vipemee.hopmap.sync.WatchMode.capInterval(this, AdaptiveInterval.next(this, machine.state, SecureStore.loadIntervalPresets(this)).let { if (noFixNow) maxOf(it, SecureStore.loadNoFixIntervalMs(this)) else it })
+            // BF2: a motion-triggered cycle (or its retry) with no acceptable fix is retried soon, up to a cap, instead of sleeping the stopped interval.
+            val retryDecision = MotionRetryPolicy.decide(thisWoken, thisRetry, accepted, retriesDone, SecureStore.loadMotionRetryMax(this), SecureStore.loadMotionRetryDelayMs(this), normalInterval)
+            retryPending = retryDecision.retry
+            retriesDone = retryDecision.retriesDone
+            val interval = retryDecision.intervalMs
+            if (retryDecision.retry) {
+                io.github.vipemee.hopmap.util.UsageStats.global.motionRetry()
+                LogFile.log(TAG, "motion cycle without an acceptable fix: retry ${retryDecision.retriesDone}/${SecureStore.loadMotionRetryMax(this)} in ${interval / 1000} s")
+            }
             SecureStore.saveLastIntervalMs(this, interval)
             SecureStore.saveNextFixDueTs(this, System.currentTimeMillis() + interval)
             SyncScheduler.enqueue(this) // after the due time is stored: the alarm is armed for it
@@ -510,6 +526,7 @@ class LocationForegroundService : Service() {
                 if (w == null) kotlinx.coroutines.delay(slice) else wokeOnMotion = w.awaitTrigger(slice)
             }
             if (wokeOnMotion) {
+                motionWoken = true
                 SecureStore.logEvent(this, "significant_motion", "state=${machine.state.label}")
                 SecureStore.saveOwnTraceEvent(this, "significant_motion", "state=${machine.state.label}", SecureStore.loadUserRetentionDays(this))
                 // Debounce: the one-shot sensor can fire repeatedly; a trigger right after a
