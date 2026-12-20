@@ -49,16 +49,17 @@ object UploadEnvelope {
     }
 
     /** v2 sealed envelope WITHOUT any raw trace. [baseId] (epoch ms as text) is set for the delta-capable base. */
-    fun base(filtered: JSONArray, exportedAt: String, baseId: String? = null, deviceName: String? = null): JSONObject =
+    fun base(filtered: JSONArray, exportedAt: String, baseId: String? = null, deviceName: String? = null, meta: PhaseUpload.Meta? = null): JSONObject =
         JSONObject()
             .put("v", 2)
             .put("kind", KIND_TRACE)
             .put("exportedAt", exportedAt)
             .apply { if (!deviceName.isNullOrEmpty()) put("deviceName", deviceName) }
+            .apply { meta?.apply(this) }
             .apply { if (baseId != null) put("baseId", baseId) }
             .put("filtered", filtered)
 
-    fun delta(filtered: JSONArray, exportedAt: String, baseId: String, seq: Long, deviceName: String? = null): JSONObject =
+    fun delta(filtered: JSONArray, exportedAt: String, baseId: String, seq: Long, deviceName: String? = null, meta: PhaseUpload.Meta? = null): JSONObject =
         JSONObject()
             .put("v", 3)
             .put("kind", KIND_DELTA)
@@ -66,6 +67,7 @@ object UploadEnvelope {
             .put("seq", seq)
             .put("exportedAt", exportedAt)
             .apply { if (!deviceName.isNullOrEmpty()) put("deviceName", deviceName) }
+            .apply { meta?.apply(this) }
             .put("filtered", filtered)
 
     /** True if the envelope or any nested object carries a `raw` key (used by the guard and the tests). */

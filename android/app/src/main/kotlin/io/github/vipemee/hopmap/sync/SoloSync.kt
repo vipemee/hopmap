@@ -546,7 +546,8 @@ class SoloSync private constructor(
             SecureStore.loadOwnLastPosition(context)?.let { runCatching { JSONObject(it) }.getOrNull() },
             SecureStore.loadMaxAccuracyM(context).toDouble(),
         )
-        val envelope = UploadEnvelope.base(filtered, GroupRepository.isoNow(), baseId, io.github.vipemee.hopmap.util.DeviceName.current(context))
+        val phaseMeta = PhaseUpload.stampBase(context, filtered) // PH-2: activity labels, per file carry-forward, file fields
+        val envelope = UploadEnvelope.base(filtered, GroupRepository.isoNow(), baseId, io.github.vipemee.hopmap.util.DeviceName.current(context), phaseMeta)
         check(!UploadEnvelope.containsRaw(envelope)) { "a raw trace must never be uploaded" }
         val sealed = io.github.vipemee.hopmap.mls.SealedKey.seal(io.github.vipemee.hopmap.util.Padding.padJson(envelope.toString(), SecureStore.loadPadBucketTrace(context)).toByteArray(Charsets.UTF_8), passphrase)
         dav.put("$root/$fileName", sealed, creds)
@@ -571,18 +572,18 @@ class SoloSync private constructor(
      */
     @Throws(Exception::class)
     fun publishViewerDelta(context: Context, passphrase: String, baseId: String, seq: Long, afterTs: String): Pair<String, Long>? {
-        val filtered = UploadEnvelope.filtered(
-            SecureStore.loadOwnTraceWindow(context, TraceWindow.afterIso(afterTs, System.currentTimeMillis())), // CR-I3: only the days that can hold newer points
-            SecureStore.loadOwnLastPosition(context)?.let { runCatching { JSONObject(it) }.getOrNull() },
-            SecureStore.loadMaxAccuracyM(context).toDouble(),
-            afterTs,
-        )
+        val window = SecureStore.loadOwnTraceWindow(context, TraceWindow.afterIso(afterTs, System.currentTimeMillis())) // CR-I3: only the days that can hold newer points
+        val lastPosition = SecureStore.loadOwnLastPosition(context)?.let { runCatching { JSONObject(it) }.getOrNull() }
+        val maxAccuracyM = SecureStore.loadMaxAccuracyM(context).toDouble()
+        val filtered = UploadEnvelope.filtered(window, lastPosition, maxAccuracyM, afterTs)
         if (filtered.length() == 0) return null
+        // PH-2: the labels of the new points, computed over the whole window so a phase that goes on keeps its id.
+        val phaseMeta = PhaseUpload.stampDelta(context, UploadEnvelope.filtered(window, lastPosition, maxAccuracyM), filtered)
         val exportedAt = GroupRepository.isoNow()
         var size = 0
         // CR-B8: a taken name (412, the previous PUT worked but its number was not saved) moves to the next number.
         val used = putViewerDelta(dav, "$root/$VIEWER_DELTA_FOLDER", creds, baseId, seq, SecureStore.loadViewerDeltaMaxSkips(context)) { s ->
-            val envelope = UploadEnvelope.delta(filtered, exportedAt, baseId, s, io.github.vipemee.hopmap.util.DeviceName.current(context))
+            val envelope = UploadEnvelope.delta(filtered, exportedAt, baseId, s, io.github.vipemee.hopmap.util.DeviceName.current(context), phaseMeta)
             check(!UploadEnvelope.containsRaw(envelope)) { "a raw trace must never be uploaded" }
             io.github.vipemee.hopmap.mls.SealedKey.seal(io.github.vipemee.hopmap.util.Padding.padJson(envelope.toString(), SecureStore.loadPadBucketTrace(context)).toByteArray(Charsets.UTF_8), passphrase).also { size = it.size }
         }

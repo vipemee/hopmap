@@ -498,6 +498,7 @@ object SecureStore {
                         val e = p.edit()
                         keys.forEach { e.remove(it) }
                         e.commit()
+                        clearPhaseLabels(context) // PH-3: the label memory goes with the trace
                         // Counts only, never content.
                         io.github.vipemee.hopmap.util.LogFile.log(
                             TAG,
@@ -656,6 +657,7 @@ object SecureStore {
             val e = prefs(context).edit()
             io.github.vipemee.hopmap.store.OwnTraceWipe.PREF_KEYS.forEach { e.remove(it) }
             e.commit()
+            clearPhaseLabels(context) // PH-3: the label memory goes with the trace
             // D4 GPX and CR-S1 backup files hold coordinates: they go with the trace.
             io.github.vipemee.hopmap.util.ExportFiles.deleteAll(java.io.File(context.cacheDir, "exports"))
         } catch (e: Exception) {
@@ -1270,6 +1272,7 @@ object SecureStore {
             )) e.remove(k)
             for (s in io.github.vipemee.hopmap.auth.MvSettings.ALL) e.remove(s.key)
             e.commit()
+            clearPhaseLabels(context) // PH-3: the label memory goes with the trace
         } catch (ex: Exception) {
             Log.e(TAG, "Failed to reset the advanced settings", ex)
         }
@@ -1533,6 +1536,21 @@ object SecureStore {
         catch (e: Exception) { Log.e(TAG, "Failed to clear the viewer passphrase", e) }
     }
     fun saveViewerResealedAt(context: Context, ts: Long) = putLongPref(context, KEY_VIEWER_RESEALED_AT, ts)
+    /** PH-2: send the activity labels to the owner's own desktop viewer (setting, default on); off = no label and no file field is written. */
+    fun loadPhasesUploadEnabled(context: Context): Boolean = getBoolPref(context, "phases_upload_enabled", true)
+    /** PH-3 (3B): the labels each UTC day was last uploaded with (phone only, never uploaded); see phases.DayLabelStore. */
+    fun loadPhaseLabelStore(context: Context): String? = getStringPrefOrNull(context, "phase_label_store")
+    fun savePhaseLabelStore(context: Context, json: String) = putStringPrefValue(context, "phase_label_store", json)
+    /** The last phase of the last labelled upload ("id|activity|endTs"), so a phase that goes on keeps its id in the next delta. */
+    fun loadPhaseCursor(context: Context): String? = getStringPrefOrNull(context, "phase_cursor")
+    fun savePhaseCursor(context: Context, v: String) = putStringPrefValue(context, "phase_cursor", v)
+    /** The owner tapped "Re-analyse and share": the next base re-labels every day with the current refine_version. */
+    fun loadPhasesRelabelRequested(context: Context): Boolean = getBoolPref(context, "phases_relabel_requested", false)
+    fun savePhasesRelabelRequested(context: Context, v: Boolean) = putBoolPref(context, "phases_relabel_requested", v)
+    /** "Delete all my trace" and unpair-with-wipe: the label memory goes with the trace. */
+    fun clearPhaseLabels(context: Context) {
+        try { prefs(context).edit().remove("phase_label_store").remove("phase_cursor").remove("phases_relabel_requested").apply() } catch (e: Exception) { Log.e(TAG, "Failed to clear phase labels", e) }
+    }
     /** Owner-chosen device name (Settings); empty = use the default "Maker Model" (util.DeviceName). Stored locally only. */
     fun loadDeviceNameCustom(context: Context): String? = getStringPrefOrNull(context, "device_name_custom")
     fun saveDeviceNameCustom(context: Context, v: String) = putStringPrefValue(context, "device_name_custom", v)
