@@ -2,12 +2,15 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
-## 0.1.0-beta36-dev6 (branch bf-fixes-main on origin/main; not released)
+## 0.1.0-beta36-dev7 (branch bf-fixes-main on origin/main; not released)
 
-### Trace view: a new point no longer moves the map (U9; dev build 0.1.0-beta36-dev6, branch bf-fixes-main)
+### Trace view: a new point no longer moves the map (U9; dev build 0.1.0-beta36-dev6/7, branch bf-fixes-main)
 - In "My trace" the camera is fitted to the trace once, when you open it (or tap the trace button again to ask for it). A newly recorded point, a refresh or a poll only adds to the line and never changes the centre or the zoom, whether or not you panned. Recentring on your own position stays in the live view only.
 
-### Missed moves on the beta phone: recording switch-off warning, motion retry, delete-all recovery (BF1-BF3; dev build 0.1.0-beta36-dev6, branch bf-fixes-main)
+### Group history purge (CR-B15; dev7)
+- The cleanup of old group history folders never deleted anything (the folder name was read as empty because the address ends with a slash). It now reads the day like the solo purge does; covered by a unit test.
+
+### Missed moves on the beta phone: recording switch-off warning, motion retry, delete-all recovery (BF1-BF3; dev build 0.1.0-beta36-dev6/7, branch bf-fixes-main)
 Found in the beta36 export of Dec 16 to 20: recording had been switched off by one accidental tap and nobody noticed for three days; many motion wake-ups got only a coarse fix and went back to sleep for 15 to 30 minutes; after "Delete all my trace" history uploads failed for 16 hours.
 
 Fixes

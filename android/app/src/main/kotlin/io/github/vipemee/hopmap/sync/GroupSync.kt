@@ -359,7 +359,6 @@ class GroupSync(
         if (session.retentionDays <= 0) return
         val root = session.webdavBase
         val cutoff = System.currentTimeMillis() - session.retentionDays * 24L * 60 * 60 * 1000
-        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
         // ADR 15 revised: the group folder has NO hist/ — a 404 here just means "nothing to purge".
         val days = try {
             dav.list("$root/hist", creds)
@@ -369,12 +368,9 @@ class GroupSync(
         }
         for (e in days) {
             if (!e.isCollection) continue
-            val day = e.href.substringAfterLast('/', "").removeSuffix("/")
-            val dayStart = try {
-                sdf.parse(day)?.time
-            } catch (_: Exception) {
-                null
-            }
+            // CR-B15: a folder href ends with "/": the day name is read like SoloSync.purgeRetention does.
+            val day = e.href.trimEnd('/').substringAfterLast('/')
+            val dayStart = histEntryDayOf(e.href)
             if (dayStart != null && dayStart < cutoff) {
                 for (f in dav.list(e.href, creds)) {
                     if (!f.isCollection) dav.delete(f.href, creds)

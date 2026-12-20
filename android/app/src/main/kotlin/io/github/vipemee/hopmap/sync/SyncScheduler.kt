@@ -373,7 +373,7 @@ class SyncReceiver : BroadcastReceiver() {
                 movement = machine.state.label,
                 steps = stepsDelta,
                 gapMovement = io.github.vipemee.hopmap.location.MovementEvidence.gapClass(context, evidence),
-                gapReason = SecureStore.takeGapReason(context),
+                gapReason = SecureStore.peekGapReason(context),
             )
             // F2 + F8: shared acceptance rule. A rejected fix stays in the RAW trace only (with
             // the reason): no displayed position, no filtered point, no upload, no queue.
@@ -384,6 +384,7 @@ class SyncReceiver : BroadcastReceiver() {
                 LogFile.log(TAG, "daemon: fix not accepted (${verdict.name}), raw trace only")
                 return
             }
+            SecureStore.clearGapReason(context) // CR-B14: consumed by the accepted point
             // Same display policy as the foreground service: the displayed current position is
             // the fresh fix only if it passes PositionPolicy, else the previous point is kept
             // (re-stamped with the replaced fix's datetime).

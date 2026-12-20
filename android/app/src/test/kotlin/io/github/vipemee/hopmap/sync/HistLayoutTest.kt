@@ -154,3 +154,21 @@ class HistLayoutTest {
         assertTrue(f.requests.any { it.endsWith("-> 412") })
     }
 }
+
+/** CR-B15: the group history purge read "" from a folder href ending with a slash, so nothing was ever purged. */
+class HistEntryDayTest {
+    private val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+        .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.parse("2026-12-01")!!.time
+
+    @org.junit.Test fun `a folder href with a trailing slash names its day`() {
+        org.junit.Assert.assertEquals(day, histEntryDayOf("/remote.php/dav/files/u/HopMap/g/hist/2026-12-01/"))
+    }
+    @org.junit.Test fun `a day file href and an href without slash name their day too`() {
+        org.junit.Assert.assertEquals(day, histEntryDayOf("/x/hist/2026-12-01.bin"))
+        org.junit.Assert.assertEquals(day, histEntryDayOf("/x/hist/2026-12-01"))
+    }
+    @org.junit.Test fun `a non-day name gives null`() {
+        org.junit.Assert.assertNull(histEntryDayOf("/x/hist/"))
+        org.junit.Assert.assertNull(histEntryDayOf("/x/hist/notes.txt"))
+    }
+}

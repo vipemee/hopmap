@@ -243,6 +243,9 @@ internal fun histDayOf(name: String): Long? {
     } catch (_: Exception) { null }
 }
 
+/** CR-B15: day named by a listing href (`.../hist/2026-12-01/` ends with a slash, `.../2026-12-01.bin` does not). */
+internal fun histEntryDayOf(href: String): Long? = histPurgeDayOf(href.trimEnd('/').substringAfterLast('/'))
+
 /** Day named by a purge candidate: a day file, a day folder, or a damaged file put aside (`YYYY-MM-DD.corrupt-HHMMSS.bin`). */
 internal fun histPurgeDayOf(name: String): Long? {
     histDayOf(name)?.let { return it }
