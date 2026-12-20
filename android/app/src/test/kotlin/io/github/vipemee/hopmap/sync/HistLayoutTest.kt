@@ -48,6 +48,31 @@ class HistLayoutTest {
         assertEquals(1, f.requests.count { it.startsWith("MKCOL") })
     }
 
+    // ---- BF3: after "delete all my trace" ----------------------------------------------------
+
+    @Test fun `BF3-2 after delete-all the missing hist folder is recreated and the batch is written at once`() {
+        val f = FakeDav().also { it.strictMkcol = true }
+        val dav = WebDavClient(f.client())
+        putHistBatch(dav, f.url("hist"), creds, listOf("a"), t0, "T")
+        f.folders.removeAll { it.contains("/hist") } // what "delete all my trace" leaves: no hist/ at all
+        f.files.keys.removeAll { it.contains("/hist/") }
+        f.requests.clear()
+        val rel = putHistBatch(dav, f.url("hist"), creds, listOf("b"), t0 + 60_000, "T")
+        assertEquals(listOf("b"), points(f, "hist/$rel"))
+        assertEquals("one try only, no backoff loop", 1, f.requests.count { it.startsWith("PUT") && it.endsWith("-> 201") })
+
+    }
+
+    @Test fun `BF3-1 even the solo root missing is recreated by the parent chain`() {
+        val f = FakeDav().also { it.strictMkcol = true }
+        val dav = WebDavClient(f.client())
+        val root = f.url("").trimEnd('/')
+        f.folders.removeAll { it.startsWith(java.net.URI(root).path) } // root and hist gone
+        f.folders += java.net.URI(root).path.substringBeforeLast('/') // the solo/ folder above stays
+        val rel = putHistBatch(dav, f.url("hist"), creds, listOf("c"), t0, "T")
+        assertEquals(listOf("c"), points(f, "hist/$rel"))
+    }
+
     @Test fun readersListBothLayoutsOfTheSameDay() {
         val f = FakeDav()
         val dav = WebDavClient(f.client())

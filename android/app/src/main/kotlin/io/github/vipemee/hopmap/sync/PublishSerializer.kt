@@ -218,7 +218,12 @@ internal fun putHistBatch(
                 dav.mkcol(dayUrl, creds)
             } catch (c: WebDavClient.ConflictException) {
                 // F3: hist/ itself is gone (the owner deleted the whole trace on the server): create it, then the day folder.
-                dav.mkcol(histUrl, creds)
+                try {
+                    dav.mkcol(histUrl, creds)
+                } catch (_: WebDavClient.ConflictException) {
+                    dav.mkcol(histUrl.trimEnd('/').substringBeforeLast('/'), creds) // BF3: the solo root is gone too
+                    dav.mkcol(histUrl, creds)
+                }
                 dav.mkcol(dayUrl, creds)
                 LogFile.log(tag, "hist/ folder was missing, recreated")
                 HistFolderState.note("recreated")
