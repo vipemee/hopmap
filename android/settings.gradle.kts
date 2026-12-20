@@ -10,8 +10,6 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        // MapLibre est sur mavenCentral ; UnifiedPush (android-connector) via JitPack si besoin.
-        maven("https://jitpack.io")
     }
 }
 rootProject.name = "HopMap"

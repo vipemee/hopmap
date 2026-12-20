@@ -16,6 +16,9 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 ### Crash and ANR stacks are no longer cut to 400 characters (CR-B13; dev11)
 - A crash, a failed start-up and the "main thread blocked" dump are written as one line with a larger cap (4000 characters, setting) and keep it in the diagnostic export, so most of the stack is there.
 
+### Build: unused JitPack repository removed (CR-S4; dev11)
+- The Gradle build no longer lists jitpack.io; nothing used it (the MLS library is on Maven Central).
+
 ## 0.1.0-beta36-dev8 (branch bf-fixes-main on origin/main; not released)
 
 ### Trace view: a new point no longer moves the map (U9; dev build 0.1.0-beta36-dev6/7, branch bf-fixes-main)
