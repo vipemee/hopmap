@@ -1170,7 +1170,7 @@ class MapActivity : AppCompatActivity() {
             val own = withContext(Dispatchers.IO) { SecureStore.loadOwnLastPosition(this@MapActivity)?.let { io.github.vipemee.hopmap.days.FixParser.parse(it) } }
             val time = io.github.vipemee.hopmap.days.DayText.time(r.at, java.time.ZoneId.systemDefault())
             binding.tvCarCard.text = if (own == null) getString(R.string.car_card_nofix, time) else {
-                val d = io.github.vipemee.hopmap.days.DayText.distance(Math.round(io.github.vipemee.hopmap.days.Geo.distanceM(own.lat, own.lon, r.lat, r.lon)))
+                val d = io.github.vipemee.hopmap.days.DayText.distance(Math.round(io.github.vipemee.hopmap.util.Geo.distanceM(own.lat, own.lon, r.lat, r.lon)))
                 getString(if (r.manual) R.string.car_card_manual else R.string.car_card, time, d)
             }
             binding.llCarCard.visibility = android.view.View.VISIBLE

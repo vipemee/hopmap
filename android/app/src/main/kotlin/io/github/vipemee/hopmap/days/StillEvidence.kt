@@ -1,4 +1,5 @@
 package io.github.vipemee.hopmap.days
+import io.github.vipemee.hopmap.util.Geo
 
 /**
  * FX-C: a phone that sits still indoors gets the SAME network position again and again; the F2 acceptance rule

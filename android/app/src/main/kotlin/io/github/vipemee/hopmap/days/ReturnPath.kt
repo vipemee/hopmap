@@ -1,4 +1,5 @@
 package io.github.vipemee.hopmap.days
+import io.github.vipemee.hopmap.util.Geo
 
 import java.util.Locale
 

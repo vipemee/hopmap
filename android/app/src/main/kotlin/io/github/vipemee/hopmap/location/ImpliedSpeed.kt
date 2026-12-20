@@ -1,4 +1,5 @@
 package io.github.vipemee.hopmap.location
+import io.github.vipemee.hopmap.util.Geo
 
 import kotlin.math.max
 
@@ -51,7 +52,7 @@ object ImpliedSpeed {
     fun pairSpeed(a: Good, b: Good, p: Params): Float? {
         val dtS = (b.timeMs - a.timeMs) / 1000.0
         if (dtS < 1.0) return null
-        val d = PositionFilter.distanceM(a.lat, a.lon, b.lat, b.lon)
+        val d = Geo.distanceM(a.lat, a.lon, b.lat, b.lon)
         if (d <= a.accM + b.accM) return 0f
         val v = (d / dtS).toFloat()
         return if (v > p.maxSpeedMps) null else v

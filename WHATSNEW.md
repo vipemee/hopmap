@@ -4,6 +4,9 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 
 ## 0.1.0-beta36-dev12 (branch cr-next2 on origin/main; not released)
 
+### One distance function (CR-C6; dev12)
+- Internal clean-up, no visible change: the great-circle distance existed three times (location filter, position policy, days); it is now one `util.Geo` object, with a unit test. `PositionFilter` no longer owns it, so it can be removed later (A2-7, A5).
+
 ### Less work per position upload (CR-C4; dev12)
 - The phone no longer encrypts a position it does not send: the shared-group history copy is only sealed when history is uploaded, and the current position is only sealed when it is newer than the last published one. Fewer MLS operations (each also saves the group state), so slightly less battery. Nothing changes on the server.
 

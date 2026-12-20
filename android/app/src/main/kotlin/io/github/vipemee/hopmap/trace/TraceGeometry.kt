@@ -1,6 +1,6 @@
 package io.github.vipemee.hopmap.trace
 
-import io.github.vipemee.hopmap.location.PositionFilter
+import io.github.vipemee.hopmap.util.Geo
 import org.json.JSONArray
 import kotlin.math.abs
 import kotlin.math.cos
@@ -145,7 +145,7 @@ object TraceGeometry {
         for (i in 1 until pts.size) {
             val p = pts[i]
             val acc = maxOf(first.acc, p.acc, 20.0)
-            if (PositionFilter.distanceM(first.lat, first.lon, p.lat, p.lon) <= acc) {
+            if (Geo.distanceM(first.lat, first.lon, p.lat, p.lon) <= acc) {
                 last = p
             } else {
                 filtered.add(first)
@@ -163,7 +163,7 @@ object TraceGeometry {
 
     private fun rasterize(a: P, b: P): List<Long> {
         val out = LinkedHashSet<Long>()
-        val d = PositionFilter.distanceM(a.lat, a.lon, b.lat, b.lon)
+        val d = Geo.distanceM(a.lat, a.lon, b.lat, b.lon)
         val steps = max(1, (d / (CELL * 111000.0) * 2).toInt())
         for (s in 0..steps) {
             val t = s.toDouble() / steps

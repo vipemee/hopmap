@@ -1,4 +1,5 @@
 package io.github.vipemee.hopmap.days
+import io.github.vipemee.hopmap.util.Geo
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

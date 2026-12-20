@@ -1,4 +1,5 @@
 package io.github.vipemee.hopmap.days
+import io.github.vipemee.hopmap.util.Geo
 
 import kotlin.math.asin
 import kotlin.math.cos
@@ -55,17 +56,6 @@ class DayParams(
     val guess: GuessParams = GuessParams(),
 )
 
-object Geo {
-    fun distanceM(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
-        val r = 6_371_000.0
-        val p1 = Math.toRadians(lat1)
-        val p2 = Math.toRadians(lat2)
-        val dp = p2 - p1
-        val dl = Math.toRadians(lon2 - lon1)
-        val a = sin(dp / 2) * sin(dp / 2) + cos(p1) * cos(p2) * sin(dl / 2) * sin(dl / 2)
-        return 2 * r * asin(min(1.0, sqrt(a)))
-    }
-}
 
 /** What the segmentation produces, in time order. Times are epoch ms. */
 sealed class Seg {

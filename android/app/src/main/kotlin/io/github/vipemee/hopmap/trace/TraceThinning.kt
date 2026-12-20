@@ -1,6 +1,6 @@
 package io.github.vipemee.hopmap.trace
 
-import io.github.vipemee.hopmap.location.PositionFilter
+import io.github.vipemee.hopmap.util.Geo
 import org.json.JSONObject
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -68,7 +68,7 @@ object TraceThinning {
     /** The held-back point as final (leaving the recording, end of the trip). */
     fun flush(s: State): Out = Out(listOfNotNull(s.pending), State(last = s.pending ?: s.last, pending = null))
 
-    private fun dist(a: Pt, b: Pt) = PositionFilter.distanceM(a.lat, a.lon, b.lat, b.lon)
+    private fun dist(a: Pt, b: Pt) = Geo.distanceM(a.lat, a.lon, b.lat, b.lon)
 
     private fun bearing(a: Pt, b: Pt): Double {
         val dLon = Math.toRadians(b.lon - a.lon)

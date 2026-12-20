@@ -1,4 +1,5 @@
 package io.github.vipemee.hopmap.location
+import io.github.vipemee.hopmap.util.Geo
 
 import org.json.JSONObject
 import kotlin.math.asin
@@ -173,7 +174,7 @@ object PositionPolicy {
             return true
         }
         if (prevAccM == null || newAccM == null) return false
-        val d = distanceM(prevLon, prevLat, newLon, newLat)
+        val d = Geo.distanceM(prevLat, prevLon, newLat, newLon)
         // Stationary phone (accelerometer): a jump beyond both accuracy circles is an artefact
         // of the fused provider with a capped/wrong accuracy — navigation apps filter these via
         // sensor fusion; we use the movement detector as the fusion signal.
@@ -211,14 +212,4 @@ object PositionPolicy {
         } catch (e: Exception) {
             0L
         }
-
-    private fun distanceM(aLon: Double, aLat: Double, bLon: Double, bLat: Double): Double {
-        val r = 6371000.0
-        val dLat = Math.toRadians(bLat - aLat)
-        val dLon = Math.toRadians(bLon - aLon)
-        val h = sin(dLat / 2) * sin(dLat / 2) +
-            cos(Math.toRadians(aLat)) * cos(Math.toRadians(bLat)) *
-            sin(dLon / 2) * sin(dLon / 2)
-        return 2 * r * asin(sqrt(h))
-    }
 }

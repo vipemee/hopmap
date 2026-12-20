@@ -1,4 +1,5 @@
 package io.github.vipemee.hopmap.location
+import io.github.vipemee.hopmap.util.Geo
 
 import kotlin.math.abs
 import kotlin.math.max
@@ -125,5 +126,5 @@ object PositionAcceptance {
         return s
     }
 
-    fun distanceM(a: Fix, b: Fix): Double = PositionFilter.distanceM(a.lat, a.lon, b.lat, b.lon)
+    fun distanceM(a: Fix, b: Fix): Double = Geo.distanceM(a.lat, a.lon, b.lat, b.lon)
 }
