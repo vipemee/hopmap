@@ -135,6 +135,20 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:text="@string/device_name_save" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/phases_help"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/btnReanalyse"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/phases_reanalyse" />
+
 
         <Button
             android:id="@+id/btnExportBackup"

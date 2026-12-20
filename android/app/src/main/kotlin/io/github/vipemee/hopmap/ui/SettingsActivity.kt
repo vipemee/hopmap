@@ -176,6 +176,25 @@ class SettingsActivity : AppCompatActivity() {
             binding.etDeviceName.setText(v)
             Toast.makeText(this, getString(R.string.device_name_saved, io.github.vipemee.hopmap.util.DeviceName.current(this)), Toast.LENGTH_SHORT).show()
         }
+        // PH-3 (3B): days already uploaded keep their old labels until the owner taps here.
+        binding.btnReanalyse.setOnClickListener {
+            val days = io.github.vipemee.hopmap.sync.PhaseUpload.pendingDays(this)
+            if (days == 0) {
+                Toast.makeText(this, R.string.phases_nothing, Toast.LENGTH_LONG).show()
+            } else {
+                val kb = (SecureStore.loadOwnTraceRows(this).sumOf { it.length.toLong() } / 1024L).toInt()
+                androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setMessage(getString(R.string.phases_confirm, days, kb))
+                    .setPositiveButton(android.R.string.ok) { _, _ ->
+                        SecureStore.savePhasesRelabelRequested(this, true)
+                        SecureStore.saveViewerResealedAt(this, 0L)
+                        SecureStore.saveViewerLastUploadAt(this, 0L)
+                        Toast.makeText(this, R.string.phases_queued, Toast.LENGTH_LONG).show()
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+            }
+        }
         binding.btnExportBackup.setOnClickListener { exportBackupWithConsent() }
 
         // --- Desktop pairing (v2, docs/PAIRING-V2.md): QR from the in-app scanner + code check ---
