@@ -37,8 +37,12 @@ class MlsKmpEngine(
     private var group: MlsGroup? = null
     private var lastPersisted: ByteArray? = null
 
-    /** Persists the current state (caller holds the lock). A failure is logged, never thrown. */
-    private fun persist() {
+    /**
+     * Persists the current state (caller holds the lock). CR-B5: a failure THROWS (the state is not on disk, so the result of
+     * the call must not leave: a restart would resume at an older sender generation and reuse an AES-GCM key and nonce).
+     * [lenient] = log only (decryption: a receiver ratchet not saved only means a message can be decrypted again).
+     */
+    private fun persist(lenient: Boolean = false) {
         val p = persister ?: return
         val g = group ?: return
         try {
@@ -48,7 +52,8 @@ class MlsKmpEngine(
             p(state)
             lastPersisted = state
         } catch (e: Exception) {
-            io.github.vipemee.hopmap.util.LogFile.log("MlsKmpEngine", "state persist failed: ${e.message}")
+            io.github.vipemee.hopmap.util.LogFile.log("MlsKmpEngine", "state persist failed${if (lenient) "" else " (result dropped)"}: ${e.message}")
+            if (!lenient) throw MlsStateNotSavedException(e)
         }
     }
     private var identity: ByteArray? = null
@@ -174,7 +179,7 @@ class MlsKmpEngine(
             }
         }
         // Receiver ratchets advance too (consumed generations are deleted).
-        persist()
+        persist(lenient = true)
         // Sender = identity at the sender's leaf. For a former epoch the leaf is resolved in the
         // CURRENT tree: if that leaf was since reused by someone else, the caller's identity check
         // fails and the (stale) message is dropped, never mis-attributed.
@@ -209,3 +214,6 @@ class MlsKmpEngine(
         fun hexEncode(b: ByteArray): String = b.joinToString("") { "%02x".format(it) }
     }
 }
+
+/** CR-B5: the MLS state could not be saved, so the result of the call (a ciphertext, a commit) is dropped. */
+class MlsStateNotSavedException(cause: Throwable) : IllegalStateException("MLS state not saved: ${cause.message}", cause)

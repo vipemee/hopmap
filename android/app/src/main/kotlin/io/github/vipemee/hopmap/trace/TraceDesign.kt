@@ -107,14 +107,61 @@ object TraceDesign {
 
 /** UI-A3: which part of the map screen a tap is in, and the point it hops to. Pure. */
 object TraceHop {
-    /** -1 = left third (previous point), +1 = right third (next point), 0 = the middle (the map keeps its gestures). */
-    fun zone(x: Float, width: Float): Int = when {
-        width <= 0f -> 0
-        x < width / 3f -> -1
-        x > width * 2f / 3f -> 1
-        else -> 0
+    /**
+     * -1 = the left side (previous pad), +1 = the right side (next pad), 0 = the middle (nothing). [side] = the share of the width
+     * each side takes (UI-A3b: 0.5 by default, the whole map is left or right; 0.33 gives the UI-A3 thirds). A tap is never a
+     * pan or a zoom (MapLibre reports only single taps), so the sides cost the map no gesture.
+     */
+    fun zone(x: Float, width: Float, side: Float = 0.5f): Int {
+        if (width <= 0f) return 0
+        val s = side.coerceIn(0.05f, 0.5f)
+        return when {
+            x < width * s -> -1
+            x >= width * (1f - s) -> 1
+            else -> 0
+        }
     }
 
     /** The index [dir] steps from [cur] among [n] points in time order, kept inside 0..n-1; [cur] < 0 (nothing shown yet) starts from the newest. */
     fun hop(cur: Int, dir: Int, n: Int): Int = if (n <= 0) -1 else if (cur < 0) n - 1 else (cur + dir).coerceIn(0, n - 1)
+
+    /**
+     * UI-A3b-9A (owner 2026-12-18): is a pad at screen point ([x], [y]) really seen? The free part of the map is between
+     * [freeTop] and [freeBottom] (the top of the info panel: a pad behind the panel or the buttons counts as off-screen), with
+     * [margin] on the sides and [above] free above the pad for the animal drawn on it.
+     */
+    fun padSeen(x: Float, y: Float, width: Float, freeTop: Float, freeBottom: Float, margin: Float, above: Float): Boolean =
+        x >= margin && x <= width - margin && y >= freeTop + above && y <= freeBottom - margin
+
+    /** UI-A3b-9A: the screen point the camera must centre on so that the pad at ([x], [y]) lands in the middle of the free part. */
+    fun centreToReveal(x: Float, y: Float, height: Float, freeTop: Float, freeBottom: Float): FloatArray =
+        floatArrayOf(x, y + height / 2f - (freeTop + freeBottom) / 2f)
+
+    /**
+     * UI-A3b-11 (owner y7 feedback on dev3): the pad to select after the trace is drawn again (a map poll, a new local point, a
+     * reload). The selection is kept by TIME, not by index: the pad whose time span holds [selectedT] (else the last pad that
+     * began before it). Only a user who was on the newest pad ([wasNewest]) follows a new newest pad. Nothing selected yet
+     * ([selectedT] null): the newest pad. [starts] and [ends] are the pads' t0 and t1 in time order.
+     */
+    fun keepSelection(selectedT: Long?, wasNewest: Boolean, starts: LongArray, ends: LongArray): Int {
+        val n = starts.size
+        if (n == 0) return -1
+        if (selectedT == null || wasNewest) return n - 1
+        var best = 0
+        for (k in 0 until n) {
+            if (selectedT in starts[k]..maxOf(starts[k], ends[k])) return k
+            if (starts[k] <= selectedT) best = k
+        }
+        return best
+    }
+
+    /**
+     * UI-A3b-11: the camera centre (lat, lon) that puts a pad at ([lat], [lon]) in the MIDDLE of the free part of the map
+     * (between [freeTop] and [freeBottom], in pixels of a map [height] high), computed from the map scale only
+     * ([metersPerPixel] at that latitude), so it does not depend on where the camera is (or is still moving to) now.
+     */
+    fun centreForPad(lat: Double, lon: Double, height: Float, freeTop: Float, freeBottom: Float, metersPerPixel: Double): DoubleArray {
+        val shiftPx = height / 2.0 - (freeTop + freeBottom) / 2.0 // > 0: the pad must sit above the map centre
+        return doubleArrayOf(lat - shiftPx * metersPerPixel / 111_320.0, lon)
+    }
 }

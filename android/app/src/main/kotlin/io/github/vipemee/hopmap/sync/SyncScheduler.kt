@@ -43,7 +43,15 @@ class SyncReceiver : BroadcastReceiver() {
         // recurring StrictMode DiskRead/DiskWrite violations causing the ANR/lag.
         // goAsync also keeps the process alive until the sync coroutine finishes (Doze).
         val pendingResult = goAsync()
+        // CR-B10: finish() at the receiver budget drops the broadcast's implicit wake lock while the cycle (engine init, fix,
+        // uploads) often runs longer: a partial wake lock with a hard timeout (Advanced setting) keeps the CPU on until it ends.
+        val wakeLock = arrayOfNulls<android.os.PowerManager.WakeLock>(1)
         val cycle = CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
+            wakeLock[0] = runCatching {
+                (appContext.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager)
+                    .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "hopmap:sync-cycle")
+                    .apply { setReferenceCounted(false); acquire(io.github.vipemee.hopmap.auth.MvSettings.ms(appContext, io.github.vipemee.hopmap.auth.MvSettings.CYCLE_WAKELOCK_S)) }
+            }.getOrNull()
             try {
                 // F5: what the stored schedule said BEFORE the safety net below touches it: when the
                 // fix was due, and when this very alarm was meant to fire (its delivery delay).
@@ -52,7 +60,7 @@ class SyncReceiver : BroadcastReceiver() {
                 val alarmLateMs = (receivedAt - SecureStore.loadAlarmScheduledTs(appContext)).coerceAtLeast(0L)
                 // Safety net scheduled FIRST, before ANY other disk/Keystore I/O: if the process
                 // is killed mid-cycle (ANR "close"), the consumed alarm is already replaced.
-                SyncScheduler.enqueue(appContext)
+                SyncScheduler.enqueue(appContext, slotRunning = UploadPacer.isDue(appContext))
                 // A1-12 fixed upload schedule: the slot carries ALL network traffic, whether or
                 // not the foreground service runs (its loop only records in that mode).
                 if (UploadPacer.isDue(appContext)) {
@@ -127,7 +135,10 @@ class SyncReceiver : BroadcastReceiver() {
         }
         // setAlarmClock is a one-shot alarm: reschedule the next wake-up once the cycle is over
         // (so it uses the refreshed movement state), whether or not the broadcast is still held.
-        cycle.invokeOnCompletion { SyncScheduler.enqueue(appContext) }
+        cycle.invokeOnCompletion {
+            runCatching { wakeLock[0]?.let { if (it.isHeld) it.release() } }
+            SyncScheduler.enqueue(appContext)
+        }
         // Bounded broadcast: a broadcast that is still open after the budget is an ANR (system
         // limit ~10-60 s). finish() is called at the budget, but the cycle keeps running on IO;
         // the next alarm is already armed at the start of the cycle, so a process killed later
@@ -457,17 +468,18 @@ object SyncScheduler {
         CycleNotes.beginCycle(context, nowMs, trigger, alarmLateMs)
     }
 
-    fun enqueue(context: Context) {
+    /** [slotRunning] = the caller is about to run the due upload slot itself (CR-B9: no extra alarm 1 s later for it). */
+    fun enqueue(context: Context, slotRunning: Boolean = false) {
         // Must NEVER throw: called from the foreground-service loop (uncaught there = crash)
         // and from the app entry point.
         try {
-            enqueueSafe(context)
+            enqueueSafe(context, slotRunning)
         } catch (e: Exception) {
             LogFile.log("SyncScheduler", "enqueue failed (alarm not scheduled): ${LogFile.brief(e)}")
         }
     }
 
-    private fun enqueueSafe(context: Context) {
+    private fun enqueueSafe(context: Context, slotRunning: Boolean) {
         // Sharing off: no background wakeup at all — the user opens the app to see positions,
         // and recording/sync only happens while the app runs.
         if (!SecureStore.loadSharingActive(context)) {
@@ -511,7 +523,8 @@ object SyncScheduler {
         val hbDue = if (hbActive) SecureStore.loadNextHbDueTs(context) else Long.MAX_VALUE
         // A1-12: also wake for the next fixed upload slot.
         // F9-1: only when there is somewhere to upload to (an account or a group).
-        val slotDue = if (paced && UploadPacer.hasUploadTarget(context)) UploadPacer.nextSlot(context, now) else Long.MAX_VALUE
+        // CR-B9: a slot that is due and being run by the caller is not a reason to wake again in 1 s: aim at the slot after it.
+        val slotDue = if (paced && UploadPacer.hasUploadTarget(context)) UploadPacer.alarmSlotTime(UploadPacer.nextSlot(context, now), now, UploadPacer.intervalMs(context, now), slotRunning) else Long.MAX_VALUE
         val firstTrigger = minOf(fixTrigger, hbDue, slotDue).coerceAtLeast(now + 1000L)
         SecureStore.saveAlarmScheduledTs(context, firstTrigger) // F5: lets the receiver measure the delivery delay
         // setAlarmClock: fires even in Doze (unlike setAndAllowWhileIdle, which deep-Doze can

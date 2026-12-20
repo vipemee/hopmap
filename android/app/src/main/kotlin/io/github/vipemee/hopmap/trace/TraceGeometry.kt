@@ -19,7 +19,8 @@ import kotlin.math.min
 object TraceGeometry {
 
     /** A position of the trace: [acc] is the accuracy radius in metres. */
-    class P(val lat: Double, val lon: Double, val acc: Double, val t: Long = 0L, val until: Long = 0L)
+    /** UI-A3b: [row] = the index of the row in TraceData (-1 when not from rows), [motion] = the stored movement word (or null). */
+    class P(val lat: Double, val lon: Double, val acc: Double, val t: Long = 0L, val until: Long = 0L, val row: Int = -1, val motion: String? = null)
 
     class Params(
         /** Douglas-Peucker tolerance (m) of the line drawn when zoomed out. */
@@ -32,6 +33,10 @@ object TraceGeometry {
         val minWidthM: Double,
         /** UI-A3: gaps and stays (null = one line through everything, as before). */
         val design: TraceDesign.Params? = null,
+        /** UI-A3b: most vertices of all the hop arcs together (the samples per arc shrink on long traces, down to a straight hop). */
+        val arcVertexBudget: Int = 40_000,
+        /** UI-A3b-8B: the screen opens on the last movement: this long before the last moving pad (Advanced setting). */
+        val openWindowMs: Long = 3 * 3_600_000L,
     )
 
     class Result(
@@ -56,6 +61,16 @@ object TraceGeometry {
         /** UI-A3: MultiLineString of the grey dashed gap lines, and the stay markers (points). */
         val gapsJson: String = EMPTY,
         val staysJson: String = EMPTY,
+        /** UI-A3b: the pond (TracePond): pads (one per point, one per stay) and the dashed hop arcs coloured by activity. */
+        val padsJson: String = EMPTY,
+        val arcsJson: String = EMPTY,
+        val pads: List<TracePond.Pad> = emptyList(),
+        /** For each pad, the TraceData row of its first point (-1 when the points did not come from rows). */
+        val padRow: IntArray = IntArray(0),
+        /** For each TraceData row, the index of its pad (-1 for an event or a row past the end). */
+        val padOfRow: IntArray = IntArray(0),
+        /** UI-A3b-8B: camera frame of the last movement (centre lat, centre lon, half height, half width), null without pads. */
+        val openFrame: DoubleArray? = null,
     )
 
     /** Positions of a GeoJSON feature array in order; events (null geometry) are skipped. */
@@ -243,7 +258,7 @@ object TraceGeometry {
     /** Same, from the stored JSON text of the features (no JSON parse; events are skipped). */
     fun compute(data: TraceData, p: Params): Result? {
         val pts = arrayOfNulls<P>(data.rows.size)
-        java.util.stream.IntStream.range(0, pts.size).parallel().forEach { i -> pts[i] = TraceFields.position(data.rows[i]) }
+        java.util.stream.IntStream.range(0, pts.size).parallel().forEach { i -> pts[i] = TraceFields.position(data.rows[i], i) }
         return compute(pts.filterNotNull(), p)
     }
 
@@ -252,14 +267,27 @@ object TraceGeometry {
         // UI-A3: the runs the line is drawn in (cut at the gaps, a stay keeps only its two ends); without a design one run, as before.
         var gapsOut = EMPTY
         var staysOut = EMPTY
+        var pondGaps: List<TraceDesign.Gap> = emptyList()
+        var pondStays: List<TraceDesign.Stay> = emptyList()
         val runs: List<List<P>> = if (p.design == null || pts.any { it.t <= 0L }) listOf(pts) else {
             val dp = pts.map { TraceDesign.Pt(it.lat, it.lon, it.acc, it.t, it.until) }
             val gaps = TraceDesign.gaps(dp, p.design)
             val stays = TraceDesign.stays(dp, gaps, p.design)
+            pondGaps = gaps; pondStays = stays
             gapsOut = gapsJson(gaps.map { pts[it.i - 1] to pts[it.i] })
             staysOut = staysJson(stays)
             TraceDesign.runs(pts.size, gaps, stays).map { r -> r.map { pts[it] } }
         }
+        // UI-A3b: the pond (pads, one per stay, and the hop arcs between them; no arc across a gap).
+        val dpAll = pts.map { TraceDesign.Pt(it.lat, it.lon, it.acc, it.t, it.until) }
+        val pads = TracePond.pads(dpAll, pts.map { it.motion }, pondGaps, pondStays)
+        val arcCount = (1 until pads.size).count { !pads[it].gapBefore }
+        val padsOut = TracePond.padsJson(pads)
+        val arcsOut = TracePond.arcsJson(pads, TracePond.samplesPerArc(arcCount, p.arcVertexBudget))
+        val padRow = IntArray(pads.size) { pts[pads[it].first].row }
+        val maxRow = pts.maxOf { it.row }
+        val padOfRow = IntArray(if (maxRow < 0) 0 else maxRow + 1) { -1 }
+        for ((k, pd) in pads.withIndex()) for (i in pd.first..pd.last) { val r = pts[i].row; if (r >= 0) padOfRow[r] = k }
         // Heat: cluster the stops, simplify, then density per ~500 m cell (inside a run only: no heat across a hole).
         val heatRuns = runs.map { simplify(clusterStops(it), p.toleranceM) }
         val heatSegs = ArrayList<Pair<P, P>>()
@@ -308,7 +336,8 @@ object TraceGeometry {
         val first = heatRuns.firstOrNull { it.isNotEmpty() }?.first() ?: pts[0]
         return Result(
             seg.toString(), linesJson(simpleRuns), linesJson(detailRuns), cLat, cLon, latHalf, lonHalf, first.lat, first.lon,
-            pts.size, simpleRuns.sumOf { it.size }, segCells.size, gapsOut, staysOut,
+            pts.size, simpleRuns.sumOf { it.size }, segCells.size, gapsOut, staysOut, padsOut, arcsOut, pads, padRow, padOfRow,
+            TracePond.frame(pads, TracePond.lastMovementRange(pads, p.openWindowMs), p.minWidthM),
         )
     }
 }

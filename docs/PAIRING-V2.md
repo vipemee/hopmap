@@ -131,13 +131,20 @@ This catches a swapped QR (for example the phone scanned someone else's screen).
   `keystore.sealed.viewer` with it on every launch and refresh (fixes W0-3).
 - The phone stores `P` in its Keystore-backed storage, and re-seals `keystore.sealed.viewer`
   every `viewer_reseal_interval_ms` (user setting) while paired, so the desktop stays current.
-- **Unpair** (phone Settings): deletes `keystore.sealed.viewer`, forgets `P`. Pairing again
-  creates a new `P`.
+- **Unpair** (phone Settings): writes the sealed marker `viewer-unpaired.sealed` (sealed with the
+  `P` being forgotten), deletes `keystore.sealed.viewer` and `viewer-delta/`, forgets `P`. Pairing
+  again creates a new `P` and deletes the old marker. The viewer forgets the phone only when the
+  marker opens with its `P` (contract: `UPLOAD-LAYOUT.md` section 5.1).
+- Unpair does NOT delete `hist/` (owner decision q14 A, 2026-12-18): unpair only ends the desktop
+  pairing; `hist/`, the phone's own encrypted history on Murena, stays (only "Delete all my trace"
+  deletes it). The local trace stays on the phone too.
 - Cleanup on both sides: delete `pairing/<id>.resp.json` after use. There are no v1 leftovers to
   clean: HopMap is a new app writing to a new `HopMap/` folder; the old `FindMe/pairing/` files
   belong to the old app (A1-11).
-- "Delete all my trace" and sign-out also delete `keystore.sealed.viewer` (sign-out unpairs first,
-  while the credentials still work).
+- "Delete all my trace" keeps the pairing: it replaces `keystore.sealed.viewer` with an EMPTY base
+  (`filtered: []`), so the viewer shows an empty trace and does not forget the phone
+  (`UPLOAD-LAYOUT.md` section 5.1). Sign-out unpairs first (marker written, base deleted), while
+  the credentials still work.
 
 ## 10. What the server still sees
 

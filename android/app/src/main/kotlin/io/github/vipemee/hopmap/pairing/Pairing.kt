@@ -275,9 +275,12 @@ object Pairing {
         val base = dav.findAccountBase(account.server, creds)
         val passphrase = passphraseOf(pending.p)
         val solo = SoloSync.prepare(context, dav, account, base, SecureStore.getOrCreateMemberId(context))
+        // 3A: the marker of an earlier unpair goes (it could not open with the new P anyway).
+        runCatching { solo.deleteFile(io.github.vipemee.hopmap.sync.ViewerUnpairMarker.FILE) }
         solo.publishSealedTraceAs(context, passphrase, VIEWER_SEALED_NAME)
         SecureStore.saveViewerPassphrase(context, passphrase)
-        SecureStore.saveViewerResealedAt(context, System.currentTimeMillis())
+        // 3A: this base has no baseId, so any delta state of an earlier pairing is void (fresh start, like after an unpair).
+        resetViewerCopyState(context, baseIdMs = 0L, baseWrittenAtMs = System.currentTimeMillis())
         runCatching { dav.delete(pending.respUrl, creds) }
         pending.p.fill(0)
         SecureStore.logEvent(context, "pairing_completed", "id=${pending.idHex.take(8)}…")
@@ -297,21 +300,41 @@ object Pairing {
 
     fun isPaired(context: Context): Boolean = SecureStore.loadViewerPassphrase(context) != null
 
-    /** Unpair: deletes keystore.sealed.viewer from the server and forgets P. */
+    /**
+     * Unpair (docs/UPLOAD-LAYOUT.md section 5.1, 3A, CR-B16): writes the sealed unpair marker (with the P being forgotten),
+     * deletes keystore.sealed.viewer, viewer-delta/, days/, parking and the status files, forgets P and resets the viewer
+     * copy state. hist/ stays (open owner question). The marker and the base deletion must succeed, else nothing is forgotten.
+     */
     @Throws(Exception::class)
     fun unpair(context: Context) {
+        val passphrase = SecureStore.loadViewerPassphrase(context)
         SecureStore.loadAccount(context)?.let { account ->
             val dav = WebDavClient()
             val creds = DavCredentials.Account(account.loginName, account.appPassword)
             val base = dav.findAccountBase(account.server, creds)
             val solo = SoloSync.prepare(context, dav, account, base, SecureStore.getOrCreateMemberId(context))
+            if (passphrase != null) solo.publishUnpairMarker(context, passphrase)
             solo.deleteFile(VIEWER_SEALED_NAME)
+            runCatching { solo.deleteFolder(SoloSync.VIEWER_DELTA_FOLDER) } // CR-B16: old deltas sealed with the old P go too
             runCatching { io.github.vipemee.hopmap.sync.DaysUploadRunner.removeAll(context, solo) } // FX-D: days/ and parking.sealed go too
             runCatching { StatusPublisher.deleteFiles(solo) } // F6/F10: no status or request for an unpaired viewer
         }
         SecureStore.clearViewerPassphrase(context)
+        resetViewerCopyState(context, baseIdMs = 0L, baseWrittenAtMs = 0L)
         SecureStore.logEvent(context, "pairing_removed", "")
-        LogFile.log(TAG, "desktop app unpaired (viewer copy deleted)")
+        LogFile.log(TAG, "desktop app unpaired (marker written, viewer copy and deltas deleted)")
+    }
+
+    /**
+     * CR-B16, 3A: the viewer-copy values start again: [baseIdMs] (0 = no delta base), delta number 0, nothing covered,
+     * [baseWrittenAtMs] as the time of the last base and upload (0 = none).
+     */
+    fun resetViewerCopyState(context: Context, baseIdMs: Long, baseWrittenAtMs: Long) {
+        SecureStore.saveViewerBaseId(context, baseIdMs)
+        SecureStore.saveViewerDeltaSeq(context, 0L)
+        SecureStore.saveViewerCoveredIso(context, "")
+        SecureStore.saveViewerResealedAt(context, baseWrittenAtMs)
+        SecureStore.saveViewerLastUploadAt(context, baseWrittenAtMs)
     }
 
     /**

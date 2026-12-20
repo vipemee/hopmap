@@ -122,6 +122,11 @@ class HopMapApp : Application() {
                     }
                 }
                 logPreviousExitReasons()
+                // CR-S1: backups and GPX shared earlier hold the trace in clear: they do not outlive their share.
+                runCatching {
+                    val n = io.github.vipemee.hopmap.util.ExportFiles.deleteOlderThan(java.io.File(cacheDir, "exports"), System.currentTimeMillis(), SecureStore.loadExportKeepMs(this))
+                    if (n > 0) LogFile.log("HopMapApp", "$n shared export file(s) deleted (CR-S1)")
+                }
                 // MLS engine (mls-kmp, RFC 9420) + restore of the encrypted persisted group state.
                 // The MLS state is only restored if it matches the group of the saved session
                 // (otherwise decryption of the active group's blobs would fail).

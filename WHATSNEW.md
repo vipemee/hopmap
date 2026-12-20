@@ -2,6 +2,37 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## 0.1.0-beta36-dev5 (integrated dev build, branch dev-cr-ui = cr-fixes-main + ui-a3b + owner decisions; not released)
+
+### From cr-fixes-main (0.1.0-beta36-dev1, code review CR of 2026-12-17)
+
+### Fixes
+- **The trace can no longer be lost after one Keystore error (CR-B1).** When the stored key of the trace database could not be read at start, a new key was written over it and the whole trace became unreadable for good. Now the stored key is never replaced: the database is not opened and is retried at the next access; only a Keystore key that is certainly gone lets a new key be made, and the old one is kept aside. Nothing is uploaded from an unreadable store (the viewer copy is not replaced by an empty trace).
+- **"Delete all my trace" deletes the upload queue too (CR-B2).** The queued points were uploaded again after the deletion. The queue, the point held back by thinning, the acceptance and speed windows (last accepted coordinates) and the last status go with the trace.
+- **"Delete all my trace" on Murena, step by step (CR-B3).** One failed step (for example the history folder) no longer stops the others. What could not be deleted is remembered and retried at the next upload, and nothing else is uploaded before it is done. The history folder goes with one request.
+- **Unpair follows the contract (CR-B16, 3A).** Unpair writes a sealed "unpaired" marker for the desktop app, deletes the viewer copy and its delta files, and starts the viewer copy state from zero. "Delete all my trace" keeps the pairing: the desktop copy becomes an empty trace instead of disappearing, so the desktop app no longer forgets the phone. A new pairing starts a fresh base (also cures CR-B7: no day-long wait for deltas after a re-pairing). Contract: docs/UPLOAD-LAYOUT.md section 5.1.
+- **No ciphertext leaves when the MLS state was not saved (CR-B5).** A failed save of the encryption state was ignored, so a restart could reuse a key and nonce. Now the encryption fails instead (decryption stays tolerant).
+- **The low battery warning ends (CR-B4, second half).** It is cleared when the phone charges or is back at 20 % (Advanced setting), even if the "battery OK" broadcast was missed. (The shutdown half was fixed in beta36, F2.)
+- **One alarm per upload slot, not two (CR-B9).** The safety-net alarm set while a slot runs no longer fires again 1 second later.
+- **The alarm cycle is not put to sleep halfway (CR-B10).** A partial wake lock with a hard limit (Advanced setting, 120 s) keeps the CPU on until the cycle ends. New permission: WAKE_LOCK (normal permission, no prompt).
+
+### Security
+- **Plaintext exports are deleted (CR-S1).** The diagnostic backup (the whole trace in clear) and shared GPX files are deleted 10 minutes after the share (Advanced setting) at the next start or return to Settings, and at once by "Delete all my trace".
+
+Tests: CrB1DataKeyTest, CrB2WipeTest, CrB3ServerWipeTest, CrB4BatteryGaspTest, CrB5PersistTest, CrB9SlotAlarmTest, CrS1ExportFilesTest. Not seen on a device (deploy hold).
+
+### Improvements (owner decisions 2026-12-18)
+- **My trace opens on your last movement (UI-A3b, 8B; dev2 opened on the latest day, 3A).** The map frames the last hours of movement (3 hours before your last move, Advanced setting) and the place where you then stayed, so a stay of several days no longer opens on one lone pad; the frame sits above the info panel. Zoom out to see everything; the time slider and Find a moment still reach every point. A period opened from Days still shows that whole period. Tests: TracePondTest (7).
+- **The animal is never hidden behind the panel (UI-A3b, 9A).** A pad behind the info panel or the buttons counts as off-screen: a hop, a tap on a pad or the slider pans the map so the animal shows above the panel. Test: TraceHopTest (4).
+- **No more log flood when My trace opens (10A).** Opening My trace downloaded every upload file of `hist/` and wrote one line per point "undecryptable ... (local cache used)" (about 480 lines on the dev phone, also in beta34): this phone cannot decrypt the points it encrypted itself (MLS forward secrecy: a sender keeps no key for its own messages), so the reading was useless. It is now off by default (Advanced setting "also download the server history"), and when on it writes one summary line per refresh and does not fetch an upload file again once it proved unreadable. Faster opening, less data and battery. Nothing on the phone is lost: the local trace holds every point.
+- **The frog stays where you hopped (UI-A3b-11, owner feedback on dev3).** While My trace was open, the map poll (every 20 s) drew the trace again and put the frog back on the newest pad and the camera back on the opening frame. Now the trace is drawn again only when it changed; the selected pad is kept by its time (a user on the newest pad follows a new point, the others stay where they are) and the camera stays where you left it. In My trace the poll no longer downloads this phone's own position file (pos.bin, about 1 KB every 20 s), which only the live map shows. When a hop pans the map, the frog lands in the middle of the part above the panel, not at an edge (dev5: the map scale is per density-independent pixel; dev4 put the frog too high). Tests: TraceHopTest (6).
+- **Unpair keeps your history on Murena (q14 A).** Unpair only ends the desktop pairing; the encrypted history (`hist/`) is deleted only by "Delete all my trace" (contract: docs/UPLOAD-LAYOUT.md 5.1, docs/PAIRING-V2.md 9).
+
+### New features (from ui-a3b)
+- **My trace looks like the viewer, and the animal hops (UI-A3b).** The trace screen now draws the viewer's pond instead of a blue line: a lily pad per point, fading with age, in the pad colours of your animal (Settings > My icon, the frog by default); ONE bigger pad per stay; dashed hop arcs between successive pads (the viewer's curve), coloured by activity with the shared palette (walk green, vehicle orange, still or unknown grey); the grey long dash across a data hole stays. Your animal sits on the selected pad. A tap on the left half of the map hops it back one pad, on the right half forward, with a short hop along the arc; a tap on a pad hops straight there; the map follows when the pad is off-screen. The buttons, the time slider, Find a moment and the info line stay; a first hint says "Tap the left or right side of the map to hop". Pans, zooms and taps on a marker or a popup are never hops.
+- **My trace is one tap away (UI-A3b).** A new trace button next to the live-position button on the map (before, My trace was only in Journal > Trace).
+- New Advanced settings (with Reset): the hop duration (450 ms), the share of the map width that hops (50 %, 33 % gives thirds), and the most arc points of a long trace (40000). Tests: TracePondTest (6), TraceHopTest (3).
+
 ## 0.1.0-beta36 (vs 0.1.0-beta35)
 
 ### Fixes from the 17 December beta35 log (F1-F8, UI-A3)
