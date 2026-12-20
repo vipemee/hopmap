@@ -335,6 +335,10 @@
     <string name="about_message">HopMap — end-to-end encrypted location sharing (MLS) on your Murena Workspace.\n\nVersion: %1$s (build %2$d)\nLicense: AGPLv3 — source: github.com/vipemee/hopmap\n\nSteps: counted only if you allow “Physical activity”; kept on this phone.</string>
     <string name="delete_all_trace">Delete all my trace</string>
     <string name="export_backup">Export diagnostic backup (share…)</string>
+    <string name="device_name_help">Device name shown in your desktop viewer. Sent sealed, only to your own viewer. Leave empty to use the maker and model.</string>
+    <string name="device_name_hint">Maker and model (default)</string>
+    <string name="device_name_save">Save device name</string>
+    <string name="device_name_saved">Device name saved: %1$s</string>
     <string name="export_backup_title">Export diagnostic backup</string>
     <string name="export_backup_consent">Choose what to include in the export. The trace (your positions) is only exported if you tick its box.</string>
     <string name="export_cat_device">Device: Android version, phone model, RAM, CPU cores</string>

@@ -1411,5 +1411,5 @@ Source: `hopmap-backup-1797750084419.json` (beta36, Fairphone 6, Dec 16 to 20). 
 The owner asked several times to see the device NAME instead of an ID in the desktop viewer. Before DN the phone published no name at all: the solo folder is a hash (`HopMap/solo/<deviceId>`), `status.sealed` had no name field and the viewer copy envelope neither.
 
 - [x] DN1. The phone always publishes `deviceName` (default "Maker Model" from `android.os.Build`, e.g. `Samsung SM-G973F`): optional field in the sealed viewer base, every delta, the empty base written after "Delete all my trace", and `status.sealed` (solo only, never a group). A name change forces a new status at once. Documented in `docs/UPLOAD-LAYOUT.md` section 5 and `docs/STATUS-REPORT.md` section 2. Tests: `DeviceNameTest`, `DeviceNamePublishTest`.
-- [ ] DN2. Settings field "Device name" (plain text, stored locally, empty = default); saving it forces a new viewer base and a new status. Device check on the dev phone.
+- [x] DN2. Settings field "Device name" (plain text, stored locally, empty = default); saving it forces a new viewer base and a new status. Device check on the dev phone.
 - [ ] DN3. Viewer agent: read `deviceName` (newest of status, base, delta), show it instead of the id, fall back to the id when absent.

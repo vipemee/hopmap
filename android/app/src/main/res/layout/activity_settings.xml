@@ -113,6 +113,29 @@
             android:layout_height="wrap_content"
             android:orientation="vertical" />
 
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="@string/device_name_help"
+            android:textSize="12sp" />
+
+        <EditText
+            android:id="@+id/etDeviceName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/device_name_hint"
+            android:importantForAutofill="no"
+            android:inputType="textCapWords"
+            android:maxLength="40" />
+
+        <Button
+            android:id="@+id/btnSaveDeviceName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/device_name_save" />
+
         <Button
             android:id="@+id/btnExportBackup"
             android:layout_width="match_parent"

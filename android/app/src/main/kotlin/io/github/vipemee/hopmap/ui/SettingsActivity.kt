@@ -164,6 +164,18 @@ class SettingsActivity : AppCompatActivity() {
         binding.btnDeleteTrace.setOnClickListener { confirmDeleteTrace() }
 
         // --- Diagnostic backup export (share sheet: LocalSend, mail, …) ---
+        // DN2: the name shown in the owner's own desktop viewer; empty = default "Maker Model".
+        binding.etDeviceName.setText(SecureStore.loadDeviceNameCustom(this).orEmpty())
+        binding.etDeviceName.hint = io.github.vipemee.hopmap.util.DeviceName.default(android.os.Build.MANUFACTURER, android.os.Build.MODEL)
+        binding.btnSaveDeviceName.setOnClickListener {
+            val v = io.github.vipemee.hopmap.util.DeviceName.clean(binding.etDeviceName.text?.toString())
+            SecureStore.saveDeviceNameCustom(this, v)
+            // A new viewer base and a new status go out at the next cycle (both carry the name).
+            SecureStore.saveViewerResealedAt(this, 0L)
+            SecureStore.saveViewerLastUploadAt(this, 0L)
+            binding.etDeviceName.setText(v)
+            Toast.makeText(this, getString(R.string.device_name_saved, io.github.vipemee.hopmap.util.DeviceName.current(this)), Toast.LENGTH_SHORT).show()
+        }
         binding.btnExportBackup.setOnClickListener { exportBackupWithConsent() }
 
         // --- Desktop pairing (v2, docs/PAIRING-V2.md): QR from the in-app scanner + code check ---
