@@ -578,6 +578,21 @@ object SecureStore {
     fun loadOwnTrace(context: Context): JSONArray =
         try { store(context).loadTrace(io.github.vipemee.hopmap.store.TraceStore.KIND_FILTERED) } catch (e: Exception) { JSONArray() }
 
+    /**
+     * CR-I3: the filtered points whose UTC day lies in [fromMs]..[toMs] (window = [TraceWindow]); only those rows are
+     * decrypted and parsed. [window] null = the whole trace (unparseable bound).
+     */
+    fun loadOwnTraceWindow(context: Context, window: LongArray?): JSONArray {
+        if (window == null) return loadOwnTrace(context)
+        return try {
+            val arr = JSONArray()
+            for (row in store(context).loadTraceRowsBetween(io.github.vipemee.hopmap.store.TraceStore.KIND_FILTERED, window[0], window[1])) {
+                try { arr.put(JSONObject(row)) } catch (_: Exception) { }
+            }
+            arr
+        } catch (e: Exception) { JSONArray() }
+    }
+
     /** F4-1: the filtered trace as stored JSON text per feature, in time order (no parse). */
     fun loadOwnTraceRows(context: Context): List<String> =
         try { store(context).loadTraceRows(io.github.vipemee.hopmap.store.TraceStore.KIND_FILTERED) } catch (e: Exception) { emptyList() }

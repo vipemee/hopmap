@@ -268,7 +268,7 @@ class SoloSync private constructor(
         val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
         val bucket = SecureStore.loadPadBucketPosition(context)
         val maxAcc = SecureStore.loadMaxAccuracyM(context).toDouble()
-        val local = SecureStore.loadOwnTrace(context)
+        val local = SecureStore.loadOwnTraceWindow(context, TraceWindow.ofDay(day)) // CR-I3: one UTC day, not the whole trace
         val out = ArrayList<String>()
         for (i in 0 until local.length()) {
             val f = local.optJSONObject(i) ?: continue
@@ -571,7 +571,7 @@ class SoloSync private constructor(
     @Throws(Exception::class)
     fun publishViewerDelta(context: Context, passphrase: String, baseId: String, seq: Long, afterTs: String): String? {
         val filtered = UploadEnvelope.filtered(
-            SecureStore.loadOwnTrace(context),
+            SecureStore.loadOwnTraceWindow(context, TraceWindow.afterIso(afterTs, System.currentTimeMillis())), // CR-I3: only the days that can hold newer points
             SecureStore.loadOwnLastPosition(context)?.let { runCatching { JSONObject(it) }.getOrNull() },
             SecureStore.loadMaxAccuracyM(context).toDouble(),
             afterTs,
