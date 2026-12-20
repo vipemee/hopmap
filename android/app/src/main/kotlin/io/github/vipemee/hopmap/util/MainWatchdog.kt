@@ -68,7 +68,7 @@ object MainWatchdog {
                 if (blockedMs > thresholdMs && tick != reported) {
                     reported = tick
                     val frames = mainThread.stackTrace.take(16).joinToString(" <- ") { it.toString() }
-                    LogFile.log("Watchdog", "main thread blocked ${blockedMs} ms: $frames")
+                    LogFile.logBlock("Watchdog", "main thread blocked ${blockedMs} ms: $frames")
                 }
             }
         }, "main-watchdog").apply { isDaemon = true }.start()

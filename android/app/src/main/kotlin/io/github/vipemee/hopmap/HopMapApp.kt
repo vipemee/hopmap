@@ -27,7 +27,7 @@ class HopMapApp : Application() {
         val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             try {
-                LogFile.log("Crash", "uncaught on thread '${t.name}': ${e.stackTraceToString()}")
+                LogFile.logBlock("Crash", "uncaught on thread '${t.name}': ${e.stackTraceToString()}")
                 // The log stays in private storage (A1-10): it is no longer copied to the public
                 // Downloads folder, where any app with storage access could read it. The user
                 // exports it on request (Settings > diagnostic export).
@@ -73,7 +73,7 @@ class HopMapApp : Application() {
                 // positions (must run before any new join is saved, A1-7).
                 SecureStore.isGroupSharingEnabled(this, "")
                 // F1: log line cap and counter interval come from the settings (off the main thread).
-                LogFile.setLineMaxChars(SecureStore.loadLogLineMaxChars(this))
+                LogFile.setLineMaxChars(SecureStore.loadLogLineMaxChars(this)); LogFile.setBlockMaxChars(SecureStore.loadLogBlockMaxChars(this))
                 io.github.vipemee.hopmap.util.UsageStats.global.intervalMs = SecureStore.loadStatsIntervalMs(this)
                 io.github.vipemee.hopmap.util.UsageStats.global.extra = { io.github.vipemee.hopmap.util.BatteryInfo.describe(this) } // MV6
                 io.github.vipemee.hopmap.sync.StatusPublisher.installConnectivityEvidence(this)
@@ -141,7 +141,7 @@ class HopMapApp : Application() {
                 // (join request pending admin approval).
                 SyncScheduler.enqueue(this)
             } catch (e: Exception) {
-                LogFile.log("HopMapApp", "background init failed: ${e.stackTraceToString()}")
+                LogFile.logBlock("HopMapApp", "background init failed: ${e.stackTraceToString()}")
             }
         }.start()
     }

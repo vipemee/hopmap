@@ -1231,6 +1231,7 @@ object SecureStore {
     fun loadLogMaxBytes(context: Context): Long = getLongPref(context, KEY_LOG_MAX_BYTES, 2_097_152L)
 
     /** F1-1: max characters of one diagnostic log line (the rest becomes "[+N chars]"). */
+    fun loadLogBlockMaxChars(context: Context): Int = getLongPref(context, "log_block_max_chars", 4000L).toInt()
     fun loadLogLineMaxChars(context: Context): Int = getLongPref(context, "log_line_max_chars", 400L).toInt()
 
     /** F1-2: number of log lines included in the export. */

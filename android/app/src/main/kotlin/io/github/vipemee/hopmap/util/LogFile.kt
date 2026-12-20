@@ -62,10 +62,10 @@ object LogFile {
         e.javaClass.simpleName + ": " + capLine(e.message ?: "", maxChars)
 
     /** F1-2: the last [n] lines of [text] (each capped again, old logs may hold huge lines). */
-    fun lastLines(text: String, n: Int, lineMaxChars: Int = DEFAULT_LINE_MAX_CHARS): String {
+    fun lastLines(text: String, n: Int, lineMaxChars: Int = DEFAULT_LINE_MAX_CHARS, blockMaxChars: Int = DEFAULT_BLOCK_MAX_CHARS): String {
         if (n <= 0 || text.isEmpty()) return ""
         val lines = text.lines().let { if (it.isNotEmpty() && it.last().isEmpty()) it.dropLast(1) else it }
-        return lines.takeLast(n).joinToString("\n") { capLine(it, lineMaxChars) }
+        return lines.takeLast(n).joinToString("\n") { capLine(it, if (it.contains(": $BLOCK_MARK")) maxOf(lineMaxChars, blockMaxChars) else lineMaxChars) } // CR-B13: a block line (crash, ANR) keeps its larger cap
     }
 
     /** Export text: the last [n] lines across the rotated and the current log. */
@@ -83,14 +83,23 @@ object LogFile {
 
     const val DEFAULT_LINE_MAX_CHARS = 400
 
+    /** CR-B13: crash and ANR stacks are written as ONE line with this larger cap (setting log_block_max_chars). */
+    const val DEFAULT_BLOCK_MAX_CHARS = 4000
+    const val BLOCK_MARK = "[block] "
+    @Volatile private var blockMaxChars = DEFAULT_BLOCK_MAX_CHARS
+    fun setBlockMaxChars(v: Int) { blockMaxChars = v }
+
+    /** A long multi-line text (a stack trace) as one line with the block cap instead of the 400-character line cap. */
+    fun logBlock(tag: String, rawMsg: String) = log(tag, BLOCK_MARK + rawMsg, blockMaxChars)
+
     @Volatile private var lineMaxChars = DEFAULT_LINE_MAX_CHARS
 
     /** Applies the user setting (read off the main thread by the caller). */
     fun setLineMaxChars(v: Int) { lineMaxChars = v }
 
     @Synchronized
-    fun log(tag: String, rawMsg: String) {
-        val msg = capLine(redact(rawMsg), lineMaxChars)
+    fun log(tag: String, rawMsg: String, maxChars: Int = lineMaxChars) {
+        val msg = capLine(redact(rawMsg), maxChars)
         try {
             Log.d(tag, msg)
         } catch (ignored: Exception) {

@@ -13,6 +13,9 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 ### Viewer copy: a blocked delta number no longer blocks every later delta (CR-B8; dev11)
 - If the phone died after a delta upload worked but before its number was saved, the next try used the same name, got "already exists" and every later delta failed the same way. The number now moves on to the next free one (the viewer tolerates gaps), up to a setting (default 20).
 
+### Crash and ANR stacks are no longer cut to 400 characters (CR-B13; dev11)
+- A crash, a failed start-up and the "main thread blocked" dump are written as one line with a larger cap (4000 characters, setting) and keep it in the diagnostic export, so most of the stack is there.
+
 ## 0.1.0-beta36-dev8 (branch bf-fixes-main on origin/main; not released)
 
 ### Trace view: a new point no longer moves the map (U9; dev build 0.1.0-beta36-dev6/7, branch bf-fixes-main)
