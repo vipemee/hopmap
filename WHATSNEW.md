@@ -19,6 +19,9 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 ### Build: unused JitPack repository removed (CR-S4; dev11)
 - The Gradle build no longer lists jitpack.io; nothing used it (the MLS library is on Maven Central).
 
+### Device transfer no longer copies the encrypted data (CR-S2; dev11)
+- On Android 12+ a phone-to-phone transfer or cloud backup copied the encrypted files without their Keystore keys, which could stop the new phone from starting cleanly. Nothing is copied now (rules file).
+
 ## 0.1.0-beta36-dev8 (branch bf-fixes-main on origin/main; not released)
 
 ### Trace view: a new point no longer moves the map (U9; dev build 0.1.0-beta36-dev6/7, branch bf-fixes-main)
