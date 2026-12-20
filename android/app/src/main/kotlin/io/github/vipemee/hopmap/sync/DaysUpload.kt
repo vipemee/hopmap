@@ -68,26 +68,29 @@ object DaysUpload {
      * One day as it leaves the phone: the summary of section 3 WITHOUT the per-trip `hist`, the phone-only `guess_fp`
      * and the phone-only `empty`. (The summary holds no coordinate to begin with.)
      */
-    fun dayForUpload(d: DaySummary): JSONObject {
+    fun dayForUpload(d: DaySummary, parkingTripStarts: Set<Long> = emptySet()): JSONObject {
         val o = d.toJson()
         o.remove("empty")
+        // PH-4: the phase records of the day (no coordinates), the same stays and trips the day view shows.
+        io.github.vipemee.hopmap.phases.DayPhases.of(d, parkingTripStarts).takeIf { it.isNotEmpty() }?.let { ps -> o.put("phases", JSONArray().also { a -> ps.forEach { a.put(io.github.vipemee.hopmap.phases.LabelCodec.phaseJson(it)) } }) }
         o.optJSONArray("trips")?.let { a -> for (i in 0 until a.length()) a.getJSONObject(i).also { it.remove("hist"); it.remove("guess_fp") } }
         return o
     }
 
     /** What makes a month "changed": the content of its days, not the revision counter or the build time. */
-    fun signature(days: List<DaySummary>): String {
+    fun signature(days: List<DaySummary>, parkingTripStarts: Set<Long> = emptySet()): String {
         val md = MessageDigest.getInstance("SHA-256")
         for (d in days.sortedBy { it.date }) {
-            val o = dayForUpload(d); o.remove("rev"); o.remove("builtAt")
+            val o = dayForUpload(d, parkingTripStarts); o.remove("rev"); o.remove("builtAt")
             md.update(o.toString().toByteArray(Charsets.UTF_8))
         }
         return md.digest().joinToString("") { "%02x".format(it) }.take(24)
     }
 
-    fun monthEnvelope(month: String, seq: Long, exportedAtIso: String, days: List<DaySummary>): JSONObject =
+    fun monthEnvelope(month: String, seq: Long, exportedAtIso: String, days: List<DaySummary>, parkingTripStarts: Set<Long> = emptySet()): JSONObject =
         JSONObject().put("v", 1).put("kind", "hopmap-days").put("month", month).put("seq", seq).put("exportedAt", exportedAtIso)
-            .put("days", JSONArray().also { a -> days.sortedBy { it.date }.forEach { a.put(dayForUpload(it)) } })
+            .put("days", JSONArray().also { a -> days.sortedBy { it.date }.forEach { a.put(dayForUpload(it, parkingTripStarts)) } })
+            .also { io.github.vipemee.hopmap.phases.LabelCodec.putFileFields(it, 0L, null) } // PH-2: phases_version, refine_version
 
     fun parkingEnvelope(rec: ParkingRecord, seq: Long, exportedAtIso: String): JSONObject =
         JSONObject(rec.toJson()).put("seq", seq).put("exportedAt", exportedAtIso)
@@ -106,7 +109,7 @@ object DaysUpload {
      */
     fun sync(
         dav: WebDavClient, creds: DavCredentials, root: String, passphrase: String?, settings: Settings,
-        days: List<DaySummary>, parking: ParkingRecord?, state: State, nowMs: Long,
+        days: List<DaySummary>, parking: ParkingRecord?, state: State, nowMs: Long, parkingTripStarts: Set<Long> = emptySet(),
     ): Result {
         val written = ArrayList<String>()
         val deleted = ArrayList<String>()
@@ -128,14 +131,14 @@ object DaysUpload {
             val byMonth = days.filter { !it.empty }.groupBy { monthOf(it.date) }
             // A month whose days are all gone (purged): its file goes.
             for (m in months.keys.toList()) if (m !in byMonth) if (del("$root/$DAYS_FOLDER/$m.sealed", "days/$m.sealed")) months.remove(m)
-            val changed = byMonth.filter { (m, ds) -> months[m]?.second != signature(ds) }.keys.sorted()
+            val changed = byMonth.filter { (m, ds) -> months[m]?.second != signature(ds, parkingTripStarts) }.keys.sorted()
             if (changed.isNotEmpty()) {
                 if (nowMs - lastWrite < settings.minIntervalMs) {
                     deferred = true
                 } else {
                     for (m in changed) {
                         val seq = (months[m]?.first ?: 0L) + 1
-                        val bytes = seal(monthEnvelope(m, seq, iso(nowMs), byMonth.getValue(m)), passphrase, settings.padBucket)
+                        val bytes = seal(monthEnvelope(m, seq, iso(nowMs), byMonth.getValue(m), parkingTripStarts), passphrase, settings.padBucket)
                         val url = "$root/$DAYS_FOLDER/$m.sealed"
                         try {
                             try {
@@ -145,7 +148,7 @@ object DaysUpload {
                                 dav.mkcol("$root/$DAYS_FOLDER", creds)
                                 dav.put(url, bytes, creds)
                             }
-                            months[m] = seq to signature(byMonth.getValue(m))
+                            months[m] = seq to signature(byMonth.getValue(m), parkingTripStarts)
                             written += "days/$m.sealed"
                         } catch (e: Exception) { failures++ }
                     }

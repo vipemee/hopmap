@@ -57,7 +57,7 @@ object DaysUploadRunner {
             }
             val days = if (s.daysEnabled) DaysRepository.loadSummaries(store, DaysRepository.mergeTolMs(context)) else emptyList()
             val parking = if (s.parkingEnabled) ParkingRecorder.latest(context) else null
-            val r = DaysUpload.sync(solo.webdav, solo.credentials, solo.rootUrl, pass, s, days, parking, st, nowMs)
+            val r = DaysUpload.sync(solo.webdav, solo.credentials, solo.rootUrl, pass, s, days, parking, st, nowMs, PhaseUpload.parkingTripStarts(context))
             SecureStore.saveDaysUploadState(context, r.state.toJson())
             // A failed request stays dirty so the next slot retries; a deferred month waits for its interval (see [due]).
             SecureStore.saveDaysUploadDirty(context, r.failures > 0)
