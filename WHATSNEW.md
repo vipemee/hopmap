@@ -2,6 +2,11 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## 0.1.0-beta36-dev10 (branch cr-next on origin/main; not released)
+
+### Recording-off banner readable (BF1 follow-up; dev9)
+- The red "Recording is OFF since ..." banner now has its own light amber background with dark red text and a red outline, readable in the light and the dark theme (it was red on a dark chip).
+
 ## 0.1.0-beta36-dev8 (branch bf-fixes-main on origin/main; not released)
 
 ### Trace view: a new point no longer moves the map (U9; dev build 0.1.0-beta36-dev6/7, branch bf-fixes-main)
