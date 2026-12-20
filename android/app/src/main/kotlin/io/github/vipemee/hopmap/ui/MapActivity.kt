@@ -222,10 +222,15 @@ class MapActivity : AppCompatActivity() {
             startActivity(Intent(this, DayActivity::class.java).putExtra(DayActivity.EXTRA_DATE, java.time.LocalDate.now().toString()))
         }
         binding.fabShare.setOnClickListener { toggleSharing() }
+        binding.tvRecordingOff.setOnClickListener { toggleSharing() }
         // Two separate mode buttons: live position (refresh + focus) and trace.
         binding.fabFocus.setOnClickListener { showLive() }
-        binding.fabTrace.setOnClickListener { showTrace() } // UI-A3b: My trace one tap away on the map (it was only in Journal > Trace)
-        binding.tvRecordingOff.setOnClickListener { toggleSharing() }
+        binding.fabTrace.setOnClickListener {
+            if (traceMode) { // U9: asking again for the trace is the owner asking to fit it
+                traceFramed = false
+                uiScope.launch { redrawTrace() }
+            } else showTrace()
+        }
         binding.fabPhones.setOnClickListener { showPhonesPanel() }
         JournalBar.bind(this, binding.bottomBar, R.id.nav_map)
         binding.btnFindMoment.setOnClickListener { findMoment() }
@@ -442,7 +447,7 @@ class MapActivity : AppCompatActivity() {
                 drawPoints(JSONArray().put(JSONObject(feature)))
                 val c = JSONObject(feature).getJSONObject("geometry").getJSONArray("coordinates")
                 lastOwnLatLng = LatLng(c.getDouble(1), c.getDouble(0))
-                if (!userMovedCamera) {
+                if (CameraPolicy.decide(traceMode, false, userMovedCamera) == CameraPolicy.Action.FOLLOW) { // U9: never in trace mode
                     map?.moveCamera(CameraUpdateFactory.newLatLngZoom(lastOwnLatLng!!, 15.0))
                 }
             }
@@ -572,21 +577,15 @@ class MapActivity : AppCompatActivity() {
     private val reqBackgroundLocation =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { /* best effort */ }
 
-    private fun toggleSharing() {
-        // Use the in-memory flag (loaded off-main-thread at startup): reading
-        // SecureStore here would do Keystore disk I/O on the main thread (ANR).
-        if (sharingActive) {
-            sharingActive = false
-            // SecureStore = Keystore disk I/O: never on the main thread (ANR).
-            uiScope.launch(Dispatchers.IO) {
     private var pendingStartCause = RecordingPolicy.CAUSE_BUTTON
 
     /**
      * Round button / banner. BF1-2: switching recording OFF asks for confirmation first
      * (provisional wording, owner question bf-q1 in checklist.md).
      */
-                try {
-                    RecordingControl.setActive(this@MapActivity, false, cause)
+    private fun toggleSharing() {
+        // Use the in-memory flag (loaded off-main-thread at startup): reading
+        // SecureStore here would do Keystore disk I/O on the main thread (ANR).
         if (sharingActive) {
             androidx.appcompat.app.AlertDialog.Builder(this)
                 .setTitle(R.string.recording_stop_confirm_title)
@@ -600,6 +599,12 @@ class MapActivity : AppCompatActivity() {
     }
 
     private fun stopSharing(cause: String) {
+        if (sharingActive) {
+            sharingActive = false
+            // SecureStore = Keystore disk I/O: never on the main thread (ANR).
+            uiScope.launch(Dispatchers.IO) {
+                try {
+                    RecordingControl.setActive(this@MapActivity, false, cause)
                     SyncScheduler.enqueue(this@MapActivity) // sharing off: cancels the background alarm
                 } catch (e: Exception) {
                     LogFile.log(TAG, "stop-sharing IO failed: ${e.stackTraceToString()}")
@@ -622,6 +627,9 @@ class MapActivity : AppCompatActivity() {
             updateShareUi()
             Toast.makeText(this, R.string.sharing_stopped_msg, Toast.LENGTH_LONG).show()
         }
+    }
+
+    private fun startSharing() {
         val perms = mutableListOf(
             Manifest.permission.ACCESS_FINE_LOCATION,
             Manifest.permission.ACCESS_COARSE_LOCATION,
@@ -629,19 +637,9 @@ class MapActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             perms.add(Manifest.permission.POST_NOTIFICATIONS)
         }
-    }
-
-    private fun startSharing() {
         reqPermissions.launch(perms.toTypedArray())
     }
 
-    private fun updateShareUi() {
-        val active = sharingActive
-        binding.fabShare.setImageResource(R.drawable.ic_my_location)
-        binding.fabShare.backgroundTintList =
-            ContextCompat.getColorStateList(this, if (active) R.color.sharing_on_color else R.color.sharing_off_color)
-        binding.fabShare.contentDescription =
-            getString(if (active) R.string.sharing_toggle_stop else R.string.sharing_toggle_start)
     /** BF1-1: persistent warning while recording is off (since when), tap = turn on. */
     private fun updateRecordingBanner(active: Boolean) {
         if (!RecordingPolicy.bannerVisible(active)) {
@@ -661,6 +659,14 @@ class MapActivity : AppCompatActivity() {
         }
     }
 
+    private fun updateShareUi() {
+        val active = sharingActive
+        binding.fabShare.setImageResource(R.drawable.ic_my_location)
+        binding.fabShare.backgroundTintList =
+            ContextCompat.getColorStateList(this, if (active) R.color.sharing_on_color else R.color.sharing_off_color)
+        binding.fabShare.contentDescription =
+            getString(if (active) R.string.sharing_toggle_stop else R.string.sharing_toggle_start)
+        updateRecordingBanner(active)
         updateStatusIcons()
     }
 
@@ -668,7 +674,6 @@ class MapActivity : AppCompatActivity() {
      * 3 small indicators at the top of the map: location available (permission +
      * provider on — tap to re-check), Murena account signed in, position shared
      * with at least one group. The MEANINGFUL icon is always shown (white on a dot);
-        updateRecordingBanner(active)
      * the state is given by the dot color on the Okabe-Ito colorblind-safe palette
      * (blue #0072B2 = OK, orange #E69F00 = issue). Tap shows a detailed explanation.
      */
@@ -922,6 +927,8 @@ class MapActivity : AppCompatActivity() {
      * positions and redraws.
      */
     private fun refreshPositions() {
+        // BF1-1: a refresh shows a fresh position even while recording is off: say so.
+        if (!sharingActive) Toast.makeText(this, R.string.recording_off_refresh_msg, Toast.LENGTH_LONG).show()
         uiScope.launch(Dispatchers.IO) { SecureStore.logEvent(this@MapActivity, "manual_refresh") }
         // Show the last known position right away: the map zooms immediately
         // without waiting for the fresh GPS fix + the network sync below.
@@ -929,8 +936,6 @@ class MapActivity : AppCompatActivity() {
         updateStatusIcons() // refresh the top icons immediately (location switch etc.)
         uiScope.launch(Dispatchers.IO) {
             try {
-        // BF1-1: a refresh shows a fresh position even while recording is off: say so.
-        if (!sharingActive) Toast.makeText(this, R.string.recording_off_refresh_msg, Toast.LENGTH_LONG).show()
                 // 1. Current position published right away (offline: queue).
                 // A manual refresh ALWAYS requests a fresh fix (never a cached last-known one).
                 val lm = getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
@@ -2101,12 +2106,15 @@ class MapActivity : AppCompatActivity() {
             val b = org.maplibre.android.geometry.LatLngBounds.Builder()
                 .include(org.maplibre.android.geometry.LatLng(cLat - latHalf, cLon - lonHalf))
                 .include(org.maplibre.android.geometry.LatLng(cLat + latHalf, cLon + lonHalf))
-            try {
-                m.moveCamera(CameraUpdateFactory.newLatLngBounds(b.build(), 80))
-            } catch (e: Exception) {
-                m.moveCamera(CameraUpdateFactory.newLatLngZoom(all.last(), 13.0))
+            if (CameraPolicy.decide(true, !traceFramed, userMovedCamera) == CameraPolicy.Action.FIT_TRACE) {
+                traceFramed = true
+                try {
+                    m.moveCamera(CameraUpdateFactory.newLatLngBounds(b.build(), 80))
+                } catch (e: Exception) {
+                    m.moveCamera(CameraUpdateFactory.newLatLngZoom(all.last(), 13.0))
+                }
             }
-        } else if (!traceMode && !userMovedCamera) {
+        } else if (CameraPolicy.decide(traceMode, false, userMovedCamera) == CameraPolicy.Action.FOLLOW) {
             // Auto-follow: on each new position, recenter — unless the user
             // panned/zoomed the map manually (the focus button re-enables follow).
             val target = lastOwnLatLng ?: all.firstOrNull()
