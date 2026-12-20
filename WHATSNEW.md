@@ -7,6 +7,9 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 ### Trace view: a new point no longer moves the map (U9; dev build 0.1.0-beta36-dev6/7, branch bf-fixes-main)
 - In "My trace" the camera is fitted to the trace once, when you open it (or tap the trace button again to ask for it). A newly recorded point, a refresh or a poll only adds to the line and never changes the centre or the zoom, whether or not you panned. Recentring on your own position stays in the live view only.
 
+### Gap reason kept when the first fix is rejected (CR-B14; dev7)
+- The reason of a recording gap ("phone was off", "service killed", ...) is now cleared only when the point that carries it is accepted. Before, a rejected first fix after the gap (kept in the raw trace only) used it up, and the next filtered point, which Days and the viewer read, had no reason.
+
 ### Group history purge (CR-B15; dev7)
 - The cleanup of old group history folders never deleted anything (the folder name was read as empty because the address ends with a slash). It now reads the day like the solo purge does; covered by a unit test.
 

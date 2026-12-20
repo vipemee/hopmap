@@ -1194,6 +1194,9 @@ object SecureStore {
         try { prefs(context).edit().putLong("parking_pending_since", since).putLong("parking_pending_runs", runs).putLong("parking_pending_last", last).apply() } catch (e: Exception) { Log.e(TAG, "parking pending", e) }
     }
 
+    /** CR-B14: clears the pending gap reason; called only when the point that carries it was accepted. */
+    fun clearGapReason(context: Context) = savePendingGapReason(context, null)
+
     /** Reads and clears the pending gap reason. */
     fun takeGapReason(context: Context): String? = try {
         val r = prefs(context).getString("pending_gap_reason", null)

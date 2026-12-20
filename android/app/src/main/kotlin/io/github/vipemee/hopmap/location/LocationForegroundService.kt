@@ -372,7 +372,7 @@ class LocationForegroundService : Service() {
                     SecureStore.logEvent(this, "movement_state", detail)
                     SecureStore.saveOwnTraceEvent(this, "movement_state", detail, retention)
                 }
-                geojson = LocationProvider.stampGeoJson(LocationProvider.buildGeoJson(loc), SecureStore.loadLastIntervalMs(this), movement = if (noFixNow) "unknown" else machine.state.label, steps = stepsDelta, gapMovement = MovementEvidence.gapClass(this, evidence), gapReason = if (noFixNow) null else SecureStore.takeGapReason(this))
+                geojson = LocationProvider.stampGeoJson(LocationProvider.buildGeoJson(loc), SecureStore.loadLastIntervalMs(this), movement = if (noFixNow) "unknown" else machine.state.label, steps = stepsDelta, gapMovement = MovementEvidence.gapClass(this, evidence), gapReason = if (noFixNow) null else SecureStore.peekGapReason(this))
                 // Display policy: if the new fix is less accurate than the previous one and the
                 // previous point is inside the new accuracy circle, the new point still goes to
                 // the history but the previous position stays the displayed current one.
@@ -385,6 +385,7 @@ class LocationForegroundService : Service() {
                 // RAW trace only: no displayed position, no filtered point, no upload, no queue.
                 val verdict = PositionGate.check(this, geojson)
                 accepted = verdict.accepted
+                if (verdict.accepted && !noFixNow) SecureStore.clearGapReason(this) // CR-B14: the reason is consumed only by an accepted point
                 val current = if (verdict == io.github.vipemee.hopmap.location.PositionAcceptance.Verdict.ACCEPT) {
                     PositionPolicy.displayedCurrent(this, previous, geojson, moving = PositionPolicy.movingForJump(detector?.moving ?: true, machine.state == MovementState.VEHICLE, lastSpeed, io.github.vipemee.hopmap.auth.MvSettings.flag(this, io.github.vipemee.hopmap.auth.MvSettings.STATIONARY_JUMP_VEHICLE), SecureStore.loadVehicleGate(this).bikeSpeedMps))
                 } else {
