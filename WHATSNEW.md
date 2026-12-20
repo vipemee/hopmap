@@ -2,7 +2,7 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
-## 0.1.0-beta36-dev15 (branch phases-impl on origin/main; not released)
+## 0.1.0-beta37 (vs 0.1.0-beta36), pre-release
 
 ### The phone labels your trace for the desktop viewer (PH-1 to PH-5; dev15)
 - The phone now decides, on the device, what you were doing at each point of your trace: walk, run, bike, vehicle, rest or parking, and groups the points into phases (a walk, a drive, a stay). It sends these labels, sealed, only to your own desktop viewer (in the trace copy, and in the day summaries when you switched them on); the viewer no longer has to guess. Labels carry no position and no address. An older viewer ignores them, and an older trace has none.
@@ -11,17 +11,14 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 - Settings has a switch "Send activity labels to the desktop viewer" (default on; dev16). When off, the viewer gets plain points.
 - Technical: labels cost about 4 bytes per point on a real export of 86 points (1.3 percent of the trace copy; a group is written only when the phase changes, so denser traces cost less per point); a switch `phases_upload_enabled` (default on) turns them off.
 
-## 0.1.0-beta36-dev14 (branch device-name on origin/main; not released)
 
 ### Choose your device name (DN2; dev14)
 - Settings has a new "Device name" field. Type a plain name (for example "Vincent's S10") and tap Save: the desktop viewer shows it after the next upload. Leave it empty to use the maker and model. The name stays on the phone and is sent only sealed, to your own viewer.
 
-## 0.1.0-beta36-dev13
 
 ### Your phone has a name in the desktop viewer (DN1; dev13)
 - The phone now tells your own desktop viewer its name, by default the maker and model (for example "Samsung SM-G973F"), instead of leaving the viewer to show an id. The name travels sealed, in the same files as the trace copy and the status, so the server cannot read it, and it is written again after "Delete all my trace". Nothing is sent to a group. Older viewers ignore it.
 
-## 0.1.0-beta36-dev12 (branch cr-next2 on origin/main; not released)
 
 ### Comments corrected (CR-C5; dev12)
 - Internal, no visible change: the class docs of the location service, boot receiver, sync receiver, significant-motion watcher and solo sync no longer mention WorkManager, a thread that is not used, or the old day-file layout.
@@ -32,7 +29,6 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 ### Less work per position upload (CR-C4; dev12)
 - The phone no longer encrypts a position it does not send: the shared-group history copy is only sealed when history is uploaded, and the current position is only sealed when it is newer than the last published one. Fewer MLS operations (each also saves the group state), so slightly less battery. Nothing changes on the server.
 
-## 0.1.0-beta36-dev10 (branch cr-next on origin/main; not released)
 
 ### Recording-off banner readable (BF1 follow-up; dev9)
 - The red "Recording is OFF since ..." banner now has its own light amber background with dark red text and a red outline, readable in the light and the dark theme (it was red on a dark chip).
@@ -55,7 +51,6 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 ### Smaller stored position JSON (CR-C7; dev11)
 - The GeoJSON of a fix is stored and padded compact instead of pretty-printed.
 
-## 0.1.0-beta36-dev8 (branch bf-fixes-main on origin/main; not released)
 
 ### Trace view: a new point no longer moves the map (U9; dev build 0.1.0-beta36-dev6/7, branch bf-fixes-main)
 - In "My trace" the camera is fitted to the trace once, when you open it (or tap the trace button again to ask for it). A newly recorded point, a refresh or a poll only adds to the line and never changes the centre or the zoom, whether or not you panned. Recentring on your own position stays in the live view only.
@@ -78,7 +73,6 @@ Fixes
 - **History uploads after "Delete all my trace" (BF3).** Already fixed by F3 in beta36 (hist/ and the day folder are recreated, one attempt). New here: when the solo root is gone too, the parent chain is created as well.
 
 
-## 0.1.0-beta36-dev5 (integrated dev build, branch dev-cr-ui = cr-fixes-main + ui-a3b + owner decisions; not released)
 
 ### From cr-fixes-main (0.1.0-beta36-dev1, code review CR of 2026-12-17)
 
