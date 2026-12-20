@@ -29,7 +29,8 @@ import java.util.TimeZone
  * HopMap/solo/
  * ├── config.bin                encrypted config (MLS application message of the solo group)
  * ├── pos.bin                   current position (encrypted MLS message, rewritten at each send)
- * └── hist/YYYY-MM-DD.bin       day's history (JSON array of base64 MLS blobs, rewritten)
+ * └── hist/YYYY-MM-DD.bin       layout 1 (legacy): day file, JSON array of base64 MLS blobs, rewritten
+ *     hist/YYYY-MM-DD/HHMM-n.bin  layout 2: small create-only batch files, never rewritten (docs/UPLOAD-LAYOUT.md)
  * ```
  *
  * Zero knowledge preserved: the encryption is that of a single-member MLS group
@@ -62,9 +63,9 @@ class SoloSync private constructor(
         private val ownOnlyFiles: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
         /**
-         * Dossier privé d'un appareil : HopMap/solo/<memberId>/ — un sous-dossier par appareil
-         * pour éviter les 423 (Locked) quand plusieurs téléphones partagent le même compte
-         * Murena et écriraient sinon le même pos.bin.
+         * Private folder of one device: HopMap/solo/<memberId>/ - one subfolder per device,
+         * to avoid 423 (Locked) answers when several phones share the same Murena account
+         * and would otherwise write the same pos.bin.
          */
         fun soloBase(webdavBase: String, memberId: String): String =
             webdavBase.trimEnd('/') + "/${GroupRepository.ROOT_FOLDER}/$SOLO_FOLDER/$memberId"
@@ -208,8 +209,8 @@ class SoloSync private constructor(
         if (tsMs > 0 && tsMs <= SecureStore.loadLastPublishedTs(context)) {
             LogFile.log(TAG, "pos.bin not re-published: point not newer than the last published one")
         } else {
-            dav.put("$root/pos.bin", currentBlob, creds)
         val currentBlob = engine.encryptApplicationMessage(io.github.vipemee.hopmap.util.Padding.padJson(currentGeojson, SecureStore.loadPadBucketPosition(context)).toByteArray(Charsets.UTF_8))
+            dav.put("$root/pos.bin", currentBlob, creds)
             if (tsMs > 0) SecureStore.saveLastPublishedTs(context, tsMs)
         }
 

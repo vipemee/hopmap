@@ -22,7 +22,8 @@ import io.github.vipemee.hopmap.webdav.WebDavClient
 
 /**
  * Periodic background sync (ADR 14 adapted: no push in MVP) via AlarmManager
- * (framework — no androidx.work dependency): setAlarmClock (fires even in Doze),
+ * (framework — no androidx.work dependency): setAndAllowWhileIdle always, plus setAlarmClock (exact, fires
+ * in Doze, shows the alarm icon) only while walking or in a vehicle and when the setting allows it (AlarmPolicy),
  * network constraint checked on wake-up. The receiver downloads the modified
  * MLS positions (ETags), applies the messages relayed in mls/, purges the cooperative
  * history, and — when sharing is active — records a fresh position (daemon mode).

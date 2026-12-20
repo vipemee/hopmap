@@ -19,11 +19,14 @@ import io.github.vipemee.hopmap.util.UsageStats
  *
  * The trigger fires once and must be re-armed: [start] re-arms it after every fire, so
  * [awaitTrigger] can be called repeatedly. It only signals "movement started" (edge from
- * still); while already moving (e.g. creeping in a traffic jam) it may NOT re-fire —
+ * still); some phones also re-fire within seconds while moving in a pocket, so every trigger goes through a
+ * [TriggerGate] cooldown (user setting) and a trigger suppressed meanwhile is delivered once when it ends.
+ * While already moving (e.g. creeping in a traffic jam) it may NOT re-fire —
  * re-classification then comes from the regular fixes fed to the [MovementStateMachine].
  *
- * The listener must be registered on a thread WITH a Looper (HandlerThread here — the daemon
- * runs on Dispatchers.IO threads which have none).
+ * [requestTriggerSensor] delivers the trigger on the main looper (the callback only gates the trigger and
+ * sends to a channel, so it stays cheap). The private HandlerThread is used only for the delayed delivery of a
+ * trigger that was held back by the cooldown (the daemon runs on Dispatchers.IO threads, which have no Looper).
  */
 class SignificantMotionWatcher(context: Context) {
 

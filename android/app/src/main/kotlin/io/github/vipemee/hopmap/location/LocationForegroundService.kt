@@ -33,7 +33,8 @@ import io.github.vipemee.hopmap.webdav.WebDavClient
  * (LocationProvider) → GeoJSON RFC 7946 → MLS encryption → PUT pos/ + hist/, then incoming sync
  * (other members' positions + relayed MLS messages) and cooperative history purge.
  * Interval: 15–30 s in a vehicle, 1–2 min on foot, 5–15 min stopped.
- * No wakelock. In the background, WorkManager takes over (next step).
+ * No wakelock. When the app is in the background the same cycle is driven by AlarmManager wake-ups
+ * (SyncScheduler / SyncReceiver; there is no WorkManager in this app) and by the significant-motion trigger.
  */
 class LocationForegroundService : Service() {
 

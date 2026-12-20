@@ -4,6 +4,9 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 
 ## 0.1.0-beta36-dev12 (branch cr-next2 on origin/main; not released)
 
+### Comments corrected (CR-C5; dev12)
+- Internal, no visible change: the class docs of the location service, boot receiver, sync receiver, significant-motion watcher and solo sync no longer mention WorkManager, a thread that is not used, or the old day-file layout.
+
 ### One distance function (CR-C6; dev12)
 - Internal clean-up, no visible change: the great-circle distance existed three times (location filter, position policy, days); it is now one `util.Geo` object, with a unit test. `PositionFilter` no longer owns it, so it can be removed later (A2-7, A5).
 

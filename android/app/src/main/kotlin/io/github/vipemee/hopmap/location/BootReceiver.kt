@@ -12,7 +12,7 @@ import io.github.vipemee.hopmap.sync.SyncScheduler
 import io.github.vipemee.hopmap.util.LogFile
 
 /**
- * On device boot: reschedules the periodic WorkManager sync.
+ * On device boot: re-arms the AlarmManager wake-up of the background sync (SyncScheduler; no WorkManager).
  *
  * The sharing foreground service is NOT restarted here: since Android 12, a foreground service
  * cannot be started from the background (BOOT_COMPLETED is not an
