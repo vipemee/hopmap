@@ -2,6 +2,20 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## 0.1.0-beta36-dev6 (branch bf-fixes-main on origin/main; not released)
+
+### Trace view: a new point no longer moves the map (U9; dev build 0.1.0-beta36-dev6, branch bf-fixes-main)
+- In "My trace" the camera is fitted to the trace once, when you open it (or tap the trace button again to ask for it). A newly recorded point, a refresh or a poll only adds to the line and never changes the centre or the zoom, whether or not you panned. Recentring on your own position stays in the live view only.
+
+### Missed moves on the beta phone: recording switch-off warning, motion retry, delete-all recovery (BF1-BF3; dev build 0.1.0-beta36-dev6, branch bf-fixes-main)
+Found in the beta36 export of Dec 16 to 20: recording had been switched off by one accidental tap and nobody noticed for three days; many motion wake-ups got only a coarse fix and went back to sleep for 15 to 30 minutes; after "Delete all my trace" history uploads failed for 16 hours.
+
+Fixes
+- **Recording switched off without notice (BF1).** While recording is off the map shows a red banner "Recording is OFF since <date time>. Tap to turn on." (tap = turn on). A manual refresh while recording is off says that nothing is recorded. Switching recording off with the round button stops at once and shows an 8 s UNDO snackbar (owner answer bf-q1 = B; no dialog). Every start and stop is written to the diagnostic log and the event log with its cause (button, auto_start, ...). Reminder notification after 2 hours with recording off (owner answer bf-q2 = B): setting `recording_reminder_hours`, default 2, 0 = no reminder; turning recording on (or UNDO) cancels it.
+- **Motion wake-up with only a coarse fix (BF2).** A cycle started by significant motion (or by its own retry) that gets no acceptable fix is retried after 45 s with a 30 s GPS wait, at most 3 times per motion trigger, instead of waiting the stopped interval. Settings `motion_retry_max` (3, 0 = off), `motion_retry_delay_ms`, `motion_retry_wait_s`. The hourly counters line shows `motion_retries=`.
+- **History uploads after "Delete all my trace" (BF3).** Already fixed by F3 in beta36 (hist/ and the day folder are recreated, one attempt). New here: when the solo root is gone too, the parent chain is created as well.
+
+
 ## 0.1.0-beta36-dev5 (integrated dev build, branch dev-cr-ui = cr-fixes-main + ui-a3b + owner decisions; not released)
 
 ### From cr-fixes-main (0.1.0-beta36-dev1, code review CR of 2026-12-17)
@@ -183,17 +197,6 @@ Tests: CrB1DataKeyTest, CrB2WipeTest, CrB3ServerWipeTest, CrB4BatteryGaspTest, C
 - The same activity has the same colour everywhere: a small dot before the activity name in the day rows, on the trip card and in the activity list, and the colour of the bar in Stats. Six colour families chosen to be told apart by people with colour-blindness (walk, run, bike, car, public transport, other); train, bus and tram share one colour and keep their own names. The text label is always there, so colour is never the only clue. The table of colours is in docs/DAYS.md (section 12 item 33) for the viewer. Checked by unit tests (contrast of at least 3 to 1 on the app's real light and dark backgrounds, and a colour-vision-deficiency simulation); not yet seen on the phone.
 
 ## 0.1.0-beta31 (vs 0.1.0-beta30)
-
-### Trace view: a new point no longer moves the map (U9; dev build 0.1.0-beta31-dev1, branch bf-fixes)
-- In "My trace" the camera is fitted to the trace once, when you open it (or tap the trace button again to ask for it). A newly recorded point, a refresh or a poll only adds to the line and never changes the centre or the zoom, whether or not you panned. Recentring on your own position stays in the live view only.
-
-### Missed moves on the beta phone: recording switch-off warning, motion retry, delete-all recovery (BF1-BF3; dev build 0.1.0-beta31-dev1, branch bf-fixes)
-Found in the beta36 export of Dec 16 to 20: recording had been switched off by one accidental tap and nobody noticed for three days; many motion wake-ups got only a coarse fix and went back to sleep for 15 to 30 minutes; after "Delete all my trace" history uploads failed for 16 hours.
-
-Fixes
-- **Recording switched off without notice (BF1).** While recording is off the map shows a red banner "Recording is OFF since <date time>. Tap to turn on." (tap = turn on). A manual refresh while recording is off says that nothing is recorded. Switching recording off with the round button stops at once and shows an 8 s UNDO snackbar (owner answer bf-q1 = B; no dialog). Every start and stop is written to the diagnostic log and the event log with its cause (button, auto_start, ...). Reminder notification after 2 hours with recording off (owner answer bf-q2 = B): setting `recording_reminder_hours`, default 2, 0 = no reminder; turning recording on (or UNDO) cancels it.
-- **Motion wake-up with only a coarse fix (BF2).** A cycle started by significant motion (or by its own retry) that gets no acceptable fix is retried after 45 s with a 30 s GPS wait, at most 3 times per motion trigger, instead of waiting the stopped interval. Settings `motion_retry_max` (3, 0 = off), `motion_retry_delay_ms`, `motion_retry_wait_s`. The hourly counters line shows `motion_retries=`.
-- **History uploads after "Delete all my trace" (BF3).** A missing `hist/` folder (409 on the day folder) is now created together with the day folder (and the solo root when needed) and the batch is written at once; "Delete all my trace" also leaves an empty `hist/` behind. A MKCOL 409 is now a ConflictException (still an IOException).
 
 ### My own marker in solo mode (U7-1; dev build 0.1.0-beta30-dev12, branch b1-b2-fixes)
 - Without a group, your own phone is always the green frog, even when you tested groups before (it used to take the first free animal of a list that kept leftovers of old groups). Leaving or deleting a group now also removes that group's animal table.
