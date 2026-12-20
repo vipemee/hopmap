@@ -344,6 +344,8 @@
     <string name="phases_nothing">Nothing to re-analyse: every day already carries the current analysis.</string>
     <string name="phases_confirm">%1$d day(s) were sent with an older analysis. They get new labels and your desktop copy (about %2$d KB) is uploaded once, at the next upload. Nothing is sent without this tap.</string>
     <string name="phases_queued">Re-analysis queued: it goes out at the next upload.</string>
+    <string name="set_phases_upload">Send activity labels to the desktop viewer</string>
+    <string name="set_phases_upload_help">When on, the phone labels each point of your trace (walk, run, bike, vehicle, rest, parking) and sends the labels, sealed, only to your own desktop viewer. When off, the viewer shows plain points. Labels hold no position.</string>
     <string name="export_backup_title">Export diagnostic backup</string>
     <string name="export_backup_consent">Choose what to include in the export. The trace (your positions) is only exported if you tick its box.</string>
     <string name="export_cat_device">Device: Android version, phone model, RAM, CPU cores</string>

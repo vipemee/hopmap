@@ -1538,6 +1538,7 @@ object SecureStore {
     fun saveViewerResealedAt(context: Context, ts: Long) = putLongPref(context, KEY_VIEWER_RESEALED_AT, ts)
     /** PH-2: send the activity labels to the owner's own desktop viewer (setting, default on); off = no label and no file field is written. */
     fun loadPhasesUploadEnabled(context: Context): Boolean = getBoolPref(context, "phases_upload_enabled", true)
+    fun savePhasesUploadEnabled(context: Context, on: Boolean) = putBoolPref(context, "phases_upload_enabled", on)
     /** PH-3 (3B): the labels each UTC day was last uploaded with (phone only, never uploaded); see phases.DayLabelStore. */
     fun loadPhaseLabelStore(context: Context): String? = getStringPrefOrNull(context, "phase_label_store")
     fun savePhaseLabelStore(context: Context, json: String) = putStringPrefValue(context, "phase_label_store", json)

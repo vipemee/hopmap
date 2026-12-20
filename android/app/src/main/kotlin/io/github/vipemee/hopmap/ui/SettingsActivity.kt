@@ -784,6 +784,14 @@ class SettingsActivity : AppCompatActivity() {
             isChecked = SecureStore.loadStatusBattery(this@SettingsActivity)
             setOnCheckedChangeListener { _, on -> uiScope.launch(Dispatchers.IO) { SecureStore.saveStatusBattery(this@SettingsActivity, on) } }
         })
+        // PH-2: the activity labels sent to the owner's own desktop viewer (default on).
+        container.addView(com.google.android.material.materialswitch.MaterialSwitch(this).apply {
+            text = getString(R.string.set_phases_upload)
+            textSize = 14f
+            isChecked = SecureStore.loadPhasesUploadEnabled(this@SettingsActivity)
+            setOnCheckedChangeListener { _, on -> uiScope.launch(Dispatchers.IO) { SecureStore.savePhasesUploadEnabled(this@SettingsActivity, on) } }
+        })
+        container.addView(android.widget.TextView(this).apply { text = getString(R.string.set_phases_upload_help); textSize = 12f })
         // F5-5: exact wake-ups while stopped (default off): the cheapest fix if sleep mode delays the checks.
         container.addView(com.google.android.material.materialswitch.MaterialSwitch(this).apply {
             text = getString(R.string.set_stopped_alarm_clock)
