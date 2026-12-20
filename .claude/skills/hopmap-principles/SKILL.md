@@ -7,7 +7,7 @@ description: HopMap product constraints checklist (E2E, privacy, transparency, n
 
 HopMap is an open-source Android app for **end-to-end encrypted location sharing** (MLS groups) that also works in **solo mode**, either purely **local** or bound to a **Murena** (Nextcloud/WebDAV) account. The server is untrusted: it only ever stores ciphertext.
 
-Reference backlog: `FINDME_WORKPLAN.md` (repo root). Project conventions: `AGENTS.md`.
+Reference backlog: `WORKPLAN.md` (repo root). Project conventions: `AGENTS.md`.
 
 ## Checklist for every change
 

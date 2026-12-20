@@ -14,6 +14,8 @@ How findings were verified:
 
 ---
 
+> **ORDER OF WORK (owner decision, 2026-12-20, via the manager):** 1. BF1, BF2, BF3 (section BF, end of file) in that order. 2. U9 (trace camera does not move on a new point). 3. CR backlog (CR-B14, CR-B15, CR-I3, CR-I4, then the rest). The phases contract (PH-1 to PH-4) unblocks the viewer clean-up: write it after BF. Deploy hold still applies (dev builds only).
+
 # PRIORITY 0 — Field feedback from 3 days of beta use (2026-12-11)
 
 **These items come BEFORE everything else in this file. Group management work is paused until they are done.**
@@ -667,6 +669,15 @@ Plan (branch st1-u7, worktree ../hopmap-wt-st1, from main at 0.1.0-beta33; phone
 
 ## Owner decisions 2026-12-14 (manager)
 - q5 no push (checking every 5 minutes stays). q11 default data mode Full. q12 battery and data modes = two separate choices on one Modes screen (Priority 3, M1-M3). q10 (default battery preset) stays open until the day-long battery measurement. U7-2..U7-5 (My icon picker shared with the group) are in the next batch.
+## U9. Trace view: a newly recorded point must not move the camera (owner request 2026-12-18) - DONE in code on branch bf-fixes (dev1), device check pending
+Owner: "In trace mode, I don't want the map to zoom on a newly acquired position. That behaviour belongs to the live view only."
+Cause (manager, from the code): in trace mode every new point (poll at `MapActivity.kt` ~753, manual refresh ~935) calls `redrawTrace()`, and the trace branch of the drawing code (~1611) calls `moveCamera(newLatLngBounds(...))` on every redraw. It does NOT check `userMovedCamera`, even though its comment says "unless the user panned/zoomed manually". So the view jumps while the owner looks at a part of the trace.
+- [x] U9-1. (dev1, ui/CameraPolicy.kt) In trace mode, fit the camera to the trace only ONCE: when trace mode opens (or the displayed period/range changes, or the owner asks for it). A live redraw caused by a new point only adds the point to the line, heatmap and timeline and keeps the camera as it is (centre and zoom), whether or not the owner has panned.
+- [x] U9-2. (dev1) Auto-follow (recentre plus zoom 15 on the new own position) stays in the live view only, with its existing `userMovedCamera` rule. Leaving trace mode for live restores follow as today (the focus button re-enables it).
+- [x] U9-3. (dev1: drawLastKnownOwnPosition, drawPoints and renderHeatmap all go through CameraPolicy; the focus button is live-only) Check that no other path moves the camera in trace mode: the U8 "Find a moment" centring is the only allowed one, because the owner asked for it.
+- [ ] U9-4. (JVM CameraPolicyTest done, 5 tests; on-device check blocked: dev phone adb "unauthorized", owner task in checklist) Tests: a JVM test of the camera decision (trace + initial open = fit; trace + new point = no move; live + new point + not moved = follow; live + user moved = no move), and an on-device check on the dev phone: open My trace, pan or zoom, wait for or force a new fix (refresh), and see that the camera stays put. WHATSNEW entry.
+- [ ] U9-5. (NOT done here: separate repo, to be handed to the hopmap-viewer agent by the manager) Viewer parity (V-U4): if the viewer's trace panel refits or recentres on each new point, apply the same rule (fit once, then never move on a new point).
+
 ---
 
 # PRIORITY 3 (LATER, not started) - Use modes: battery, free fixes from other apps, data (owner idea 2026-12-12)
@@ -1439,3 +1450,23 @@ Scope: `android/` (Kotlin, Gradle, manifest), `server/`, `docker/`, `viewer/`, o
 - **Order (2A):** the data-loss and privacy bugs come first, before the phases work: app CR-B1, CR-B2, CR-B3, CR-S1 (viewer side in parallel: CR-S1, CR-B1, CR-B2). Then CR-B5 and the rest of CR-B, then the phases work.
 - **Unpair and delete-all (3A):** settled now as ONE shared contract change, mirrored in hopmap-viewer/WORKPLAN.md "CR owner decisions". Scope: app CR-B16 + CR-X2 (the phone deletes `viewer-delta/` on unpair), viewer CR-X1 ("Delete all my trace" must not look like an unpair: empty viewer copy or explicit unpair marker), the viewer drops its delta cache on unpair. Write the contract first in `docs/UPLOAD-LAYOUT.md` section 5 (and PAIRING-V2 if touched); the viewer reads the new form before the phone writes it. Owner question to add to checklist.md when the draft exists: should unpair also delete `hist/`?
 - Deploy hold still applies: these fixes go to dev builds only.
+
+## BF. Beta36 field log (2026-12-20): moves missed on the beta phone (owner decision: do all three) - DONE in code on branch bf-fixes (0.1.0-beta31-dev1), device test pending
+Source: `hopmap-backup-1797750084419.json` (beta36, Fairphone 6, Dec 16 to 20). Analysis by the manager, 2026-12-20. Owner complaint: "it doesn't wake up and missed almost all my moves". Times below are local (UTC+1) unless marked Z. Deploy hold (Priority 0) still applies: these go in the normal queue, no new APK on the beta phone before F1-F10.
+
+### BF1. Recording switched off without the owner noticing (P1, main cause)
+- **Evidence:** event `recording_off` at 2026-12-17 19:20:33 (18:20:33Z), emitted only by `toggleSharing()` (round button, `MapActivity.kt`), 9 s after the app was opened and 4 s after a manual refresh: most likely an accidental tap. Recording stayed off until the export on Dec 20 (`recordingActive=false`, status `recording_disabled`). In that time the owner ran about 20 manual refreshes; each one showed a fresh position, so the app looked alive. The diagnostic log has no line for the stop (the service just goes silent).
+- [x] BF1-1. While recording is off, show a warning on the map screen that stays visible ("Recording is off since <date time>", with a "Turn on" action). A manual refresh while recording is off says so too.
+- [x] BF1-2. (done in 0.1.0-beta31-dev1 with PROVISIONAL wording: a confirm dialog; owner picks the final wording, checklist bf-q1) Switching recording off asks for confirmation (or shows an undo snackbar for several seconds). Propose the wording to the owner (checklist question).
+- [x] BF1-3. Log the stop and the start in the diagnostic log (`LogFile`), with the cause (button, notification, auto-start, permission lost).
+- [x] BF1-4. (mechanism done in dev1, setting recording_reminder_hours, default 0 = off until the owner answers checklist bf-q2) Optional, owner decision: a reminder notification after N hours with recording off (default off or on?). Ask in the checklist.
+
+### BF2. Motion wake-up that gets only a coarse fix goes back to sleep (P1)
+- **Evidence:** of 56 cycles started by significant motion in the stopped state, 23 (41%) ended `outcome=coarse` after the 5 s wait (fused/network fix of 6-8 km, `REJECT_COARSE`), and the service then scheduled the next cycle in 1000-1800 s with no GPS retry. Example: 2026-12-17, the drive started about 07:52; motion triggers at 07:59:46 and 08:02:50 both got a 6,640 m fix, rejected; vehicle state only at 08:08:30, 16 minutes late (the trip start was back-filled later, but live sharing and sampling were late).
+- [x] BF2-1. After a motion-triggered cycle with no acceptable fix, retry soon (for example GPS with a longer wait, or a second cycle in 30-60 s) instead of the stopped interval; cap the retries so a phone moved on a desk does not drain the battery. Count the retries in UsageStats.
+- [x] BF2-2. Replay test from this export: motion trigger -> coarse -> expect a quick GPS retry, not a 15-30 min sleep.
+
+### BF3. After "Delete all my trace", history uploads fail until a later recovery (P2)
+- **Evidence:** 2026-12-17 06:48:31 `SoloSync: server-side solo trace fully deleted (... hist/)` (owner action). From 06:50:12 to 23:03:47 every history upload failed: `PUT hist/2026-12-17/... -> 409`, then `MKCOL hist/2026-12-17 -> 409` (parent `hist/` missing), 111 times, up to 500 points queued. It recovered only at 23:03 by `MKCOL hist -> 201`.
+- [x] BF3-1. When MKCOL of the day folder returns 409, create the parent `hist/` (and the solo root if needed) then retry immediately; or recreate `hist/` right after the delete-all.
+- [x] BF3-2. Test: delete-all, then one cycle: the next history batch is written (201), nothing waits in backoff.
