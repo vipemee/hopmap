@@ -358,7 +358,7 @@ object LocationProvider {
             props.put("sensor_timestamp", geojsonTimestamp(extras.getLong(EXTRA_SENSOR_TIME_MS, loc.time)))
         }
         feature.put("properties", props)
-        return feature.toString(2)
+        return feature.toString() // CR-C7: compact, it is stored or padded as is
     }
 
     /**

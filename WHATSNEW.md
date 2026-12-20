@@ -22,6 +22,9 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 ### Device transfer no longer copies the encrypted data (CR-S2; dev11)
 - On Android 12+ a phone-to-phone transfer or cloud backup copied the encrypted files without their Keystore keys, which could stop the new phone from starting cleanly. Nothing is copied now (rules file).
 
+### Smaller stored position JSON (CR-C7; dev11)
+- The GeoJSON of a fix is stored and padded compact instead of pretty-printed.
+
 ## 0.1.0-beta36-dev8 (branch bf-fixes-main on origin/main; not released)
 
 ### Trace view: a new point no longer moves the map (U9; dev build 0.1.0-beta36-dev6/7, branch bf-fixes-main)
