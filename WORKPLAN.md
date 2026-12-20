@@ -1405,3 +1405,11 @@ Source: `hopmap-backup-1797750084419.json` (beta36, Fairphone 6, Dec 16 to 20). 
 - **Evidence:** 2026-12-17 06:48:31 `SoloSync: server-side solo trace fully deleted (... hist/)` (owner action). From 06:50:12 to 23:03:47 every history upload failed: `PUT hist/2026-12-17/... -> 409`, then `MKCOL hist/2026-12-17 -> 409` (parent `hist/` missing), 111 times, up to 500 points queued. It recovered only at 23:03 by `MKCOL hist -> 201`.
 - [x] BF3-1. When MKCOL of the day folder returns 409, create the parent `hist/` (and the solo root if needed) then retry immediately; or recreate `hist/` right after the delete-all.
 - [x] BF3-2. Test: delete-all, then one cycle: the next history batch is written (201), nothing waits in backoff.
+
+## DN. Device name in the desktop viewer (owner complaint, 2026-12-20, top priority)
+
+The owner asked several times to see the device NAME instead of an ID in the desktop viewer. Before DN the phone published no name at all: the solo folder is a hash (`HopMap/solo/<deviceId>`), `status.sealed` had no name field and the viewer copy envelope neither.
+
+- [x] DN1. The phone always publishes `deviceName` (default "Maker Model" from `android.os.Build`, e.g. `Samsung SM-G973F`): optional field in the sealed viewer base, every delta, the empty base written after "Delete all my trace", and `status.sealed` (solo only, never a group). A name change forces a new status at once. Documented in `docs/UPLOAD-LAYOUT.md` section 5 and `docs/STATUS-REPORT.md` section 2. Tests: `DeviceNameTest`, `DeviceNamePublishTest`.
+- [ ] DN2. Settings field "Device name" (plain text, stored locally, empty = default); saving it forces a new viewer base and a new status. Device check on the dev phone.
+- [ ] DN3. Viewer agent: read `deviceName` (newest of status, base, delta), show it instead of the id, fall back to the id when absent.

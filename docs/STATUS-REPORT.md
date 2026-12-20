@@ -74,6 +74,7 @@ status with `v` above 1.
 | `watch` | the answer to a watch request: `req` (echo of the request id), `state` one of `active`, `ended`, `refused`, `rate_limited`, `expired`, `until` (lease end), `answeredAt` (when the first fix of this lease was sent). |
 | `fix` | the fresh fix, ONLY while `watch.state = active` (a status written for a watch answer). Coordinates inside the sealed file; never in clear. Accepted by the F2/F8 rules, never coarse. The viewer shows it as the current position. |
 | `battery` | SOLO status only (`status.sealed`, read by the owner's own viewer), and ONLY if the owner switched "Share the battery level with my own desktop viewer only" on (default OFF). `pct` 0 to 100, `charging` boolean. NEVER present in the group property `hopmap_status` (owner decision OD-2, 2026-12-13): a phone never writes it for a group, a group reader MUST ignore it if an old phone still sends it. |
+| `deviceName` | optional, SOLO status only (never in a group property): the readable name of the phone, "Maker Model" from the Android build (for example `Samsung SM-G973F`) or the name the owner typed in Settings > Device name. At most 40 characters, no control characters, never empty when present. Old viewers ignore it. The same value is in the viewer copy (`UPLOAD-LAYOUT.md` section 5), so the viewer has it even before the first status and after "Delete all my trace". A reader shows it instead of the folder id and falls back to the id when absent. |
 
 ## 3. The declared quiet period
 

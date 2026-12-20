@@ -62,6 +62,8 @@ object StatusReport {
         /** ST2: time of the last position CHECK (a cycle that tried for a fix; not the write time of the status) and what it got: `gps`, `coarse` or `none`. 0 / null on older phones. */
         val lastCheckTs: Long = 0L,
         val lastCheckSrc: String? = null,
+        /** Name of this phone for the owner's own viewer (solo status only, never in a group property); absent on older phones. */
+        val deviceName: String? = null,
     )
 
     /** `slack = max(minSlackMs, percent of declaredMs)`; nextNewsBy = at + declaredMs + slack (STATUS-REPORT.md section 3). */
@@ -116,6 +118,7 @@ object StatusReport {
         if (s.reasonSince > 0L) o.put("reasonSince", s.reasonSince)
         if (s.gasp != null) o.put("gasp", s.gasp)
         if (!s.detail.isNullOrEmpty()) o.put("detail", s.detail)
+        if (!s.deviceName.isNullOrEmpty()) o.put("deviceName", s.deviceName)
         if (!s.lastFixSrc.isNullOrEmpty()) o.put("lastFixSrc", s.lastFixSrc)
         if (s.lastCheckTs > 0L && CheckSource.valid(s.lastCheckSrc)) { o.put("lastCheckTs", s.lastCheckTs); o.put("lastCheckSrc", s.lastCheckSrc) }
         s.watch?.let { o.put("watch", JSONObject().put("req", it.req).put("state", it.state).put("until", it.until).apply { if (it.answeredAt > 0L) put("answeredAt", it.answeredAt) }) }
@@ -139,6 +142,7 @@ object StatusReport {
             battery = o.optJSONObject("battery")?.let { Battery(it.optInt("pct"), it.optBoolean("charging")) },
             detail = o.optString("detail", "").ifEmpty { null },
             lastFixSrc = o.optString("lastFixSrc", "").ifEmpty { null },
+            deviceName = o.optString("deviceName", "").ifEmpty { null },
             lastCheckTs = (if (o.has("lastCheckTs")) o.optLong("lastCheckTs", 0L) else o.optLong("last_check_ts", 0L)).coerceAtLeast(0L),
             lastCheckSrc = (if (o.has("lastCheckSrc")) o.optString("lastCheckSrc", "") else o.optString("last_check_src", "")).lowercase().takeIf { CheckSource.valid(it) },
         )
@@ -152,6 +156,6 @@ object StatusReport {
         if (nowMs >= previous.at + previous.declaredMs) return true // the declared promise (without its slack) runs out
         return previous.state != next.state || previous.reason != next.reason || previous.mode != next.mode ||
             previous.gasp != next.gasp || previous.detail != next.detail || previous.watch?.state != next.watch?.state || previous.watch?.req != next.watch?.req ||
-            previous.declaredMs != next.declaredMs || next.fix != null
+            previous.declaredMs != next.declaredMs || previous.deviceName != next.deviceName || next.fix != null
     }
 }

@@ -546,7 +546,7 @@ class SoloSync private constructor(
             SecureStore.loadOwnLastPosition(context)?.let { runCatching { JSONObject(it) }.getOrNull() },
             SecureStore.loadMaxAccuracyM(context).toDouble(),
         )
-        val envelope = UploadEnvelope.base(filtered, GroupRepository.isoNow(), baseId)
+        val envelope = UploadEnvelope.base(filtered, GroupRepository.isoNow(), baseId, io.github.vipemee.hopmap.util.DeviceName.current(context))
         check(!UploadEnvelope.containsRaw(envelope)) { "a raw trace must never be uploaded" }
         val sealed = io.github.vipemee.hopmap.mls.SealedKey.seal(io.github.vipemee.hopmap.util.Padding.padJson(envelope.toString(), SecureStore.loadPadBucketTrace(context)).toByteArray(Charsets.UTF_8), passphrase)
         dav.put("$root/$fileName", sealed, creds)
@@ -582,7 +582,7 @@ class SoloSync private constructor(
         var size = 0
         // CR-B8: a taken name (412, the previous PUT worked but its number was not saved) moves to the next number.
         val used = putViewerDelta(dav, "$root/$VIEWER_DELTA_FOLDER", creds, baseId, seq, SecureStore.loadViewerDeltaMaxSkips(context)) { s ->
-            val envelope = UploadEnvelope.delta(filtered, exportedAt, baseId, s)
+            val envelope = UploadEnvelope.delta(filtered, exportedAt, baseId, s, io.github.vipemee.hopmap.util.DeviceName.current(context))
             check(!UploadEnvelope.containsRaw(envelope)) { "a raw trace must never be uploaded" }
             io.github.vipemee.hopmap.mls.SealedKey.seal(io.github.vipemee.hopmap.util.Padding.padJson(envelope.toString(), SecureStore.loadPadBucketTrace(context)).toByteArray(Charsets.UTF_8), passphrase).also { size = it.size }
         }
@@ -641,7 +641,7 @@ class SoloSync private constructor(
         }
         val now = System.currentTimeMillis()
         val baseId = if (SecureStore.loadViewerDeltaEnabled(context)) now.toString() else null
-        val envelope = UploadEnvelope.base(JSONArray(), GroupRepository.isoNow(), baseId)
+        val envelope = UploadEnvelope.base(JSONArray(), GroupRepository.isoNow(), baseId, io.github.vipemee.hopmap.util.DeviceName.current(context))
         val sealed = io.github.vipemee.hopmap.mls.SealedKey.seal(io.github.vipemee.hopmap.util.Padding.padJson(envelope.toString(), SecureStore.loadPadBucketTrace(context)).toByteArray(Charsets.UTF_8), passphrase)
         dav.put("$root/$viewerName", sealed, creds)
         io.github.vipemee.hopmap.pairing.Pairing.resetViewerCopyState(context, baseIdMs = baseId?.toLong() ?: 0L, baseWrittenAtMs = now)

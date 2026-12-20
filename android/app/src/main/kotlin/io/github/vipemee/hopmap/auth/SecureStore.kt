@@ -1533,12 +1533,22 @@ object SecureStore {
         catch (e: Exception) { Log.e(TAG, "Failed to clear the viewer passphrase", e) }
     }
     fun saveViewerResealedAt(context: Context, ts: Long) = putLongPref(context, KEY_VIEWER_RESEALED_AT, ts)
+    /** Owner-chosen device name (Settings); empty = use the default "Maker Model" (util.DeviceName). Stored locally only. */
+    fun loadDeviceNameCustom(context: Context): String? = getStringPrefOrNull(context, "device_name_custom")
+    fun saveDeviceNameCustom(context: Context, v: String) = putStringPrefValue(context, "device_name_custom", v)
     fun loadViewerResealedAt(context: Context): Long = getLongPref(context, KEY_VIEWER_RESEALED_AT, 0L)
     /** How often (ms) the desktop app's sealed copy is refreshed while paired (setting, default 1 h). */
     fun loadViewerResealIntervalMs(context: Context): Long = getLongPref(context, KEY_VIEWER_RESEAL_INTERVAL_MS, 3_600_000L)
 
     /** Max accepted validity (s) of a pairing QR code (setting, default 10 min). */
     fun loadPairingMaxTtlSec(context: Context): Long = getLongPref(context, KEY_PAIRING_MAX_TTL_SEC, 600L)
+
+    private fun getStringPrefOrNull(context: Context, key: String): String? =
+        try { prefs(context).getString(key, null) } catch (e: Exception) { null }
+
+    private fun putStringPrefValue(context: Context, key: String, v: String) {
+        try { prefs(context).edit().putString(key, v).apply() } catch (e: Exception) { Log.e(TAG, "Failed to store $key", e) }
+    }
 
     private fun getLongPref(context: Context, key: String, def: Long): Long =
         try { prefs(context).getLong(key, def) } catch (e: Exception) { def }

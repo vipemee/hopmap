@@ -85,6 +85,7 @@ object StatusPublisher {
             reason = reason, reasonSince = SecureStore.loadReasonSince(context), gasp = f.gasp,
             watch = w, fix = fix, battery = if (!forGroup && SecureStore.loadStatusBattery(context)) battery(context) else null, // OD-2: never for a group
             detail = if (reason == StatusReport.UPLOAD_FAILING) f.uploadFailingDetail.ifEmpty { null } else null,
+            deviceName = if (forGroup) null else io.github.vipemee.hopmap.util.DeviceName.current(context), // solo status only
             lastFixSrc = last?.let { runCatching { JSONObject(it).getJSONObject("properties").optString("provider", "") }.getOrNull() }?.ifEmpty { null },
             lastCheckTs = SecureStore.loadLastCheckTs(context), lastCheckSrc = SecureStore.loadLastCheckSrc(context)?.takeIf { CheckSource.valid(it) && SecureStore.loadLastCheckTs(context) > 0L },
         )

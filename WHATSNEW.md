@@ -2,6 +2,11 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## 0.1.0-beta36-dev13 (branch device-name on origin/main; not released)
+
+### Your phone has a name in the desktop viewer (DN1; dev13)
+- The phone now tells your own desktop viewer its name, by default the maker and model (for example "Samsung SM-G973F"), instead of leaving the viewer to show an id. The name travels sealed, in the same files as the trace copy and the status, so the server cannot read it, and it is written again after "Delete all my trace". Nothing is sent to a group. Older viewers ignore it.
+
 ## 0.1.0-beta36-dev12 (branch cr-next2 on origin/main; not released)
 
 ### Comments corrected (CR-C5; dev12)

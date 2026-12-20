@@ -135,6 +135,15 @@ re-seal:
   rewritten. Sealed with the same passphrase. Envelope
   `{ "v": 3, "kind": "hopmap-trace-delta", "baseId": "<id>", "seq": n, "exportedAt": "<ISO>", "filtered": [new points since the previous delta] }`.
   `seq` starts at 0 for each base. Size: only the new points (a few KB).
+- DEVICE NAME (optional field, all three files): `"deviceName": "<text>"` in the base, in every delta and in
+  `status.sealed`. It is the readable name of the phone: "Maker Model" from the Android build (for example
+  `Samsung SM-G973F`), or the name the owner typed in Settings > Device name (stored on the phone only). At most
+  40 characters, no control characters, never an empty string (the phone omits the field rather than send ""). It
+  is inside the sealed envelope, so the server never sees it. The phone writes it with every base, every delta,
+  the empty base that replaces the viewer copy after "Delete all my trace", and every status; a changed name
+  forces a new base and a new status at the next cycle. The folder name (`<deviceId>`, a hash) does not change.
+  A viewer MUST ignore it when absent (older phone) and then shows the folder id; with several files it takes
+  the value of the newest file it read (status by `seq`, otherwise the base or the newest delta).
 - When a new base is written, the phone deletes the deltas of older bases afterwards
   (best effort). The viewer ignores any delta whose `baseId` differs from the base it read.
 - Viewer algorithm (MUST when `viewer-delta/` exists): read the base; list `viewer-delta/`;
