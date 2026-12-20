@@ -330,3 +330,31 @@ object HistFolderState {
     @Volatile var atMs: Long = 0L
     fun note(s: String) { state = s; atMs = System.currentTimeMillis() }
 }
+
+/**
+ * CR-B8: creates `<baseId>-<seq 6 digits>.sealed` under [folderUrl] with If-None-Match. A 412 means the name is already taken
+ * (an earlier PUT worked but its number was not saved before the process died): the next number is tried, up to [maxSkips]
+ * times (the contract tolerates gaps in `seq`). A 409 creates the folder once. [sealFor] builds the body for a number (the
+ * number is inside the envelope). Returns the number that was written.
+ */
+internal fun putViewerDelta(
+    dav: WebDavClient, folderUrl: String, creds: DavCredentials, baseId: String, startSeq: Long, maxSkips: Int,
+    sealFor: (Long) -> ByteArray,
+): Long {
+    var seq = startSeq
+    var madeFolder = false
+    while (true) {
+        val url = "$folderUrl/$baseId-${"%06d".format(seq)}.sealed"
+        try {
+            dav.putConditional(url, sealFor(seq), creds, ifMatch = null)
+            return seq
+        } catch (e: WebDavClient.PreconditionFailedException) {
+            if (seq - startSeq >= maxSkips) throw e
+            seq++
+        } catch (e: WebDavClient.ConflictException) {
+            if (madeFolder) throw e
+            madeFolder = true
+            dav.mkcol(folderUrl, creds)
+        }
+    }
+}

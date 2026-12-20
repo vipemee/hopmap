@@ -814,6 +814,8 @@ object SecureStore {
     fun loadViewerBaseIntervalMs(context: Context): Long = getLongPref(context, "viewer_base_interval_ms", 24 * 3_600_000L)
     fun loadViewerBaseId(context: Context): Long = getLongPref(context, "viewer_base_id", 0L)
     fun saveViewerBaseId(context: Context, id: Long) = putLongPref(context, "viewer_base_id", id)
+    /** CR-B8 (setting): how many taken delta numbers (412) are skipped before the step fails. */
+    fun loadViewerDeltaMaxSkips(context: Context): Int = getLongPref(context, "viewer_delta_max_skips", 20L).toInt()
     fun loadViewerDeltaSeq(context: Context): Long = getLongPref(context, "viewer_delta_seq", 0L)
     fun saveViewerDeltaSeq(context: Context, seq: Long) = putLongPref(context, "viewer_delta_seq", seq)
     /** Timestamp (ms) of the newest filtered point already in the viewer base or a delta. */

@@ -10,6 +10,9 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 ### Battery: the viewer copy reads only the days it needs (CR-I3; dev10)
 - A viewer delta and the rebuild of one history day no longer decrypt and parse the whole 30-day trace every 15 minutes: only the UTC days that can hold new points are read. The result is the same (unit tested against the whole-trace version). The full viewer base, written rarely, still reads everything.
 
+### Viewer copy: a blocked delta number no longer blocks every later delta (CR-B8; dev11)
+- If the phone died after a delta upload worked but before its number was saved, the next try used the same name, got "already exists" and every later delta failed the same way. The number now moves on to the next free one (the viewer tolerates gaps), up to a setting (default 20).
+
 ## 0.1.0-beta36-dev8 (branch bf-fixes-main on origin/main; not released)
 
 ### Trace view: a new point no longer moves the map (U9; dev build 0.1.0-beta36-dev6/7, branch bf-fixes-main)

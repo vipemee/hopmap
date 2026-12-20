@@ -569,7 +569,7 @@ class SoloSync private constructor(
      * newest timestamp now covered, or null when there is nothing new (no request is made).
      */
     @Throws(Exception::class)
-    fun publishViewerDelta(context: Context, passphrase: String, baseId: String, seq: Long, afterTs: String): String? {
+    fun publishViewerDelta(context: Context, passphrase: String, baseId: String, seq: Long, afterTs: String): Pair<String, Long>? {
         val filtered = UploadEnvelope.filtered(
             SecureStore.loadOwnTraceWindow(context, TraceWindow.afterIso(afterTs, System.currentTimeMillis())), // CR-I3: only the days that can hold newer points
             SecureStore.loadOwnLastPosition(context)?.let { runCatching { JSONObject(it) }.getOrNull() },
@@ -577,18 +577,16 @@ class SoloSync private constructor(
             afterTs,
         )
         if (filtered.length() == 0) return null
-        val envelope = UploadEnvelope.delta(filtered, GroupRepository.isoNow(), baseId, seq)
-        check(!UploadEnvelope.containsRaw(envelope)) { "a raw trace must never be uploaded" }
-        val sealed = io.github.vipemee.hopmap.mls.SealedKey.seal(io.github.vipemee.hopmap.util.Padding.padJson(envelope.toString(), SecureStore.loadPadBucketTrace(context)).toByteArray(Charsets.UTF_8), passphrase)
-        val url = "$root/$VIEWER_DELTA_FOLDER/$baseId-${"%06d".format(seq)}.sealed"
-        try {
-            dav.putConditional(url, sealed, creds, ifMatch = null)
-        } catch (e: WebDavClient.ConflictException) {
-            dav.mkcol("$root/$VIEWER_DELTA_FOLDER", creds)
-            dav.putConditional(url, sealed, creds, ifMatch = null)
+        val exportedAt = GroupRepository.isoNow()
+        var size = 0
+        // CR-B8: a taken name (412, the previous PUT worked but its number was not saved) moves to the next number.
+        val used = putViewerDelta(dav, "$root/$VIEWER_DELTA_FOLDER", creds, baseId, seq, SecureStore.loadViewerDeltaMaxSkips(context)) { s ->
+            val envelope = UploadEnvelope.delta(filtered, exportedAt, baseId, s)
+            check(!UploadEnvelope.containsRaw(envelope)) { "a raw trace must never be uploaded" }
+            io.github.vipemee.hopmap.mls.SealedKey.seal(io.github.vipemee.hopmap.util.Padding.padJson(envelope.toString(), SecureStore.loadPadBucketTrace(context)).toByteArray(Charsets.UTF_8), passphrase).also { size = it.size }
         }
-        LogFile.log(TAG, "viewer delta $seq published (${sealed.size} bytes, ${filtered.length()} point(s))")
-        return newestTs(filtered)
+        LogFile.log(TAG, "viewer delta $used published (${size} bytes, ${filtered.length()} point(s))" + if (used != seq) " (numbers $seq..${used - 1} were taken)" else "")
+        return Pair(newestTs(filtered), used)
     }
 
     /** Deletes the delta files of bases other than [keepBaseId] (best effort, after a new base was written). */

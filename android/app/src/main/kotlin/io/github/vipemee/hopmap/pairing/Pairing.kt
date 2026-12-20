@@ -393,11 +393,11 @@ object Pairing {
             } else {
                 val baseId = SecureStore.loadViewerBaseId(context).toString()
                 val seq = SecureStore.loadViewerDeltaSeq(context)
-                val covered = solo.publishViewerDelta(context, passphrase, baseId, seq, SecureStore.loadViewerCoveredIso(context))
+                val sent = solo.publishViewerDelta(context, passphrase, baseId, seq, SecureStore.loadViewerCoveredIso(context))
                 SecureStore.saveViewerLastUploadAt(context, now)
-                if (covered != null) {
-                    SecureStore.saveViewerCoveredIso(context, covered)
-                    SecureStore.saveViewerDeltaSeq(context, seq + 1)
+                if (sent != null) {
+                    SecureStore.saveViewerCoveredIso(context, sent.first)
+                    SecureStore.saveViewerDeltaSeq(context, sent.second + 1) // CR-B8: the number really used (names may be skipped)
                 }
             }
         }.onFailure { LogFile.log(TAG, "viewer copy step failed: ${LogFile.brief(it)}") }
