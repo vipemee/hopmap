@@ -7,6 +7,7 @@ object RecordingPolicy {
     const val CAUSE_NOTIFICATION = "notification"
     const val CAUSE_AUTO_START = "auto_start"
     const val CAUSE_PERMISSION = "permission_lost"
+    const val CAUSE_UNDO = "undo"
     const val CAUSE_REMINDER = "reminder"
     const val CAUSE_ACCOUNT = "account_change"
 

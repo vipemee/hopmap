@@ -13,8 +13,9 @@ class RecordingPolicyTest {
         assertFalse(RecordingPolicy.bannerVisible(true))
     }
 
-    @Test fun `reminder is disabled by default (0 hours)`() {
+    @Test fun `reminder is disabled by 0 hours (default is 2, owner answer bf-q2)`() {
         assertFalse(RecordingPolicy.reminderDue(false, 1_000L, 1_000L + 100 * h, 0))
+        assertTrue(RecordingPolicy.reminderDue(false, 1_000L, 1_000L + 2 * h, 2)) // the default
     }
 
     @Test fun `reminder due after N hours off, not before, not when on`() {

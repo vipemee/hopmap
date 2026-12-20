@@ -377,8 +377,8 @@ object SecureStore {
     fun loadRecordingOffSince(context: Context): Long = getLongPref(context, "recording_off_since", 0L)
     fun saveRecordingOffSince(context: Context, ms: Long) = putLongPref(context, "recording_off_since", ms)
 
-    /** BF1-4 (setting): hours of "recording off" before a reminder notification; 0 = no reminder (default, owner decision pending). */
-    fun loadRecordingReminderHours(context: Context): Int = getLongPref(context, "recording_reminder_hours", 0L).toInt()
+    /** BF1-4 (setting): hours of "recording off" before a reminder notification; 0 = no reminder (default 2, owner answer bf-q2 = B). */
+    fun loadRecordingReminderHours(context: Context): Int = getLongPref(context, "recording_reminder_hours", 2L).toInt()
 
     fun loadSharingActive(context: Context): Boolean {
         return try {

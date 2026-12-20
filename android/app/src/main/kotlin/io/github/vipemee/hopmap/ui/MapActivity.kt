@@ -581,17 +581,19 @@ class MapActivity : AppCompatActivity() {
 
     /**
      * Round button / banner. BF1-2: switching recording OFF asks for confirmation first
-     * (provisional wording, owner question bf-q1 in checklist.md).
+     * (owner answer bf-q1 = B in checklist.md).
      */
     private fun toggleSharing() {
         // Use the in-memory flag (loaded off-main-thread at startup): reading
         // SecureStore here would do Keystore disk I/O on the main thread (ANR).
         if (sharingActive) {
-            androidx.appcompat.app.AlertDialog.Builder(this)
-                .setTitle(R.string.recording_stop_confirm_title)
-                .setMessage(R.string.recording_stop_confirm_msg)
-                .setPositiveButton(R.string.recording_stop_confirm_yes) { _, _ -> stopSharing(RecordingPolicy.CAUSE_BUTTON) }
-                .setNegativeButton(R.string.recording_stop_confirm_no, null)
+            // bf-q1 (owner, B): no dialog. Stop at once, then an 8 s UNDO snackbar.
+            stopSharing(RecordingPolicy.CAUSE_BUTTON)
+            com.google.android.material.snackbar.Snackbar.make(binding.root, R.string.recording_stopped_snackbar, 8_000)
+                .setAction(R.string.recording_undo) {
+                    pendingStartCause = RecordingPolicy.CAUSE_UNDO
+                    startSharing()
+                }
                 .show()
             return
         }
