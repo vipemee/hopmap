@@ -110,8 +110,6 @@ class GroupSync(
             SecureStore.saveOwnLastPosition(context, stampedCurrent)
             // The RAW point was already written once by the caller when it was measured
             // (A0-2: one write per point; queued points were written when captured).
-            val blob = engine.encryptApplicationMessage(io.github.vipemee.hopmap.util.Padding.padJson(stampedCurrent, SecureStore.loadPadBucketPosition(context)).toByteArray(Charsets.UTF_8))
-            val histBlob = engine.encryptApplicationMessage(io.github.vipemee.hopmap.util.Padding.padJson(geojson, SecureStore.loadPadBucketPosition(context)).toByteArray(Charsets.UTF_8))
 
             // Current position: one file per member, rewritten at each send — but never
             // out of order: skip the PUT when the point is not newer than the last published one.
@@ -119,6 +117,7 @@ class GroupSync(
             if (tsMs > 0 && tsMs <= SecureStore.loadLastPublishedTs(context, publishScope())) {
                 LogFile.log(TAG, "pos/ not re-published: point not newer than the last published one")
             } else {
+            val blob = engine.encryptApplicationMessage(io.github.vipemee.hopmap.util.Padding.padJson(stampedCurrent, SecureStore.loadPadBucketPosition(context)).toByteArray(Charsets.UTF_8))
                 dav.put("$root/pos/${session.memberId}.bin", blob, creds)
                 if (tsMs > 0) SecureStore.saveLastPublishedTs(context, tsMs, publishScope())
             }
@@ -131,6 +130,7 @@ class GroupSync(
                     .format(Date())
                 val histUrl = "$root/hist/$day/${session.memberId}.bin"
                 dav.mkcol("$root/hist/$day", creds) // 405 = already exists; PUT requires the parent (otherwise 409)
+            val histBlob = engine.encryptApplicationMessage(io.github.vipemee.hopmap.util.Padding.padJson(geojson, SecureStore.loadPadBucketPosition(context)).toByteArray(Charsets.UTF_8))
                 appendHistPoint(
                     dav, histUrl, creds,
                     Base64.encodeToString(histBlob, Base64.NO_WRAP),

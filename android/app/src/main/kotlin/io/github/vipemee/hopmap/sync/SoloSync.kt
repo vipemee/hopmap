@@ -201,7 +201,6 @@ class SoloSync private constructor(
         SecureStore.saveOwnLastPosition(context, currentGeojson)
         // The RAW point was already written once by the caller when it was measured
         // (A0-2: one write per point; queued points were written when captured).
-        val currentBlob = engine.encryptApplicationMessage(io.github.vipemee.hopmap.util.Padding.padJson(currentGeojson, SecureStore.loadPadBucketPosition(context)).toByteArray(Charsets.UTF_8))
         val histBlob = engine.encryptApplicationMessage(io.github.vipemee.hopmap.util.Padding.padJson(geojson, SecureStore.loadPadBucketPosition(context)).toByteArray(Charsets.UTF_8))
 
         // Never publish out of order: skip the PUT when the point is not newer than the last published one.
@@ -210,6 +209,7 @@ class SoloSync private constructor(
             LogFile.log(TAG, "pos.bin not re-published: point not newer than the last published one")
         } else {
             dav.put("$root/pos.bin", currentBlob, creds)
+        val currentBlob = engine.encryptApplicationMessage(io.github.vipemee.hopmap.util.Padding.padJson(currentGeojson, SecureStore.loadPadBucketPosition(context)).toByteArray(Charsets.UTF_8))
             if (tsMs > 0) SecureStore.saveLastPublishedTs(context, tsMs)
         }
 

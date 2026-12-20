@@ -2,6 +2,11 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## 0.1.0-beta36-dev12 (branch cr-next2 on origin/main; not released)
+
+### Less work per position upload (CR-C4; dev12)
+- The phone no longer encrypts a position it does not send: the shared-group history copy is only sealed when history is uploaded, and the current position is only sealed when it is newer than the last published one. Fewer MLS operations (each also saves the group state), so slightly less battery. Nothing changes on the server.
+
 ## 0.1.0-beta36-dev10 (branch cr-next on origin/main; not released)
 
 ### Recording-off banner readable (BF1 follow-up; dev9)
