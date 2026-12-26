@@ -37,4 +37,4 @@ Reference backlog: `WORKPLAN.md` (repo root). Project conventions: `AGENTS.md`.
 
 ### Project rules (from AGENTS.md)
 - Reference values (thresholds, timeouts, intervals, caps) are user-editable settings, never hardcoded constants.
-- English for UI strings, comments, docs. Bump `-devN` on each code change, build, install on the dev phone.
+- English for UI strings, comments, docs. Bump `-devN` on each code change and build. No dev phone since 2026-12-26: device tests are done by the owner on the beta phone, with published pre-releases.

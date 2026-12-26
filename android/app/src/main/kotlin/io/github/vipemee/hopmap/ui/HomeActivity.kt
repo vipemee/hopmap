@@ -291,7 +291,11 @@ class HomeActivity : AppCompatActivity() {
         androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle(R.string.invite_dialog_title)
             .setMessage(message)
-            .setPositiveButton(R.string.accept) { _, _ -> joinGroup(link) }
+            .setPositiveButton(R.string.accept) { _, _ ->
+                // OF-B7: remember who invited (this phone only): the map can then name that member's Murena account when the hash matches.
+                invite?.inviter?.let { SecureStore.saveMemberLabel(this, GroupRepository.memberHash(invite.groupId, it), it) }
+                joinGroup(link)
+            }
             .setNegativeButton(R.string.refuse) { _, _ ->
                 invite?.let { dismissedInvites += it.groupId.lowercase() }
                 Toast.makeText(this, R.string.invite_refused, Toast.LENGTH_SHORT).show()

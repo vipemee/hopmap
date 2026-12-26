@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.ZoneId
 
-/** B-2: tiny values read naturally and "at least" only appears before a real figure over a real gap. */
+/** B-2: tiny values read naturally. OF-C2: no figure is called "at least" any more, with or without a gap. */
 class DayTextTest {
     private val utc: ZoneId = ZoneId.of("UTC")
 
@@ -34,14 +34,13 @@ class DayTextTest {
         assertEquals("no trip", d)
     }
 
-    @Test fun `at least only before a real figure`() {
-        assertEquals("at least 4.1 km - 40 min in transit", DayText.dayDetail(day(2400, 4100, atLeast = true)))
+    @Test fun `a gap does not change the words of a figure`() {
+        assertEquals("4.1 km - 40 min in transit", DayText.dayDetail(day(2400, 4100, atLeast = true)))
         assertEquals("4.1 km - 40 min in transit", DayText.dayDetail(day(2400, 4100, atLeast = false)))
-        // Tiny figure over a gap: no "at least" (a lower bound of "under 1 min" says nothing).
         val tiny = DayText.tripNumbers(trip(20, 2, gap = true))
         assertEquals("about 2 m - under 1 min", tiny)
         assertFalse(tiny.contains("at least"))
-        assertEquals("at least 1.2 km - 15 min - 5 km/h avg", DayText.tripNumbers(trip(900, 1200, gap = true).let {
+        assertEquals("1.2 km - 15 min - 5 km/h avg", DayText.tripNumbers(trip(900, 1200, gap = true).let {
             Trip(it.id, it.start, it.end, it.modeGuess, it.confidence, it.modeUser, it.distanceM, it.movingS, 4.8, 1.0, 1.0, 1.0, it.hist, it.steps, it.gaps)
         }))
     }
@@ -49,9 +48,9 @@ class DayTextTest {
     @Test fun `a timeline row for a tiny trip has no at least`() {
         val t = trip(20, 2, gap = true)
         assertEquals("under 1 min - about 2 m", DayText.tripRight(t))
-        assertTrue(DayText.tripRight(trip(900, 1200, gap = true)).startsWith("at least 15 min"))
+        assertTrue(DayText.tripRight(trip(900, 1200, gap = true)).startsWith("15 min"))
         val m = ModeStats("walk", 20, 2, 1, 1, 1.0, 1.0, 1.0, 1.0)
-        assertEquals("under 1 min - about 2 m", DayText.statsTotals(m, atLeast = true))
+        assertEquals("under 1 min - about 2 m", DayText.statsTotals(m))
     }
 
     @Test fun `a noise trip is not in the statistics`() {

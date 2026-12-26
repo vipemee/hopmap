@@ -62,6 +62,11 @@ class SyncReceiver : BroadcastReceiver() {
                 // Safety net scheduled FIRST, before ANY other disk/Keystore I/O: if the process
                 // is killed mid-cycle (ANR "close"), the consumed alarm is already replaced.
                 SyncScheduler.enqueue(appContext, slotRunning = UploadPacer.isDue(appContext))
+                // OF-A1: a due cycle of a running service: wake its loop now, before the slot's network traffic (this receiver holds the
+                // CPU on until the cycle is over). It used to be left to the sleeping loop until a grace of up to 120 s had passed.
+                val wakeWaitMs = io.github.vipemee.hopmap.auth.MvSettings.ms(appContext, io.github.vipemee.hopmap.auth.MvSettings.SERVICE_WAKE_S)
+                val cycles = io.github.vipemee.hopmap.location.LocationForegroundService.cycles
+                var ticket = if (wakeWaitMs > 0L && CycleDecision.wakeService(io.github.vipemee.hopmap.location.LocationForegroundService.running, fixDueBefore, receivedAt)) cycles.poke() else null
                 // A1-12 fixed upload schedule: the slot carries ALL network traffic, whether or
                 // not the foreground service runs (its loop only records in that mode).
                 if (UploadPacer.isDue(appContext)) {
@@ -75,12 +80,25 @@ class SyncReceiver : BroadcastReceiver() {
                 // stops in deep sleep, so a 15 to 30 minute wait can last for hours while the alarm,
                 // which does wake the phone, used to do nothing here (found in the owner's night data).
                 var trigger = io.github.vipemee.hopmap.location.GapReason.Trigger.ALARM
+                val due = if (SecureStore.takeWatchJustGranted(appContext)) minOf(fixDueBefore, SecureStore.loadNextFixDueTs(appContext)) else fixDueBefore // F6: a lease just granted by the slot wants a fix now
+                val serviceRunning = io.github.vipemee.hopmap.location.LocationForegroundService.running
+                if (ticket == null && wakeWaitMs > 0L && CycleDecision.wakeService(serviceRunning, due, receivedAt)) ticket = cycles.poke()
+                var unanswered = false
+                if (ticket != null) {
+                    if (cycles.answered(ticket, wakeWaitMs)) {
+                        io.github.vipemee.hopmap.util.LogThrottles.alarm.pass("wake", SecureStore.loadLogThrottleMs(appContext))?.let { LogFile.log(TAG, "alarm: due cycle, recording loop woken (alarm ${alarmLateMs / 1000} s late)$it") }
+                        cycles.idle(io.github.vipemee.hopmap.auth.MvSettings.ms(appContext, io.github.vipemee.hopmap.auth.MvSettings.CYCLE_WAKELOCK_S))
+                        return@launch
+                    }
+                    unanswered = true
+                    LogFile.log(TAG, "alarm: the recording loop did not answer in ${wakeWaitMs / 1000} s")
+                }
                 val action = CycleDecision.decide(
-                    serviceRunning = io.github.vipemee.hopmap.location.LocationForegroundService.running,
+                    serviceRunning = serviceRunning,
                     paced = UploadPacer.enabled(appContext),
-                    fixDueBeforeMs = if (SecureStore.takeWatchJustGranted(appContext)) minOf(fixDueBefore, SecureStore.loadNextFixDueTs(appContext)) else fixDueBefore, // F6: a lease just granted by the slot wants a fix now
+                    fixDueBeforeMs = due,
                     nowMs = receivedAt,
-                    graceMs = WatchMode.overdueGraceMs(appContext),
+                    graceMs = if (unanswered) -1_000L else WatchMode.overdueGraceMs(appContext),
                 )
                 if (action == CycleDecision.Action.LEAVE_TO_SERVICE) {
                     // MV6: 255 of these in one log: the first is shown, the repeats are counted
@@ -88,7 +106,7 @@ class SyncReceiver : BroadcastReceiver() {
                     return@launch
                 }
                 if (action == CycleDecision.Action.RUN_SERVICE_OVERDUE) {
-                    LogFile.log(TAG, "alarm: foreground service overdue by ${(receivedAt - fixDueBefore) / 1000} s (grace ${WatchMode.overdueGraceMs(appContext) / 1000} s), the alarm runs the cycle")
+                    LogFile.log(TAG, "alarm: foreground service overdue by ${(receivedAt - fixDueBefore) / 1000} s, the alarm runs the cycle")
                     trigger = io.github.vipemee.hopmap.location.GapReason.Trigger.ALARM_SERVICE_OVERDUE
                 }
                 SecureStore.logEvent(appContext, "alarm_wake", "state=${SecureStore.loadMovementClass(appContext)} late=${alarmLateMs / 1000}s")
@@ -116,7 +134,7 @@ class SyncReceiver : BroadcastReceiver() {
                     SecureStore.saveLastCycleTs(appContext, now)
                     publishCurrentIfSharing(appContext, null, null, defer = true)
                     val state = io.github.vipemee.hopmap.location.MovementState.fromLabel(SecureStore.loadMovementClass(appContext))
-                    val interval = io.github.vipemee.hopmap.location.AdaptiveInterval.next(appContext, state, SecureStore.loadIntervalPresets(appContext)).let { WatchMode.capInterval(appContext, it) }
+                    val interval = io.github.vipemee.hopmap.location.AdaptiveInterval.next(appContext, state, SecureStore.loadIntervalTargets(appContext)).let { WatchMode.capInterval(appContext, it) }
                     SecureStore.saveLastIntervalMs(appContext, interval)
                     SecureStore.saveNextFixDueTs(appContext, now + interval)
                     CycleNotes.noteQuiet(appContext, state)
@@ -125,7 +143,7 @@ class SyncReceiver : BroadcastReceiver() {
                     val state =io.github.vipemee.hopmap.location.MovementState.fromLabel(SecureStore.loadMovementClass(appContext))
                     SecureStore.saveNextFixDueTs(
                         appContext,
-                        now + io.github.vipemee.hopmap.location.AdaptiveInterval.next(appContext, state, SecureStore.loadIntervalPresets(appContext)).let { WatchMode.capInterval(appContext, it) },
+                        now + io.github.vipemee.hopmap.location.AdaptiveInterval.next(appContext, state, SecureStore.loadIntervalTargets(appContext)).let { WatchMode.capInterval(appContext, it) },
                     )
                 }
                 // F6: while a watch lease is active, answer with the fresh fix (and look for a renewal).
@@ -505,7 +523,7 @@ object SyncScheduler {
         val interval = io.github.vipemee.hopmap.location.AdaptiveInterval.next(
             context,
             state,
-            SecureStore.loadIntervalPresets(context),
+            SecureStore.loadIntervalTargets(context),
         )
         // Heartbeat-aware scheduling: the alarm fires at the EARLIER of the next full GPS
         // cycle and the next stopped-motion heartbeat (cheap datetime refresh, no GPS).
@@ -543,10 +561,17 @@ object SyncScheduler {
             state, SecureStore.loadUseAlarmClock(context),
             stoppedExact = SecureStore.loadStoppedAlarmClock(context),
             watched = WatchMode.active(context, now),
+            exactIdleAllowed = io.github.vipemee.hopmap.auth.MvSettings.flag(context, io.github.vipemee.hopmap.auth.MvSettings.STOPPED_EXACT_IDLE) &&
+                (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()),
         )
         val useAlarmClock = plan.alarmClock
         if (useAlarmClock) {
-            alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(firstTrigger, pending), pending)
+            // OF-A2: a refusal here must not skip the fallback alarm below (the next wake-up would be lost)
+            try {
+                alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(firstTrigger, pending), pending)
+            } catch (e: SecurityException) {
+                LogFile.log("SyncScheduler", "setAlarmClock refused: ${LogFile.brief(e)}")
+            }
         } else {
             alarmManager.cancel(pending)
         }
@@ -563,11 +588,17 @@ object SyncScheduler {
                 (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0),
         )
         // setAndAllowWhileIdle is INEXACT (the system may batch it): it needs no exact-alarm
-        // permission (only setExactAndAllowWhileIdle does), so it is always armed, and it is the
-        // only alarm while the phone is stopped (F3-3). The earlier code skipped it when
-        // canScheduleExactAlarms() was false, which was a mistaken permission check.
+        // permission, so one while-idle alarm is always armed. OF-A2: while stopped the EXACT while-idle type is used when
+        // Android allows it to this app (the inexact window made the check of a still phone minutes late).
+        var exactIdle = plan.exactIdle
         if (plan.whileIdle) {
-            try {
+            if (exactIdle) try {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, firstTrigger, fallback)
+            } catch (e: SecurityException) {
+                exactIdle = false
+                LogFile.log("SyncScheduler", "setExactAndAllowWhileIdle refused: ${LogFile.brief(e)}")
+            }
+            if (!exactIdle) try {
                 alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, firstTrigger, fallback)
             } catch (e: SecurityException) {
                 LogFile.log("SyncScheduler", "setAndAllowWhileIdle refused: ${LogFile.brief(e)}")
@@ -575,7 +606,7 @@ object SyncScheduler {
         }
         val kinds = listOfNotNull(
             if (useAlarmClock) "setAlarmClock" else null,
-            if (plan.whileIdle) "setAndAllowWhileIdle" else null,
+            if (!plan.whileIdle) null else if (exactIdle) "setExactAndAllowWhileIdle" else "setAndAllowWhileIdle",
         ).joinToString(" + ")
         io.github.vipemee.hopmap.util.LogThrottles.alarm.pass("scheduled", SecureStore.loadLogThrottleMs(context))?.let { LogFile.log("SyncScheduler", "sync alarm scheduled (in ${(firstTrigger - now) / 1000} s, $kinds)$it") } // MV6
     }

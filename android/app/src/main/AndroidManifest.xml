@@ -85,11 +85,21 @@
             android:name=".ui.GroupAdminActivity"
             android:exported="false"
             android:parentActivityName=".ui.HomeActivity" />
+        <!-- OF-D1: the interactive guided tour. -->
+        <activity
+            android:name=".ui.TourActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".auth.LoginFlowActivity"
             android:exported="false" />
         <activity
             android:name=".ui.SettingsActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MapActivity" />
+        <!-- OF-B9: the owner's computer (desktop viewer): pair, unpair. -->
+        <activity
+            android:name=".ui.AssociatedDeviceActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:parentActivityName=".ui.MapActivity">

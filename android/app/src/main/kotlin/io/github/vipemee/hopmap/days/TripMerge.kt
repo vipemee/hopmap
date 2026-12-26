@@ -6,8 +6,10 @@ package io.github.vipemee.hopmap.days
  * Pure and non-destructive: the stored trips are never changed, the merge is recomputed from them every time, so
  * changing a correction back splits the trips again. Two consecutive trips are joined when
  *  (a) they have the same effective activity (the owner's correction if any, else the guess),
- *  (b) no stay lies between them, no flagged gap lies at the junction (a gap-only trip is never merged), and the
+ *  (b) no stay lies between them, no flagged gap lies at the junction (a gap-only trip is never merged; OF-A3: a check that
+ *      merely ran late, [io.github.vipemee.hopmap.location.GapReason.SOFT], within [tolMs] is no reason to split), and the
  *      silence between the end of the first and the start of the second is within [tolMs] (the stay minimum setting),
+ *      A stay the owner removed (OF-C10) does not count as a stay, nor its time as a silence,
  *  (c) they are in the same day summary (a trip is never merged across midnight: the caller merges one day at a time).
  * A run of trips is merged as a whole, so correcting the middle trip joins all three (cascade).
  */
@@ -27,10 +29,24 @@ object TripMerge {
     fun canJoin(a: Trip, b: Trip, stays: List<Stay>, tolMs: Long): Boolean {
         if (a.gapOnly || b.gapOnly) return false
         if (a.mode != b.mode) return false
-        if (b.start - a.end > tolMs || b.start < a.end) return false
-        if (stays.any { it.start < b.start && it.end > a.end }) return false
-        if (a.gaps.any { it.end >= a.end } || b.gaps.any { it.start <= b.start }) return false
+        if (b.start < a.end) return false
+        val between = stays.filter { it.start < b.start && it.end > a.end }
+        if (between.any { !it.removed }) return false
+        val removedMs = between.sumOf { minOf(it.end, b.start) - maxOf(it.start, a.end) }
+        if (b.start - a.end - removedMs > tolMs) return false
+        if (a.gaps.any { it.end >= a.end && splits(it, tolMs) } || b.gaps.any { it.start <= b.start && splits(it, tolMs) }) return false
         return true
+    }
+
+    private fun splits(g: Gap, tolMs: Long): Boolean =
+        g.reason !in io.github.vipemee.hopmap.location.GapReason.SOFT || g.end - g.start > tolMs
+
+    /** OF-C10: true when [stay] lies between two trips of the same activity, so removing it makes them one. [d] is the view on screen. */
+    fun removable(d: DaySummary, stay: Stay, tolMs: Long): Boolean {
+        val real = d.trips.filter { !it.gapOnly }.sortedBy { it.start }
+        val a = real.lastOrNull { it.start < stay.start } ?: return false
+        val b = real.firstOrNull { it.start > stay.start } ?: return false
+        return canJoin(a, b, d.stays.map { if (it.start == stay.start) it.withRemoved(true) else it }, tolMs)
     }
 
     /** One trip standing for [parts] (time order, at least two): sums, merged histogram, union of the gaps. */

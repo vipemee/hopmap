@@ -113,7 +113,7 @@ object DayBuilder {
                 val g = s.gaps.sumOf { it.durationS }
                 stillS += (s.end - s.start) / 1000 - g
                 gapS += g
-                stays.add(Stay(s.start, s.end, places.resolve(s.lat, s.lon, day), s.gaps, s.cont))
+                stays.add(Stay(s.start, s.end, places.resolve(s.lat, s.lon, day), s.gaps, s.cont, wasRemoved(s.start, s.end, prev?.stays ?: emptyList())))
             }
             is Seg.TripSeg -> {
                 val old = correctionFor(s.trip, prev?.trips ?: emptyList(), claimed)
@@ -177,6 +177,16 @@ object DayBuilder {
         return best.modeUser
     }
 
+    /** OF-C10: the owner's removal of a place survives a rebuild: the same start, or an overlap of at least half of the shorter one. */
+    fun wasRemoved(start: Long, end: Long, previous: List<Stay>): Boolean = previous.any { o ->
+        val ov = minOf(o.end, end) - maxOf(o.start, start)
+        o.removed && (o.start == start || (ov > 0 && ov * 2 >= minOf(o.end - o.start, end - start)))
+    }
+
+    /** The same day with one place removed or brought back; the statistics follow (the merged trips count as one). */
+    fun withStayRemoved(d: DaySummary, stayStart: Long, removed: Boolean, tolMs: Long = DayParams().stayMinS * 1000): DaySummary =
+        rebuilt(d, d.trips, tolMs, d.stays.map { if (it.start == stayStart) it.withRemoved(removed) else it })
+
     /** The same day with the effective mode of one trip changed ([mode] null = back to the guess); totals follow. */
     fun withTripMode(d: DaySummary, tripId: Long, mode: String?, tolMs: Long = DayParams().stayMinS * 1000): DaySummary {
         // D6-5: [tripId] may be the id of a merged trip (the first part): the correction goes to EVERY part, each keyed as before.
@@ -193,12 +203,13 @@ object DayBuilder {
         val countedTrips = d.byMode.values.sumOf { it.trips }
         val staleNoise = countedTrips != aggregate(d.trips, d.stays, tolMs).first.values.sumOf { it.trips }
         if (!staleNoise && d.trips.none { !it.gapOnly && (it.guessFp != fp || it.confidence == null) }) return null
-        return rebuilt(d, d.trips.map { if (it.gapOnly || (it.guessFp == fp && it.confidence != null)) it else ActivityGuess.reguess(it, g) }, tolMs)
+        val fresh = d.trips.map { if (it.gapOnly || (it.guessFp == fp && it.confidence != null)) it else ActivityGuess.reguess(it, g) }
+        return rebuilt(d, ActivityGuess.nextToVehicle(fresh, d.stays, tolMs), tolMs)
     }
 
-    private fun rebuilt(d: DaySummary, trips: List<Trip>, tolMs: Long): DaySummary {
-        val (byMode, moving, dist) = aggregate(trips, d.stays, tolMs)
+    private fun rebuilt(d: DaySummary, trips: List<Trip>, tolMs: Long, stays: List<Stay> = d.stays): DaySummary {
+        val (byMode, moving, dist) = aggregate(trips, stays, tolMs)
         return DaySummary(d.date, d.tzOffsetMin, d.rev + 1, d.builtAt, d.final, d.atLeast, d.steps,
-            Totals(moving, d.totals.stillS, d.totals.gapS, dist), byMode, d.stays, trips, d.empty)
+            Totals(moving, d.totals.stillS, d.totals.gapS, dist), byMode, stays, trips, d.empty)
     }
 }

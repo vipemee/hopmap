@@ -32,7 +32,7 @@ object Phases {
     const val PHASES_VERSION = 1
 
     /** Version of the labelling and refinement algorithm; raise it when labels for the same trace can change. */
-    const val REFINE_VERSION = 1
+    const val REFINE_VERSION = 2 // 2: OF-A3/A4, a stop while walking no longer splits a walk, a slow ride is not a run
 
     const val UNKNOWN = "unknown"
     val ACTIVITIES = setOf("walk", "run", "bike", "vehicle", "rest", "parking", UNKNOWN)
@@ -77,7 +77,8 @@ object PhaseLabeler {
         val completeUntilTs: Long,
     )
 
-    private class Info(val seg: Seg, val activity: String, val conf: Int?, val user: String?, val distanceM: Long?, val movingMs: Long?) {
+    private class Info(val seg: Seg, val activity: String, val conf: Int?, val user: String?, var distanceM: Long?, var movingMs: Long?) {
+        var end = seg.end
         var first = -1
         var last = -1
         var count = 0
@@ -89,6 +90,8 @@ object PhaseLabeler {
         parkingTripStarts: Set<Long> = emptySet(),
         userModes: Map<Long, String> = emptyMap(),
         cursor: Cursor? = null,
+        /** OF-C10: the places the owner removed (start to end): the trips of the same activity around them are one phase. */
+        removedStays: List<LongRange> = emptyList(),
     ): Result {
         if (fixes.isEmpty()) return Result(emptyList(), emptyList(), 0L)
         val segs = DaySegmenter.segment(fixes, p)
@@ -112,13 +115,14 @@ object PhaseLabeler {
             infos += info
             prev = info
         }
+        joinRemoved(infos, removedStays)
         // Each fix belongs to the last segment that starts at or before it; the boundary point goes to the later one.
         val owner = IntArray(fixes.size) { -1 }
         var si = 0
         for (i in fixes.indices) {
             val t = fixes[i].t
             while (si + 1 < infos.size && infos[si + 1].seg.start <= t) si++
-            if (infos.isNotEmpty() && infos[si].seg.start <= t && t <= infos[si].seg.end) {
+            if (infos.isNotEmpty() && infos[si].seg.start <= t && t <= infos[si].end) {
                 owner[i] = si
                 val inf = infos[si]
                 if (inf.first < 0) inf.first = i
@@ -151,5 +155,24 @@ object PhaseLabeler {
         }
         val complete = if (owned.size > 1 && lastOwned != null) fixes[lastOwned.first].t else 0L
         return Result(labels, phases, complete)
+    }
+
+    /** Folds "trip, removed stay, trip of the same activity" into the first trip, as the day view does. */
+    private fun joinRemoved(infos: ArrayList<Info>, removed: List<LongRange>) {
+        if (removed.isEmpty()) return
+        var i = 1
+        while (i < infos.size - 1) {
+            val a = infos[i - 1]; val s = infos[i]; val b = infos[i + 1]
+            val gone = s.seg is Seg.StaySeg && removed.any { r ->
+                val ov = minOf(r.last, s.end) - maxOf(r.first, s.seg.start)
+                r.first == s.seg.start || (ov > 0 && ov * 2 >= minOf(r.last - r.first, s.end - s.seg.start))
+            }
+            if (gone && a.seg is Seg.TripSeg && b.seg is Seg.TripSeg && (a.user ?: a.activity) == (b.user ?: b.activity)) {
+                a.end = b.end
+                a.distanceM = (a.distanceM ?: 0L) + (b.distanceM ?: 0L)
+                a.movingMs = (a.movingMs ?: 0L) + (b.movingMs ?: 0L)
+                infos.removeAt(i + 1); infos.removeAt(i)
+            } else i++
+        }
     }
 }

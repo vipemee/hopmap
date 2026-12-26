@@ -19,14 +19,21 @@ class Gap(val start: Long, val end: Long, val reason: String, val movement: Stri
     }
 }
 
-/** [cont] true: the stay began in an earlier day and only its part of THIS day is listed (a still day without any stay of its own). */
-class Stay(val start: Long, val end: Long, val place: Int, val gaps: List<Gap>, val cont: Boolean = false) {
+/**
+ * [cont] true: the stay began in an earlier day and only its part of THIS day is listed (a still day without any stay of its own).
+ * [removed] true (OF-C10): the owner removed this place, so the two trips of the same activity around it are shown as one. Phone only:
+ * the merged view, which is also what is uploaded, no longer holds the stay.
+ */
+class Stay(val start: Long, val end: Long, val place: Int, val gaps: List<Gap>, val cont: Boolean = false, val removed: Boolean = false) {
     fun toJson(): JSONObject = JSONObject().put("start", start).put("end", end).put("place", place)
         .put("gaps", JSONArray().also { a -> gaps.forEach { a.put(it.toJson()) } })
         .also { if (cont) it.put("cont", true) }
+        .also { if (removed) it.put("removed", true) }
+
+    fun withRemoved(r: Boolean) = Stay(start, end, place, gaps, cont, r)
 
     companion object {
-        fun fromJson(o: JSONObject) = Stay(o.getLong("start"), o.getLong("end"), o.optInt("place", 0), gapsOf(o), o.optBoolean("cont", false))
+        fun fromJson(o: JSONObject) = Stay(o.getLong("start"), o.getLong("end"), o.optInt("place", 0), gapsOf(o), o.optBoolean("cont", false), o.optBoolean("removed", false))
     }
 }
 
@@ -126,6 +133,8 @@ class DaySummary(
     val trips: List<Trip>,
     /** True when the day has no stay and no trip (kept only so that it is not rebuilt at every opening). */
     val empty: Boolean = false,
+    /** OF-C10: only in a merged view: the removed stays that a merged trip now covers (to offer them back). Never written. */
+    val hiddenStays: List<Stay> = emptyList(),
 ) {
     fun toJson(): JSONObject {
         val bm = JSONObject()
@@ -143,10 +152,13 @@ class DaySummary(
     /** D6-5: the same day with consecutive trips of the same effective activity shown as one (the stored trips are untouched). */
     fun merged(tolMs: Long): DaySummary {
         val m = TripMerge.merge(trips, stays, tolMs)
-        return if (m.size == trips.size) this else DaySummary(date, tzOffsetMin, rev, builtAt, final, atLeast, steps, totals, byMode, stays, m, empty)
+        if (m.size == trips.size) return this
+        // A removed place disappears only where the trips around it really became one; otherwise it is shown as before.
+        val (hidden, shown) = stays.partition { s -> s.removed && m.any { it.parts > 1 && it.start < s.start && it.end > s.end } }
+        return DaySummary(date, tzOffsetMin, rev, builtAt, final, atLeast, steps, totals, byMode, shown, m, empty, hidden)
     }
 
-    fun withSteps(n: Long?) = DaySummary(date, tzOffsetMin, rev, builtAt, final, atLeast, n, totals, byMode, stays, trips, empty)
+    fun withSteps(n: Long?) = DaySummary(date, tzOffsetMin, rev, builtAt, final, atLeast, n, totals, byMode, stays, trips, empty, hiddenStays)
 
     companion object {
         /** Null for an unknown version (a reader MUST ignore a day with v above 1). */

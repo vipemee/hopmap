@@ -127,18 +127,17 @@ class StatsTest {
     }
 
     @Test
-    fun `days with gaps make the totals at least and are counted`() {
+    fun `days with gaps are counted but not put in words`() {
         val r = Random(11)
         val a = day(today.toString(), listOf(trip(1, "walk", null, samplesFor("walk", r, 30))), atLeast = true)
         val b = day(today.minusDays(1).toString(), listOf(trip(2_000_000, "walk", null, samplesFor("walk", r, 30))))
         val s = StatsCalc.period(listOf(a, b), today, 7, 95, 5)
         assertEquals(1, s.gapDays)
         assertTrue(s.atLeast)
-        assertTrue(DayText.statsTotals(s.modes.single(), s.atLeast).startsWith("at least "))
-        assertTrue(DayText.statsLimits(s)!!.contains("1 day had gaps"))
+        assertTrue(!DayText.statsTotals(s.modes.single()).contains("at least"))
+        assertFalse(DayText.statsLimits(s).orEmpty().contains("gap"))
         val clean = StatsCalc.period(listOf(b), today, 7, 95, 5)
         assertFalse(clean.atLeast)
-        assertFalse(DayText.statsTotals(clean.modes.single(), clean.atLeast).startsWith("at least"))
     }
 
     @Test

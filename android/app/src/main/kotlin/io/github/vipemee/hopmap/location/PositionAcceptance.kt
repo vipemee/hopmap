@@ -44,6 +44,8 @@ object PositionAcceptance {
         /** MV1: implied speed (m/s) above this is a teleport for a GPS fix of at most [maxGpsSpeedAccM] metres (a train does 38 m/s). */
         val maxGpsSpeedMps: Float = 100f,
         val maxGpsSpeedAccM: Float = 30f,
+        /** OF-A6: two fixes closer in time than this (ms) are one position, whatever the distance; 0 = off. */
+        val nearDuplicateMs: Long = 0L,
     )
 
     /** What the rule remembers between two fixes. */
@@ -93,6 +95,8 @@ object PositionAcceptance {
         val dtMs = fix.timeMs - last.timeMs
         val d = distanceM(last, fix)
         if (abs(dtMs) <= p.duplicateWindowMs && d <= max(p.duplicateDistM, 0.0)) return Verdict.REJECT_DUPLICATE
+        // OF-A6: the cycle's own fix and the continuous GNSS a second later: one point is enough (a GPS fix still replaces a non-GPS one).
+        if (abs(dtMs) < p.nearDuplicateMs && (last.gps || !fix.gps)) return Verdict.REJECT_DUPLICATE
 
         // 4. Order in time.
         val older = dtMs < 0

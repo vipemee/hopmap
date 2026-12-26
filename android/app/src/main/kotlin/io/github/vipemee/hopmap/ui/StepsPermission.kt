@@ -20,7 +20,7 @@ import io.github.vipemee.hopmap.location.StepCounter
 object StepsPermission {
 
     /** True when asking makes sense: the phone has a step counter and the permission is not granted yet. */
-    fun missing(activity: AppCompatActivity): Boolean = StepCounter.present(activity) && !StepCounter.allowed(activity)
+    fun missing(activity: AppCompatActivity): Boolean = StepCounter.present(activity) && StepCounter.enabled(activity) && !StepCounter.permitted(activity)
 
     /**
      * Explanation first; only "Continue" opens the system dialog. When the system no longer shows its dialog

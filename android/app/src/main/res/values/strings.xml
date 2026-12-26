@@ -20,32 +20,38 @@
         <item>0</item>
     </integer-array>
 
-    <!-- Position frequency presets per condition (AdaptiveInterval.PRESETS). -->
-    <string name="interval_preset_15_30s">15–30 s</string>
-    <string name="interval_preset_30_60s">30 s – 1 min</string>
-    <string name="interval_preset_1_2min">1–2 min</string>
-    <string name="interval_preset_2_5min">2–5 min</string>
-    <string name="interval_preset_5_15min">5–15 min</string>
-    <string name="interval_preset_15_30min">15–30 min</string>
-    <string name="interval_preset_5min">5 min (fixed)</string>
-    <string-array name="interval_preset_labels">
-        <item>@string/interval_preset_15_30s</item>
-        <item>@string/interval_preset_30_60s</item>
-        <item>@string/interval_preset_1_2min</item>
-        <item>@string/interval_preset_2_5min</item>
-        <item>@string/interval_preset_5_15min</item>
-        <item>@string/interval_preset_15_30min</item>
-        <item>@string/interval_preset_5min</item>
-    </string-array>
+    <string name="mode_section">How often your position is taken</string>
+    <string name="mode_accurate">Accurate: every 15 seconds in a vehicle, every minute walking, every 15 minutes when stopped</string>
+    <string name="mode_eco">Eco (saves battery): every 2 minutes in a vehicle, every 5 minutes walking, every hour when stopped</string>
+    <string name="mode_custom">Custom: the delays were changed in the advanced settings. Tap a mode to go back to it.</string>
     <string name="freq_section">Position frequency</string>
-    <string name="freq_vehicle">In a vehicle</string>
-    <string name="freq_walking">Walking</string>
-    <string name="freq_stopped">Stopped</string>
-    <string name="freq_stopped_hb">Stopped: shared position update (datetime only, no GPS fix)</string>
+    <string name="freq_help">One target delay per type of movement. HopMap checks sooner when you start moving.</string>
+    <string name="freq_vehicle">In a vehicle (seconds)</string>
+    <string name="freq_walking">Walking (minutes)</string>
+    <string name="freq_stopped">Stopped (minutes)</string>
+    <string name="share_section">Sharing</string>
+    <string name="share_help">How often your position is sent to your Murena storage and to your group: the same delay for every type of movement. Nothing is sent when there is nothing new.</string>
+    <string name="set_share_interval">Send my position every (minutes, 1 to 30, default 5)</string>
+    <string name="username_title">Username</string>
+    <string name="username_hint">Your name on the map</string>
+    <string name="username_help">Shown when you tap your icon. In a group, the members see it too: it is sent to them end-to-end encrypted with your position. Leave empty to send no name.</string>
+    <string name="username_account">Murena account of this phone: %1$s</string>
+    <string name="username_no_account">No Murena account on this phone.</string>
+    <string name="username_saved">Username saved: %1$s</string>
+    <string name="username_cleared">Username removed</string>
+    <string name="device_name_title">Device name</string>
+    <string name="set_steps">Count my steps</string>
+    <string name="set_steps_help">Uses the step counter of the phone. Android asks for the “Physical activity” permission. The count stays on this phone.</string>
+    <string name="menu_device">Associated device</string>
+    <string name="menu_warnings">Warnings</string>
+    <string name="device_title">Associated device</string>
+    <string name="device_state_paired">A computer is associated</string>
+    <string name="device_state_none">No computer is associated</string>
+    <string name="device_help">Associate the HopMap desktop app on your own computer by scanning its QR code.\n\nThis is how you find a lost phone: only an associated computer can show your own last position and your trace. Do it now: it cannot be done once the phone is lost.\n\nThe copy for your computer is encrypted on this phone and stored in your own Murena storage; only the associated computer can read it. A Murena account is needed.</string>
+    <string name="device_needs_account">The copy for your computer goes through your own Murena storage. Sign in to your Murena account first.</string>
 
     <!-- Location & map reference values (all user-editable settings, AGENTS.md rule) -->
-    <string name="section_location">Reference values (advanced)</string>
-    <string name="section_location_summary">Thresholds, timeouts and intervals used by the location engine, the map and the network. Advanced — change only if you know what you are doing.</string>
+    <string name="section_location_summary">Thresholds, timeouts and intervals used by the location engine, the map and the network. Change them only if you know what you are doing.</string>
     <string name="set_location_timeout">Location fix timeout (s)</string>
     <string name="set_max_wait">Max wait for a refined fix (s)</string>
     <string name="set_good_accuracy">"Good fix" accuracy (m)</string>
@@ -113,6 +119,12 @@
     <string name="set_mv_still_first_cycle">...and the no GPS signal mode starts at the first coarse cycle (1 = on, 0 = after the number of cycles above)</string>
     <string name="set_mv_walk_evidence">Walking needs evidence: steps or a GPS speed from an accurate fix; the accelerometer alone and the speed of a non-GPS fix do not count (1 = on, 0 = off)</string>
     <string name="set_mv_lock_retry">Wait before the one retry of an upload answered "locked" (HTTP 423) (s)</string>
+    <string name="set_service_wake_wait">At the due time the alarm wakes the recording loop and waits for its answer (s; 0 = older rule, the two values below)</string>
+    <string name="set_stopped_exact_idle">Exact alarm while stopped, without alarm icon, when Android allows it (1 = yes, 0 = no)</string>
+    <string name="set_motion_follow_max">Quick checks after a movement trigger that found the phone still in place (0 = none)</string>
+    <string name="set_motion_follow_s">Time between these quick checks (s)</string>
+    <string name="set_mv_walk_steps">Steps per second that, with a real displacement, mean walking even when the GPS speed reads 0 (0 = off)</string>
+    <string name="set_near_duplicate">Two positions closer in time than this are stored as one (s; 0 = off)</string>
     <string name="set_mv_overdue_factor">The alarm takes over a late cycle after this many times the planned interval (0 = fixed 120 s)</string>
     <string name="set_mv_overdue_min">...but not before (s)</string>
     <string name="set_mv_fixwait_ext">Longer fix wait while many satellites are used and the phone is not still (1 = on, 0 = off; experiment)</string>
@@ -231,7 +243,7 @@
     <string name="gpx_nothing">Nothing to export: this part has no recorded points.</string>
     <string name="gpx_parts">Exported in %1$d parts (there is a gap in the recording).</string>
     <string name="place_rename_title">Name this place</string>
-    <string name="place_rename_hint">For example Home. The name stays on this phone.</string>
+    <string name="place_rename_hint">For example Home. It is used every time you come back here, and stays on this phone.</string>
     <string name="place_rename_save">Save</string>
     <string name="place_rename_cancel">Cancel</string>
     <string name="set_day_stay_min">Days: shortest stay (minutes)</string>
@@ -253,9 +265,7 @@
     <string name="steps_perm_granted">Steps will appear from now on.</string>
     <string name="steps_perm_refused">Steps stay off. You can allow them later in Settings.</string>
     <string name="steps_perm_open_settings">Android will not ask again: open Permissions, then Physical activity, and allow it.</string>
-    <string name="set_steps_allowed">Steps: counting (permission Physical activity allowed). Tap to review.</string>
-    <string name="set_steps_off">Steps: off. Tap to see why and allow Physical activity.</string>
-    <string name="set_steps_none">Steps: this phone has no step counter.</string>
+    <string name="set_steps_none">This phone has no step counter.</string>
     <!-- D5: where is my car -->
     <string name="parking_button">Parking</string>
     <string name="car_card">Parked at %1$s - %2$s from you</string>
@@ -304,7 +314,6 @@
     <string name="trace_hop_next">Next point</string>
     <string name="trace_hop_first">This is the first point</string>
     <string name="trace_hop_last">This is the last point</string>
-    <string name="trace_hop_hint">Tap the left or right side of the map to hop</string>
     <string name="find_moment_empty">No point recorded in this period</string>
     <string name="find_moment_pick_date">Pick a day</string>
     <string name="find_moment_pick_time">Pick a time</string>
@@ -312,14 +321,10 @@
     <string name="find_moment_exact">A point was recorded exactly then.</string>
     <string name="find_moment_before">The closest point is %1$s before what you asked.</string>
     <string name="find_moment_after">The closest point is %1$s after what you asked.</string>
-    <string name="find_moment_gap">Nothing was recorded between %1$s (point %2$d) and %3$s (point %4$d).</string>
-    <string name="find_moment_other_side">The other side of the gap: point %1$d at %2$s</string>
+    <string name="find_moment_gap">Nothing was recorded between %1$s and %2$s.</string>
+    <string name="find_moment_other_side">The other side of the gap: %1$s</string>
     <string name="find_moment_no_day">No point was recorded on that day.</string>
     <string name="find_moment_still">The phone stayed here from %1$s to %2$s, so nothing is missing.</string>
-    <string name="find_moment_activity">Activity then: %1$s</string>
-    <string name="find_moment_act_walking">walking</string>
-    <string name="find_moment_act_vehicle">in a vehicle</string>
-    <string name="find_moment_act_stopped">still</string>
     <string name="progress_cancel">Cancel</string>
     <string name="progress_pairing">Pairing with the desktop viewer...</string>
     <string name="progress_unpair">Unpairing the desktop viewer...</string>
@@ -332,12 +337,11 @@
     <string name="stats_all">All</string>
     <string name="act_pick_title">What was it?</string>
     <string name="act_pick_guess">Use the app\'s guess</string>
-    <string name="about_message">HopMap — end-to-end encrypted location sharing (MLS) on your Murena Workspace.\n\nVersion: %1$s (build %2$d)\nLicense: AGPLv3 — source: github.com/vipemee/hopmap\n\nSteps: counted only if you allow “Physical activity”; kept on this phone.</string>
+    <string name="about_message">HopMap — end-to-end encrypted location sharing (MLS) on your Murena Workspace.\n\nVersion: %1$s (build %2$d)\nLicense: AGPLv3 — source: github.com/vipemee/hopmap</string>
     <string name="delete_all_trace">Delete all my trace</string>
     <string name="export_backup">Export diagnostic backup (share…)</string>
     <string name="device_name_help">Device name shown in your desktop viewer. Sent sealed, only to your own viewer. Leave empty to use the maker and model.</string>
     <string name="device_name_hint">Maker and model (default)</string>
-    <string name="device_name_save">Save device name</string>
     <string name="device_name_saved">Device name saved: %1$s</string>
     <string name="phases_help">The phone labels each point of your trace (walk, run, bike, vehicle, rest, parking) and sends the labels, sealed, only to your own desktop viewer. When a new version of the analysis comes, days already sent keep their old labels until you tap here.</string>
     <string name="phases_reanalyse">Re-analyse and share</string>
@@ -373,7 +377,6 @@
     <string name="invite_failed">The invitation could not be delivered. %1$s</string>
     <string name="invites_delivered">%1$d invitation(s) delivered: they appear in HopMap when the members open it.</string>
     <string name="invites_failed">%1$d invitation(s) could not be delivered — add those members again from the group admin page.</string>
-    <string name="map_other_device">Your other device · </string>
     <string name="join_check_now">Check now</string>
     <string name="join_cancel">Cancel join request</string>
     <string name="join_cancel_confirm">Cancel this join request? The invitation can only be used once: the admin will have to invite you again.</string>
@@ -393,7 +396,6 @@
     <string name="delete_all_trace_done">All trace and day summaries deleted (local + Murena backup). Remember to empty the Trash on murena.io to remove the encrypted copies Nextcloud keeps.</string>
     <string name="delete_all_trace_server_done">" (+ Murena backup)"</string>
     <string name="delete_all_trace_server_pending">" (Murena backup: not everything could be deleted now, HopMap retries at the next upload and sends nothing before it is done)"</string>
-    <string name="section_general">General</string>
     <string name="history_depth">Position history kept</string>
     <string name="history_depth_summary">Older positions are deleted from the server (WebDAV).</string>
     <string name="logout">Log out</string>
@@ -445,7 +447,7 @@
     <string name="account_title">Murena account</string>
     <string name="account_tagline">Sign in to enable your private trace (HopMap/solo/) and group administration.</string>
     <string name="account_benefits_title">What a Murena account brings:</string>
-    <string name="account_benefits">• Backup: your trace is copied, encrypted, to your own Murena storage, so it survives a lost or reset phone\n• Desktop app: pair the HopMap desktop app once (Settings › Pair a desktop app…, by QR code) to see your latest position and your trace on your computer, for example to find a lost phone\n• Share with others: create a group and share your latest position in near real time with its members (MLS end-to-end encryption)</string>
+    <string name="account_benefits">• Backup: your trace is copied, encrypted, to your own Murena storage, so it survives a lost or reset phone\n• Desktop app: pair the HopMap desktop app once (menu › Associated device, by QR code) to see your latest position and your trace on your computer, for example to find a lost phone\n• Share with others: create a group and share your latest position in near real time with its members (MLS end-to-end encryption)</string>
     <string name="log_in_murena">Log in to Murena</string>
     <string name="admin_of_group">Administration of the group «%1$s»</string>
 
@@ -462,7 +464,6 @@
     <string name="login_status_signup">Create your account, then tap the button above.</string>
     <string name="login_status_preparing">Preparing secure sign-in...</string>
     <string name="login_status_failed">Sign-in not completed. Cancel and start again.</string>
-    <string name="map_last_fix">position measured %1$s</string>
     <string name="set_vehicle_continuous">Keep the GPS on while in a vehicle (denser track, faster fixes)</string>
     <string name="set_vehicle_gps_interval">Vehicle GPS interval (seconds)</string>
     <string name="set_vehicle_gps_distance">Vehicle GPS minimum distance between fixes (metres)</string>
@@ -470,13 +471,16 @@
     <string name="set_passive_max_accuracy">... if that fix is at least this accurate (metres)</string>
     <string name="set_advanced_show">Show advanced settings</string>
     <string name="set_advanced_hide">Hide advanced settings</string>
-    <string name="set_advanced_reset">Reset advanced settings</string>
-    <string name="set_advanced_reset_msg">Put every advanced value back to its default?</string>
+    <string name="set_debug_show">Show debug settings</string>
+    <string name="set_debug_hide">Hide debug settings</string>
+    <string name="set_values_show">Show the reference values</string>
+    <string name="set_values_hide">Hide the reference values</string>
+    <string name="set_advanced_reset">Reset the reference values</string>
+    <string name="set_advanced_reset_msg">Put every reference value below back to its default? Your mode, names and advanced settings are kept.</string>
     <string name="set_invalid_number">Enter a number greater than 0</string>
     <string name="set_saved">Saved: %1$s</string>
     <string name="set_fixed_upload">Upload in batches on a schedule (recommended)</string>
     <string name="set_fixed_upload_help">Recording and uploading are separate. The phone records as often as your movement needs, but contacts Murena only once per interval, and only when there is something new. Others see your position up to one interval late. Turn this off to upload at every recording (more battery and data).</string>
-    <string name="set_fixed_upload_interval">Upload interval (minutes, 1 to 30, default 5)</string>
     <string name="set_group_vehicle_upload_interval">Upload interval for a group while in a vehicle (seconds)</string>
     <string name="set_night_mode">Night mode: slower uploads after the phone has been still for an hour</string>
     <string name="set_night_mode_help">PENDING the owner\'s decision. When on, after 60 minutes without movement the phone uploads and checks only every 15 minutes (minutes are settable below), so a request or a new position can take up to that long to be seen. Off by default.</string>
@@ -530,22 +534,27 @@
     <string name="signup_murena">Create a Murena account</string>
 
     <!-- Solo mode (ADR 15) and first launch -->
-    <string name="welcome_title">Welcome to HopMap</string>
-    <string name="welcome_message">Sign in to your Murena account to record your personal trace, or join a group with an invite link.</string>
     <string name="welcome_login">Sign in to Murena</string>
-    <string name="welcome_join">Join a group</string>
-    <string name="welcome_later">Later</string>
     <string name="solo_scope">solo mode</string>
     <string name="not_connected_scope">not connected</string>
     <string name="menu_trace">My trace</string>
     <string name="menu_account">Account…</string>
     <string name="menu_refresh">Refresh positions</string>
-    <string name="trace_point_number">#%1$d</string>
     <string name="trace_points">%1$d point(s) on your trace</string>
     <string name="positions_pending">%1$d pending (offline)</string>
     <string name="focus_my_position">Center on my position / view my trace</string>
     <string name="live_position">Live position (refresh + focus)</string>
-    <string name="my_trace">My trace (pads and hops)</string>
+    <string name="trace_back_day">A trace is displayed: go back to the day</string>
+    <string name="trace_back_stats">A trace is displayed: go back to the statistics</string>
+    <string name="stats_show_trace">Show the trace on the map</string>
+    <string name="map_account">Murena account: %1$s</string>
+    <string name="map_account_unknown">Murena account: not known to this phone</string>
+    <string name="place_rename_action">Name this place: %1$s</string>
+    <string name="place_remove_action">Remove %1$s and join the two trips around it</string>
+    <string name="place_removed">Place removed: the two trips are now one.</string>
+    <string name="place_removed_undo">Undo</string>
+    <string name="place_restore">Bring back %1$s (%2$s)</string>
+    <string name="cal_today_nothing">nothing recorded yet</string>
     <string name="location_off_msg">Location is off on this phone — enable it in system settings to get a fresh position.</string>
     <string name="trace_time_at">%1$s</string>
     <!-- F10: sentences, PROPOSAL (owner decision q3 pending). Argument order is documented in StatusSentence.kt -->
@@ -555,7 +564,7 @@
     <string name="status_probably_moving">Probably moving; last check %1$s.</string>
     <string name="map_warning_prefix">Warning:</string>
     <string name="map_warning_dismiss_hint">Tap here to hide this warning</string>
-    <string name="map_warning_dismiss">Hide</string>
+    <string name="map_warning_dismiss">Hide on the map</string>
     <string name="map_warning_keep">Keep</string>
     <string name="trace_refresh_failed">The trace could not be refreshed from your account now. The trace stored on this phone is shown.</string>
     <string name="set_my_icon">My icon</string>
@@ -594,18 +603,6 @@
     <string name="set_status_heartbeat">Status renewal while still (minutes)</string>
     <string name="set_status_battery">Share the battery level with my own desktop viewer only (default off; never with a group)</string>
     <string name="watch_banner">Someone is watching: updating every %1$d s until %2$s</string>
-    <string name="trace_stay">Stayed here from %1$s to %2$s</string>
-    <string name="trace_gap_reason">Before this point: %1$s</string>
-    <string name="gap_reason_process_restarted">the app had been stopped by the system or by you, then restarted</string>
-    <string name="gap_reason_alarm_late">the system delivered the wake-up late (sleep mode, app standby or battery optimisation)</string>
-    <string name="gap_reason_service_overdue">the app\'s own timer did not run in deep sleep, the system wake-up took over</string>
-    <string name="gap_reason_timer_late">the phone was in deep sleep and the app\'s timer ran late</string>
-    <string name="gap_reason_location_off">location was switched off</string>
-    <string name="gap_reason_permission_missing">the location permission was missing</string>
-    <string name="gap_reason_recording_off">recording was switched off</string>
-    <string name="gap_reason_no_gps_fix">there was no GPS signal (only coarse positions)</string>
-    <string name="gap_reason_no_fix">no usable position could be measured</string>
-    <string name="gap_reason_unknown">reason unknown</string>
     <string name="set_stopped_alarm_clock">Wake exactly while stopped (shows an alarm icon, costs battery): use only if the phone sleeps too long</string>
     <string name="last_seen_seconds_ago">%1$d s ago</string>
     <string name="last_seen_min_ago">%1$d min ago</string>
@@ -628,16 +625,94 @@
     <string name="unpair_confirm_ok">Unpair</string>
     <string name="unpair_done">Desktop app unpaired.</string>
     <string name="unpair_failed">Could not delete the desktop copy from the server (offline?). Try again.</string>
-    <string name="menu_help">Help — guided tour</string>
-    <string name="tour_title">Getting started with HopMap (%1$d/%2$d)</string>
+    <string name="menu_help">Guided tour</string>
+    <string name="tour_name">Guided tour</string>
+    <string name="tour_progress">Step %1$d of %2$d</string>
+    <string name="tour_back">Back</string>
     <string name="tour_next">Next</string>
     <string name="tour_done">Done</string>
-    <string name="tour_skip">Skip tour</string>
-    <string name="tour_step_1">1. Sign in with your Murena account (person icon, top right). It backs up your encrypted trace and is required to create or join a group.</string>
-    <string name="tour_step_2">2. Create a group or join one with an invite link — group icon (top right, next to the person icon). As admin, add members by their Murena login or e-mail; each one gets a personal invitation link and accepts it with their own account.</string>
-    <string name="tour_step_3">3. Press the round button at the bottom right to start recording your position. If you are in a group and agreed to share with it, your latest position is sent encrypted (MLS): only the group members can read it.</string>
-    <string name="tour_step_4">4. Group members’ latest positions appear as dots on this map. Tap a dot for datetime, accuracy, motion type and “last seen” age.</string>
-    <string name="tour_step_5">5. Your full trace stays private: it is recorded encrypted in your own Murena space (and a local encrypted cache) — the group only ever sees your latest position. The Journal (bottom bar) opens your Trace, your Days (a calendar of your trips) and your Stats. Steps are counted only if you allow “Physical activity”: the count stays on this phone.</string>
+    <string name="tour_skip">Skip</string>
+    <string name="tour_show_map">Show me the map</string>
+    <string name="tour_chosen">Chosen.</string>
+    <string name="tour_use_title">How will you use HopMap?</string>
+    <string name="tour_use_intro">HopMap records where you go and keeps it private. Choose what fits you:</string>
+    <string name="tour_use_solo">For me alone</string>
+    <string name="tour_use_solo_text">Your own trace: your days, your trips, your places and statistics. Nobody else sees anything.</string>
+    <string name="tour_use_group">With other people</string>
+    <string name="tour_use_group_text">The same private trace, and the members of your group see your latest position on their map, as you see theirs.</string>
+    <string name="tour_use_note">You can change at any time: a group can be joined or left later, and your private trace stays yours in both cases.</string>
+    <string name="tour_account_title">With or without an account</string>
+    <string name="tour_account_solo">Alone, you choose. HopMap works without any account.</string>
+    <string name="tour_account_group">To share with a group, every member needs a Murena account: the encrypted positions travel through the Murena storage of the group.</string>
+    <string name="tour_account_without">Without an account</string>
+    <string name="tour_account_without_text">Everything stays on this phone. If the phone is lost or reset, your trace is lost with it. No group, no associated computer.</string>
+    <string name="tour_account_with">With a Murena account</string>
+    <string name="tour_account_with_text">An encrypted copy of your trace goes to your own Murena storage, you can create or join a group, and you can associate your computer to find a lost phone.</string>
+    <string name="tour_open_group">Create or join a group</string>
+    <string name="tour_privacy_title">Who can see what?</string>
+    <string name="tour_privacy_intro">Tap a question to see the answer.</string>
+    <string name="tour_who_murena">Can Murena read my positions?</string>
+    <string name="tour_who_murena_text">No. Everything is encrypted on this phone before it is sent. Murena stores files it cannot read. It can see that files are written, and when.</string>
+    <string name="tour_who_group">What do the members of my group see?</string>
+    <string name="tour_who_group_text">Only your latest position, your icon and the username you choose, end-to-end encrypted. Never your trace, your days or your places. When you stop recording, your position is taken away from the group.</string>
+    <string name="tour_who_computer">What does my computer see?</string>
+    <string name="tour_who_computer_text">Nothing until you associate it yourself with its QR code. Then it can read your trace. You can end this at any time.</string>
+    <string name="tour_who_authors">What do the authors of HopMap receive?</string>
+    <string name="tour_who_authors_text">Nothing. There is no HopMap server, no advertising, no statistics and no Google service. The program is open source, so anyone can check.</string>
+    <string name="tour_who_map">And the map pictures?</string>
+    <string name="tour_who_map_text">They are downloaded from OpenStreetMap servers. These see your internet address and which part of the map you look at, but not your trace or your name.</string>
+    <string name="tour_privacy_note">You decide how long the history is kept, and Settings can delete the whole trace, on the phone and on Murena.</string>
+    <string name="tour_battery_title">Light on the battery</string>
+    <string name="tour_battery_intro">HopMap does not follow you every second. It checks seldom while you do not move, and wakes up when you start moving. Choose how closely:</string>
+    <string name="tour_accurate">Accurate</string>
+    <string name="tour_accurate_text">Every 15 seconds in a vehicle, every minute walking, every 15 minutes when stopped. The best trace.</string>
+    <string name="tour_eco">Eco</string>
+    <string name="tour_eco_text">Every 2 minutes in a vehicle, every 5 minutes walking, every hour when stopped. The longest battery life, a rougher trace.</string>
+    <string name="tour_battery_note">You can change this at any time in Settings.</string>
+    <string name="tour_lost_title">Find a lost phone</string>
+    <string name="tour_lost_text">If your phone is lost, only your associated computer can show its last position and your trace. This must be done before: install the HopMap desktop app on your computer and scan its QR code here, once.</string>
+    <string name="tour_lost_no_account">This needs a Murena account (see the page before).</string>
+    <string name="tour_lost_button">Associate my computer</string>
+    <string name="tour_lost_note">Later: menu › Associated device. The phone must still be recording and connected to send new positions.</string>
+    <string name="tour_you_title">Your name and icon</string>
+    <string name="tour_you_solo">They are shown on your map.</string>
+    <string name="tour_you_group">The members of your group see them on their map. Without a name they see “Member” and a few letters.</string>
+    <string name="tour_you_note">Both can be changed in Settings, with the name of this phone and the step counter.</string>
+    <string name="tour_perm_title">What HopMap asks Android, and why</string>
+    <string name="tour_perm_intro_solo">For your own trace. You can refuse any of them, and change your mind later.</string>
+    <string name="tour_perm_intro_group">For your own trace and for sharing with your group. You can refuse any of them, and change your mind later.</string>
+    <string name="tour_level_required">needed</string>
+    <string name="tour_level_recommended">recommended</string>
+    <string name="tour_level_optional">optional</string>
+    <string name="tour_allow">Allow</string>
+    <string name="tour_allowed">✓ Allowed</string>
+    <string name="tour_camera_later">Android asks when you scan a code.</string>
+    <string name="tour_need_location">Precise location</string>
+    <string name="tour_need_location_why">Without it there is no position at all. Used at each check while recording is on, and when you refresh the map. Never while recording is off, unless you open the map.</string>
+    <string name="tour_need_background">Location all the time</string>
+    <string name="tour_need_background_why">To go on recording when the screen is off or another app is open. Without it the trace has holes. Used only while recording is on. Android opens its own page: choose “Allow all the time”.</string>
+    <string name="tour_need_background_why_group">To go on when the screen is off or another app is open: without it your group sees an old position. Used only while recording is on. Android opens its own page: choose “Allow all the time”.</string>
+    <string name="tour_need_notifications">Notifications</string>
+    <string name="tour_need_notifications_why">To show that HopMap is recording, and to remind you when recording was left off. No advertising, ever.</string>
+    <string name="tour_need_battery">Battery without restriction</string>
+    <string name="tour_need_battery_why">Android stops apps that work in the background to save power. This lets HopMap make its short checks on time. It does not make them more frequent.</string>
+    <string name="tour_need_steps">Physical activity</string>
+    <string name="tour_need_steps_why">To count your steps and to tell a walk from a drive. The step counter of the phone is read at each check; the count stays on this phone.</string>
+    <string name="tour_need_camera">Camera</string>
+    <string name="tour_need_camera_why">Only to scan the QR code of your computer. No picture is kept.</string>
+    <string name="tour_need_location_first">Allow the precise location first.</string>
+    <string name="tour_need_in_settings">Android will not ask again: open Permissions and allow it there.</string>
+    <string name="tour_ready_title">Ready</string>
+    <string name="tour_ready_account">Signed in to Murena</string>
+    <string name="tour_ready_perms">The needed authorisations are given</string>
+    <string name="tour_ready_perms_missing">Not allowed yet: %1$s</string>
+    <string name="tour_ready_text">Recording has not started. The map now shows you where the buttons are, and you start recording there yourself.</string>
+    <string name="coach_record">This button starts and stops recording. You can press it now.</string>
+    <string name="coach_status">These three signs say if the location works, if you are signed in, and if you share with a group. Tap one to know more.</string>
+    <string name="coach_live">Your position now.</string>
+    <string name="coach_people">The phones and people on the map: names, icons, and who to show.</string>
+    <string name="coach_journal">The Journal: your days with their trips and places, and your statistics. Each trip, place or period can be shown on the map.</string>
+    <string name="coach_menu">The menu at the top right opens Associated device, Settings and this tour. A line “Warnings” appears there when something is wrong.</string>
     <string name="status_loc">Location available</string>
     <string name="status_loc_off">Location unavailable (permission or GPS off) — tap to check</string>
     <string name="status_account">Murena account connected</string>
@@ -703,8 +778,6 @@
     <string name="nav_map">Map</string>
     <string name="nav_journal">Journal</string>
     <string name="journal_title">Journal</string>
-    <string name="journal_trace_title">Trace</string>
-    <string name="journal_trace_hint">Your positions on the map, with a time slider</string>
     <string name="journal_days_title">Days</string>
     <string name="journal_days_hint">Your days, with the trips of each one</string>
     <string name="journal_stats_title">Stats</string>

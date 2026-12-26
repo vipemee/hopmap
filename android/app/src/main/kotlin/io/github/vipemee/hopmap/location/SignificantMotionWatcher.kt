@@ -7,7 +7,6 @@ import android.hardware.TriggerEvent
 import android.hardware.TriggerEventListener
 import android.os.HandlerThread
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.withTimeoutOrNull
 import io.github.vipemee.hopmap.auth.SecureStore
 import io.github.vipemee.hopmap.util.LogFile
 import io.github.vipemee.hopmap.util.UsageStats
@@ -18,7 +17,7 @@ import io.github.vipemee.hopmap.util.UsageStats
  * ultra-low-power WAKE-UP signal — no GPS, no wakelock, no continuous accelerometer sampling.
  *
  * The trigger fires once and must be re-armed: [start] re-arms it after every fire, so
- * [awaitTrigger] can be called repeatedly. It only signals "movement started" (edge from
+ * [triggers] can be received from repeatedly. It only signals "movement started" (edge from
  * still); some phones also re-fire within seconds while moving in a pocket, so every trigger goes through a
  * [TriggerGate] cooldown (user setting) and a trigger suppressed meanwhile is delivered once when it ends.
  * While already moving (e.g. creeping in a traffic jam) it may NOT re-fire —
@@ -109,13 +108,6 @@ class SignificantMotionWatcher(context: Context) {
         thread = null
     }
 
-    /**
-     * Suspends until the trigger fires or [timeoutMs] elapses.
-     * Returns true when significant motion was detected before the timeout.
-     */
-    suspend fun awaitTrigger(timeoutMs: Long): Boolean =
-        withTimeoutOrNull(timeoutMs) {
-            triggerChannel.receive()
-            true
-        } ?: false
+    /** One element per accepted trigger (conflated). */
+    val triggers: kotlinx.coroutines.channels.ReceiveChannel<Unit> get() = triggerChannel
 }

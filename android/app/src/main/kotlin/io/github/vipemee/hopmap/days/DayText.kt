@@ -16,7 +16,7 @@ object DayText {
     fun distance(m: Long): String =
         if (m < 1000) "$m m" else String.format(Locale.US, "%.1f km", m / 1000.0)
 
-    /** Below these a value is "tiny" (GPS jitter, a few steps): it reads "about 2 m", "under 1 min", never "at least". */
+    /** Below these a value is "tiny" (GPS jitter, a few steps): it reads "about 2 m", "under 1 min". */
     private const val TINY_M = 10L
     private const val TINY_S = 60L
 
@@ -26,10 +26,6 @@ object DayText {
         m < TINY_M -> "about $m m"
         else -> distance(m)
     }
-
-    /** "at least " only before a value that is a real figure AND only when a real gap makes it a lower bound. */
-    private fun lowerBound(partial: Boolean, s: Long, m: Long): String =
-        if (partial && s >= TINY_S && m >= TINY_M) "at least " else ""
 
     /** "40 min", "2 h 10", "2 h"; under a minute "under 1 min". */
     fun duration(s: Long): String {
@@ -86,23 +82,23 @@ object DayText {
         else -> "reason unknown"
     }
 
-    /** Second line of a day card: "at least 4.1 km - 40 min in transit". */
+    /** Second line of a day card: "4.1 km - 40 min in transit" (OF-C2: no "at least", also when a gap was recorded). */
     fun dayDetail(d: DaySummary): String {
         // A day with only noise (a few metres, under a minute) is not a trip.
         if (d.totals.distanceM < TINY_M && d.totals.movingS < TINY_S) return "no trip"
-        return lowerBound(d.atLeast, d.totals.movingS, d.totals.distanceM) + distanceApprox(d.totals.distanceM) + " - " + duration(d.totals.movingS) + " in transit"
+        return distanceApprox(d.totals.distanceM) + " - " + duration(d.totals.movingS) + " in transit"
     }
 
     /** What the top bar says: the recording period. */
     fun period(retentionDays: Int): String = if (retentionDays <= 0) "all recorded days" else "last $retentionDays days"
 
-    /** Right side of a timeline row: "40 min - 4.1 km", with "at least" only for a real figure over a real gap. */
+    /** Right side of a timeline row: "40 min - 4.1 km". */
     fun tripRight(t: Trip): String =
-        lowerBound(t.partial, t.movingS, t.distanceM) + duration(t.movingS) + " - " + distanceApprox(t.distanceM)
+        duration(t.movingS) + " - " + distanceApprox(t.distanceM)
 
     fun tripNumbers(t: Trip): String {
         val mean = if (t.movingS >= TINY_S) " - " + String.format(Locale.US, "%.0f km/h avg", t.meanKmh) else ""
-        return lowerBound(t.partial, t.movingS, t.distanceM) + distanceApprox(t.distanceM) + " - " + duration(t.movingS) + mean
+        return distanceApprox(t.distanceM) + " - " + duration(t.movingS) + mean
     }
 
     // ---- D7: Stats screen words
@@ -118,9 +114,9 @@ object DayText {
 
     fun statsBold(m: ModeStats): Boolean = m.trips > 0 && m.guessedTrips == 0
 
-    /** Second part of a Stats row: "at least 4 h 10 - 18 km". */
-    fun statsTotals(m: ModeStats, atLeast: Boolean): String =
-        lowerBound(atLeast, m.seconds, m.metres) + duration(m.seconds) + " - " + distanceApprox(m.metres)
+    /** Second part of a Stats row: "4 h 10 - 18 km". */
+    fun statsTotals(m: ModeStats): String =
+        duration(m.seconds) + " - " + distanceApprox(m.metres)
 
     /** One tap deeper: trips, mean speed while moving, typical, fast, slow. Never a maximum. */
     fun statsDetail(m: ModeStats): String = String.format(
@@ -130,12 +126,10 @@ object DayText {
 
     fun statsSteps(mean: Long, best: Long): String = String.format(Locale.US, "mean %,d a day - best %,d", mean, best)
 
-    /** The honest-limits line: shown only when something applies. */
+    /** The line under the statistics: only when some trips are the app's own guess. */
     fun statsLimits(s: PeriodStats): String? {
-        val parts = ArrayList<String>()
-        if (s.gapDays > 0) parts.add((if (s.gapDays == 1) "1 day had gaps" else "${s.gapDays} days had gaps") + ", so totals are \"at least\".")
-        if (s.guessedTrips > 0) parts.add((if (s.guessedTrips == 1) "1 trip is" else "${s.guessedTrips} trips are") + " guessed: tap a trip in Days to correct it.")
-        return if (parts.isEmpty()) null else parts.joinToString(" ")
+        if (s.guessedTrips <= 0) return null
+        return (if (s.guessedTrips == 1) "1 trip is" else "${s.guessedTrips} trips are") + " guessed: tap a trip in Days to correct it."
     }
 
     fun tripSpeeds(t: Trip): String =
@@ -151,6 +145,8 @@ class TimelineRow(
     val toMs: Long,
     val trip: Trip?,
     val place: Int?,
+    /** OF-C10: the stay of a STAY row that the owner may remove (it lies between two trips of the same activity), else null. */
+    val removable: Stay? = null,
 ) {
     enum class Kind { STAY, TRIP }
 }
@@ -159,7 +155,7 @@ class TimelineRow(
 object DayTimeline {
 
     /** OD-3 (owner decision 2026-12-13): there is never a "Not recorded" row. A silent period is simply not drawn; its gap flag stays in the stored summary (docs/DAYS.md) and its reason is shown in the trace view, in the find-a-moment answer and in the status sentence. */
-    fun rows(day: DaySummary, previous: DaySummary?, zone: ZoneId, names: Map<Int, String>): List<TimelineRow> {
+    fun rows(day: DaySummary, previous: DaySummary?, zone: ZoneId, names: Map<Int, String>, tolMs: Long = DayParams().stayMinS * 1000): List<TimelineRow> {
         val ld = LocalDate.parse(day.date)
         val dayStart = DayBuilder.dayStartMs(ld, zone)
         val dayEnd = DayBuilder.dayStartMs(ld.plusDays(1), zone)
@@ -167,6 +163,7 @@ object DayTimeline {
         val rows = ArrayList<Pair<Long, TimelineRow>>()
         fun stayRow(s: Stay, start: Long) = TimelineRow(
             TimelineRow.Kind.STAY, names[s.place] ?: "Place ${s.place}", range(start, s.end), start, minOf(s.end, dayEnd), null, s.place,
+            if (start == s.start && !s.cont && TripMerge.removable(day, s, tolMs)) s else null,
         )
         // The item of the day before that is still going on after midnight: its tail, from 00:00.
         if (previous != null && day.stays.none { it.cont }) {

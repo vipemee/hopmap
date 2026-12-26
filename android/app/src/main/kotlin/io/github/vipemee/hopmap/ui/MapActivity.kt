@@ -28,6 +28,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import io.github.vipemee.hopmap.R
 import io.github.vipemee.hopmap.auth.SecureStore
+import io.github.vipemee.hopmap.days.DaysRepository
 import io.github.vipemee.hopmap.databinding.ActivityMapBinding
 import io.github.vipemee.hopmap.location.LocationForegroundService
 import io.github.vipemee.hopmap.location.RecordingControl
@@ -96,8 +97,11 @@ class MapActivity : AppCompatActivity() {
         const val EXTRA_TO_MS = "range_to_ms"
         const val EXTRA_LABEL = "range_label"
 
-        /** U1: the Trace card of the Journal asks the Map to open with the trace layer on. */
+        /** OF-C4: Stats, "All": the whole trace. */
         const val EXTRA_SHOW_TRACE = "show_trace"
+
+        /** OF-C5: true when the trace was asked from Stats, else it comes from a day (only the words of the button change). */
+        const val EXTRA_FROM_STATS = "from_stats"
     }
 
     /** D3: when set, the trace mode shows only this time range; the live button clears it. */
@@ -122,7 +126,7 @@ class MapActivity : AppCompatActivity() {
     private var drawnOwnStyle = -1
 
     /** One line of the "Phones and people" panel: a device shown (or hidden) on the map. */
-    private data class DeviceRow(val key: String, val styleIdx: Int, val ll: LatLng, val ts: Long, val label: String)
+    private data class DeviceRow(val key: String, val styleIdx: Int, val ll: LatLng, val ts: Long, val label: String, val account: String)
     private val deviceRows = mutableListOf<DeviceRow>()
     private var hiddenDevices: Set<String> = emptySet()
     private var lastPoints: JSONArray = JSONArray()
@@ -137,14 +141,13 @@ class MapActivity : AppCompatActivity() {
             box.addView(TextView(this).apply { setText(R.string.phones_none) })
         }
         for (row in deviceRows) {
-            val st = AnimalStyles.style(row.styleIdx)
             val line = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
             line.addView(ImageView(this).apply {
                 setImageBitmap(AnimalStyles.bitmap(row.styleIdx, resources.displayMetrics.density * 1.2f))
-                contentDescription = st.name
+                contentDescription = row.label
             })
             val label = TextView(this).apply {
-                text = row.label + "\n" + st.name + (lastSeenLabel(row.ts)?.let { " · $it" } ?: "")
+                text = row.label + (lastSeenLabel(row.ts)?.let { " · $it" } ?: "") + "\n" + row.account
                 setPadding(pad / 2, pad / 2, pad / 2, pad / 2)
                 setOnClickListener {
                     map?.animateCamera(CameraUpdateFactory.newLatLngZoom(row.ll, 16.0))
@@ -196,6 +199,8 @@ class MapActivity : AppCompatActivity() {
             rangeToMs = intent.getLongExtra(EXTRA_TO_MS, 0L)
             intent.getStringExtra(EXTRA_LABEL)?.let { Toast.makeText(this, it, Toast.LENGTH_SHORT).show() }
         }
+        if (intent.getBooleanExtra(EXTRA_SHOW_TRACE, false)) pendingTrace = true
+        openedForTrace = rangeFromMs > 0L || pendingTrace
 
         // Init the native SDK + create the MapView only AFTER the first frame is drawn:
         // MapLibre's native-lib load reads tens of MB from the APK on the main thread and
@@ -225,12 +230,9 @@ class MapActivity : AppCompatActivity() {
         binding.tvRecordingOff.setOnClickListener { toggleSharing() }
         // Two separate mode buttons: live position (refresh + focus) and trace.
         binding.fabFocus.setOnClickListener { showLive() }
-        binding.fabTrace.setOnClickListener {
-            if (traceMode) { // U9: asking again for the trace is the owner asking to fit it
-                traceFramed = false
-                uiScope.launch { redrawTrace() }
-            } else showTrace()
-        }
+        // OF-C5: this button is only there while a trace is displayed; it goes back to where the trace was asked (the day, the stats).
+        binding.fabTrace.contentDescription = getString(if (intent.getBooleanExtra(EXTRA_FROM_STATS, false)) R.string.trace_back_stats else R.string.trace_back_day)
+        binding.fabTrace.setOnClickListener { if (openedForTrace) finish() else showLive() }
         binding.fabPhones.setOnClickListener { showPhonesPanel() }
         JournalBar.bind(this, binding.bottomBar, R.id.nav_map)
         binding.btnFindMoment.setOnClickListener { findMoment() }
@@ -268,13 +270,12 @@ class MapActivity : AppCompatActivity() {
             // (reads SecureStore: IO thread).
             val onboardingDismissed = SecureStore.loadOnboardingDismissed(this@MapActivity)
             withContext(Dispatchers.Main) {
-                if (!onboardingDismissed) OnboardingChecker.maybePrompt(this@MapActivity)
+                if (!onboardingDismissed && helpShown && !openedForTrace) OnboardingChecker.maybePrompt(this@MapActivity)
                 sharingActive = sharing
-                if (freshInstall) {
+                if (freshInstall && !openedForTrace) {
                     if (!welcomeShown) {
-                        // True first launch only: ask permissions and start recording + welcome dialog.
-                        showOwnPositionLocally()
-                        showWelcomeDialog()
+                        // True first launch only: the tour explains first and asks for the permissions itself (OF-D1).
+                        SecureStore.setWelcomeShown(this@MapActivity)
                     } else {
                         // Local-only user who already dismissed the welcome: never auto-start
                         // recording again (an explicit OFF must survive relaunches).
@@ -286,9 +287,7 @@ class MapActivity : AppCompatActivity() {
                     toggleSharing()
                 }
                 // Guided tour, shown once.
-                if (!helpShown) {
-                    showGuidedTour()
-                }
+                if (!helpShown && !openedForTrace) startTour()
                 if (sharing) {
                     LocationForegroundService.start(this@MapActivity, io.github.vipemee.hopmap.location.ServiceStartCause.APP_OPEN)
                 }
@@ -333,56 +332,6 @@ class MapActivity : AppCompatActivity() {
         } catch (e: Exception) {
             LogFile.log(TAG, "migrateFilteredTraceOnce error: ${e.message}")
         }
-    }
-
-    /**
-     * First launch: invite to sign in to Murena (solo mode + group admin) or to
-     * join a group with an invite link.
-     */
-    private fun showWelcomeDialog() {
-        // Shown once: any dismissal (Later, a choice, back) marks it as seen.
-        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle(R.string.welcome_title)
-            .setMessage(R.string.welcome_message)
-            .setPositiveButton(R.string.welcome_login) { _, _ ->
-                startActivity(Intent(this, AccountActivity::class.java))
-            }
-            .setNegativeButton(R.string.welcome_join) { _, _ ->
-                startActivity(Intent(this, HomeActivity::class.java))
-            }
-            .setNeutralButton(R.string.welcome_later, null)
-            .show()
-        dialog.setOnDismissListener { SecureStore.setWelcomeShown(this) }
-    }
-
-    /**
-     * Guided tour (shown once, also reachable from the Help menu): create a group,
-     * invite other users, see their positions on the map.
-     */
-    private fun showGuidedTour(step: Int = 0) {
-        val steps = listOf(
-            R.string.tour_step_1,
-            R.string.tour_step_2,
-            R.string.tour_step_3,
-            R.string.tour_step_4,
-            R.string.tour_step_5,
-        )
-        if (step >= steps.size) {
-            SecureStore.saveHelpTourShown(this, true)
-            return
-        }
-        val last = step == steps.size - 1
-        androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle(getString(R.string.tour_title, step + 1, steps.size))
-            .setMessage(getString(steps[step]))
-            .setPositiveButton(getString(if (last) R.string.tour_done else R.string.tour_next)) { _, _ ->
-                showGuidedTour(step + 1)
-            }
-            .setNeutralButton(getString(R.string.tour_skip)) { _, _ ->
-                SecureStore.saveHelpTourShown(this, true)
-            }
-            .setOnDismissListener { SecureStore.saveHelpTourShown(this, true) }
-            .show()
     }
 
     /**
@@ -487,8 +436,40 @@ class MapActivity : AppCompatActivity() {
         return true
     }
 
+    // --- OF-D1: guided tour ---
+
+    private val tourLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == RESULT_OK) binding.root.post { showCoachMarks() } else drawLastKnownOwnPosition()
+    }
+
+    private fun startTour() = tourLauncher.launch(Intent(this, TourActivity::class.java))
+
+    /** Second half of the tour: the real buttons of this screen, one at a time. */
+    private fun showCoachMarks() {
+        if (isFinishing || isDestroyed) return
+        if (traceMode) showLive()
+        CoachMarks.start(this, listOf(
+            CoachMarks.Mark(binding.fabShare, R.string.coach_record, live = true),
+            CoachMarks.Mark(binding.llStatusIcons, R.string.coach_status, live = true),
+            CoachMarks.Mark(binding.fabFocus, R.string.coach_live),
+            CoachMarks.Mark(binding.fabPhones, R.string.coach_people),
+            CoachMarks.Mark(binding.bottomBar, R.string.coach_journal),
+            CoachMarks.Mark(null, R.string.coach_menu),
+        ))
+    }
+
+    /** OF-C8: "Warnings" is in the menu only while something is wrong, also when its message was hidden on the map. */
+    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
+        menu.findItem(R.id.action_warnings)?.isVisible = ownWarningKey != null
+        return super.onPrepareOptionsMenu(menu)
+    }
+
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
+            R.id.action_warnings -> {
+                askDismissWarning()
+                true
+            }
             R.id.action_login -> {
                 startActivity(Intent(this, AccountActivity::class.java))
                 true
@@ -501,8 +482,12 @@ class MapActivity : AppCompatActivity() {
                 startActivity(Intent(this, SettingsActivity::class.java))
                 true
             }
+            R.id.action_device -> {
+                startActivity(Intent(this, AssociatedDeviceActivity::class.java))
+                true
+            }
             R.id.action_help -> {
-                showGuidedTour()
+                startTour()
                 true
             }
             R.id.action_about -> {
@@ -763,11 +748,14 @@ class MapActivity : AppCompatActivity() {
         setIntent(intent)
         if (intent.getBooleanExtra(EXTRA_SHOW_TRACE, false)) {
             intent.removeExtra(EXTRA_SHOW_TRACE)
+            openedForTrace = true
             if (map != null) showTrace() else pendingTrace = true
         }
     }
 
     private var pendingTrace = false
+    /** This screen was opened from Days or Stats to show a trace: its trace button and Back return there. */
+    private var openedForTrace = false
     private lateinit var stepsChip: StepsChip
 
     override fun onResume() {
@@ -867,16 +855,20 @@ class MapActivity : AppCompatActivity() {
             )
             val text = renderSentence(sentence)
             // F2: a warning the owner dismissed stays hidden until the reason (or its start) changes.
+            val warns = io.github.vipemee.hopmap.sync.StatusSentence.needsBadge(sentence)
             val dismissed = io.github.vipemee.hopmap.sync.GaspPolicy.dismissed(SecureStore.loadWarningDismissed(this), st.reason, st.reasonSince)
-            val badge = io.github.vipemee.hopmap.sync.StatusSentence.needsBadge(sentence) && !dismissed
-            ownWarningKey = if (io.github.vipemee.hopmap.sync.StatusSentence.needsBadge(sentence)) io.github.vipemee.hopmap.sync.GaspPolicy.dismissKey(st.reason, st.reasonSince) else null
+            val badge = warns && !dismissed
+            val key = if (warns) io.github.vipemee.hopmap.sync.GaspPolicy.dismissKey(st.reason, st.reasonSince) else null
             val ws = io.github.vipemee.hopmap.sync.WatchMode.state(this)
             val banner = if (io.github.vipemee.hopmap.sync.WatchMode.active(this, now)) {
                 getString(R.string.watch_banner, (SecureStore.loadWatchFixIntervalMs(this) / 1000).toInt(), formatClock(ws.leaseUntil))
             } else null
             withContext(Dispatchers.Main) {
                 val badgeChanged = badge != ownStatusBadge
+                val menuChanged = (key != null) != (ownWarningKey != null)
+                ownWarningKey = key
                 ownStatusText = text
+                if (menuChanged) invalidateOptionsMenu()
                 ownStatusBadge = badge
                 // Only the transparency chip stays on the map; the status sentence does not.
                 binding.tvStatusLine.text = banner ?: ""
@@ -884,7 +876,7 @@ class MapActivity : AppCompatActivity() {
                 // TalkBack cannot reach markers: the map itself carries the sentence.
                 binding.mapContainer.contentDescription = getString(if (badge) R.string.map_description_warning else R.string.map_description, text)
                 if (badgeChanged && !traceMode && lastPoints.length() > 0) drawPoints(lastPoints) // the badge is part of the icon
-                else ownMarker?.let { it.snippet = ownSnippetBase + "\n" + (if (badge) getString(R.string.map_warning_prefix) + " " else "") + text + (if (badge) "\n" + getString(R.string.map_warning_dismiss_hint) else "") }
+                else ownMarker?.let { it.snippet = ownSnippetBase + if (badge) "\n" + getString(R.string.map_warning_prefix) + " " + text + "\n" + getString(R.string.map_warning_dismiss_hint) else "" }
             }
         } catch (e: Exception) {
             LogFile.log(TAG, "status line: ${LogFile.brief(e)}")
@@ -1343,6 +1335,7 @@ class MapActivity : AppCompatActivity() {
         val inactiveBg = android.graphics.Color.WHITE
         val white = android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
         val dark = android.content.res.ColorStateList.valueOf(activeBg)
+        binding.fabTrace.visibility = if (traceMode) android.view.View.VISIBLE else android.view.View.GONE // OF-C5
         binding.fabFocus.backgroundTintList = android.content.res.ColorStateList.valueOf(if (traceMode) inactiveBg else activeBg)
         binding.fabFocus.imageTintList = if (traceMode) dark else white
         binding.fabTrace.backgroundTintList = android.content.res.ColorStateList.valueOf(if (traceMode) activeBg else inactiveBg)
@@ -1373,22 +1366,28 @@ class MapActivity : AppCompatActivity() {
         val pts = if (from <= 0L) all else all.between(from, to) { r -> io.github.vipemee.hopmap.trace.TraceFields.timestamp(r)?.let { io.github.vipemee.hopmap.days.FixParser.parseTime(it) } } // EX2: keeps the whole-trace numbers
         val minWidthM = withContext(Dispatchers.IO) { SecureStore.loadTraceMinWidthM(this@MapActivity) }
         val tGeo0 = System.currentTimeMillis()
-        val geom = withContext(Dispatchers.Default) { computeHeatmap(pts, minWidthM) }
+        // OF-A7: every point shows the activity of the trip it belongs to (the refined or corrected one), not its own first reading.
+        val acts = withContext(Dispatchers.IO) {
+            try { io.github.vipemee.hopmap.trace.TraceActivities.of(DaysRepository.loadSummaries(SecureStore.daysStore(this@MapActivity), DaysRepository.mergeTolMs(this@MapActivity))) }
+            catch (e: Exception) { io.github.vipemee.hopmap.trace.TraceActivities.NONE }
+        }
+        val geom = withContext(Dispatchers.Default) { computeHeatmap(pts, minWidthM, acts) }
         val tGeo1 = System.currentTimeMillis()
         withContext(Dispatchers.Main) {
             if (!traceMode) return@withContext
             traceData = pts
+            traceActs = acts
             val tR0 = System.currentTimeMillis()
             // UI-A3b-11: keep the pad the user is on (by time), and the camera, across redraws; only the first draw frames.
             val oldPads = traceGeom?.pads
             val keepT = oldPads?.getOrNull(curPad)?.t0
             val keepNewest = oldPads != null && curPad == oldPads.size - 1
             val frame = !traceFramed
-            renderHeatmap(geom, frame)
-            if (geom != null) traceFramed = true
+            renderHeatmap(geom)
             val keepPad = if (geom == null) -1 else io.github.vipemee.hopmap.trace.TraceHop.keepSelection(
                 keepT, keepNewest, LongArray(geom.pads.size) { geom.pads[it].t0 }, LongArray(geom.pads.size) { geom.pads[it].t1 })
             setupTraceTimeline(pts, geom?.padRow?.getOrNull(keepPad) ?: -1)
+            if (frame && geom != null) { traceFramed = true; frameTraceFully(geom) }
             val tR1 = System.currentTimeMillis()
             // F4-1: where the time goes (counts and milliseconds only).
             if (tOpen > 0L) {
@@ -1405,7 +1404,7 @@ class MapActivity : AppCompatActivity() {
         }
     }
 
-    private fun renderHeatmap(geom: io.github.vipemee.hopmap.trace.TraceGeometry.Result?, frame: Boolean = true) {
+    private fun renderHeatmap(geom: io.github.vipemee.hopmap.trace.TraceGeometry.Result?) {
         val m = map ?: return
         clearPointLayers()
         highlightMarker?.let { m.removeMarker(it) }
@@ -1493,14 +1492,47 @@ class MapActivity : AppCompatActivity() {
         gapsSrc.setGeoJson(geom.gapsJson)
         arcsSrc.setGeoJson(geom.arcsJson)
         padsSrc.setGeoJson(geom.padsJson)
+    }
+
+    private var framedAt: org.maplibre.android.camera.CameraPosition? = null
+
+    /**
+     * OF-C3: the camera shows the whole part asked for (a trip, a place, a week, a month). The frame is set at once, again when the info
+     * panel has its real height (it hides a part of the map), and checked when the map is at rest: anything but the user's own gesture
+     * that moved the camera meanwhile is undone.
+     */
+    private fun frameTraceFully(geom: io.github.vipemee.hopmap.trace.TraceGeometry.Result) {
+        userMovedCamera = false
+        frameTrace(geom)
+        binding.llTracePanel.post { if (traceMode && traceGeom === geom && !userMovedCamera) frameTrace(geom) }
+        mapView.addOnDidBecomeIdleListener(object : org.maplibre.android.maps.MapView.OnDidBecomeIdleListener {
+            override fun onDidBecomeIdle() {
+                mapView.removeOnDidBecomeIdleListener(this)
+                val want = framedAt ?: return
+                val now = map?.cameraPosition ?: return
+                if (!traceMode || traceGeom !== geom || userMovedCamera) return
+                val a = want.target ?: return
+                val b = now.target ?: return
+                val metres = io.github.vipemee.hopmap.util.Geo.distanceM(a.latitude, a.longitude, b.latitude, b.longitude)
+                val tol = 40 * (map?.projection?.getMetersPerPixelAtLatitude(a.latitude) ?: 1.0)
+                if (Math.abs(want.zoom - now.zoom) > 0.2 || metres > tol) {
+                    LogFile.log(TAG, "trace frame: the camera had moved (zoom ${now.zoom} instead of ${want.zoom}), framed again")
+                    frameTrace(geom)
+                }
+            }
+        })
+    }
+
+    private fun frameTrace(geom: io.github.vipemee.hopmap.trace.TraceGeometry.Result) {
+        val m = map ?: return
         // UI-A3b-8B (owner 2026-12-18): My trace opens on the LAST HOURS OF MOVEMENT (a final long stay is not the frame); zooming out or the slider reach the whole
-        // period. A period opened from Days (D3) still frames the whole period asked for.
+        // period. A part opened from Days or a period of Stats frames the whole of it.
         val day = if (rangeFromMs <= 0L) geom.openFrame else null
         val f = day ?: doubleArrayOf(geom.cLat, geom.cLon, geom.latHalf, geom.lonHalf)
         val b = org.maplibre.android.geometry.LatLngBounds.Builder()
             .include(LatLng(f[0] - f[2], f[1] - f[3]))
             .include(LatLng(f[0] + f[2], f[1] + f[3]))
-        if (frame) try {
+        try {
             // UI-A3b-9A: the frame sits in the part of the map above the info panel and its buttons. The zoom comes from the
             // padded fit; the camera keeps NO padding (the hop code reasons in plain screen pixels), the centre is shifted instead.
             val dp = resources.displayMetrics.density
@@ -1517,6 +1549,7 @@ class MapActivity : AppCompatActivity() {
         } catch (e: Exception) {
             m.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(geom.firstLat, geom.firstLon), 13.0))
         }
+        framedAt = m.cameraPosition
     }
 
     /** UI-A3b: the trace layers go under the marker annotations (the animal, popups), whatever the order they are added in. */
@@ -1539,7 +1572,7 @@ class MapActivity : AppCompatActivity() {
     }
 
     /** Pure geometry (no map, no UI, F4-2): safe on Dispatchers.Default. Null when there is nothing to draw. */
-    private fun computeHeatmap(points: io.github.vipemee.hopmap.trace.TraceData, minWidthM: Float): io.github.vipemee.hopmap.trace.TraceGeometry.Result? =
+    private fun computeHeatmap(points: io.github.vipemee.hopmap.trace.TraceData, minWidthM: Float, acts: io.github.vipemee.hopmap.trace.TraceActivities): io.github.vipemee.hopmap.trace.TraceGeometry.Result? =
         io.github.vipemee.hopmap.trace.TraceGeometry.compute(
             points,
             io.github.vipemee.hopmap.trace.TraceGeometry.Params(
@@ -1550,6 +1583,7 @@ class MapActivity : AppCompatActivity() {
                 design = SecureStore.loadTraceDesign(this),
                 arcVertexBudget = io.github.vipemee.hopmap.auth.MvSettings.get(this, io.github.vipemee.hopmap.auth.MvSettings.TRACE_ARC_VERTICES).toInt(),
                 openWindowMs = (io.github.vipemee.hopmap.auth.MvSettings.get(this, io.github.vipemee.hopmap.auth.MvSettings.TRACE_OPEN_HOURS) * 3_600_000f).toLong(),
+                activityAt = acts::at,
             ),
         )
 
@@ -1560,8 +1594,7 @@ class MapActivity : AppCompatActivity() {
     private var traceGeom: io.github.vipemee.hopmap.trace.TraceGeometry.Result? = null
     private var curPad = -1
     private var hopAnimator: android.animation.ValueAnimator? = null
-    /** UI-A3b: the "tap left or right" hint shows in the info line until the first hop of the session. */
-    private var hopHintDone = false
+    private var traceActs = io.github.vipemee.hopmap.trace.TraceActivities.NONE
     /** UI-A3b: a marker popup is open; the next map tap only closes it (MapLibre closes it before it reports the tap). */
     private var popupOpen = false
     /** UI-A3b-11: the stored trace last drawn (size, last row, period): the poll redraws only when it changed. */
@@ -1589,7 +1622,6 @@ class MapActivity : AppCompatActivity() {
         val pad = g.pads.getOrNull(k) ?: return
         val row = g.padRow.getOrNull(k)?.takeIf { it >= 0 } ?: return
         val from = g.pads.getOrNull(curPad)
-        hopHintDone = true
         binding.seekTrace.progress = row
         highlightTracePoint(row, animateFrom = from, padIndex = k)
         followPadIfHidden(k) // UI-A3b-9A: also when the pad is behind the panel
@@ -1744,26 +1776,14 @@ class MapActivity : AppCompatActivity() {
                 r.offsetMs < 0 -> getString(R.string.find_moment_before, io.github.vipemee.hopmap.days.DayText.duration(-r.offsetMs / 1000))
                 else -> getString(R.string.find_moment_after, io.github.vipemee.hopmap.days.DayText.duration(r.offsetMs / 1000))
             }
-            val props = traceData.feature(row)?.optJSONObject("properties")
-            when (props?.optString("movement", "")) {
-                "walking" -> R.string.find_moment_act_walking
-                "vehicle" -> R.string.find_moment_act_vehicle
-                "stopped" -> R.string.find_moment_act_stopped
-                else -> null
-            }?.let { lines += getString(R.string.find_moment_activity, getString(it)) }
             if (r.inStay) lines += getString(R.string.find_moment_still, clock(idx.times[r.index]), clock(idx.stayUntil[r.index]))
             if (r.inGap && r.before != null && r.after != null) {
-                lines += getString(R.string.find_moment_gap, clock(idx.times[r.before]), traceData.numbers[idx.rowIdx[r.before]], clock(idx.times[r.after]), traceData.numbers[idx.rowIdx[r.after]])
-                val afterProps = traceData.feature(idx.rowIdx[r.after])?.optJSONObject("properties")
-                io.github.vipemee.hopmap.trace.TraceNotes.gapReason(afterProps)?.let { code ->
-                    val id = resources.getIdentifier(io.github.vipemee.hopmap.trace.TraceNotes.gapReasonKey(code), "string", packageName)
-                    if (id != 0) lines += getString(R.string.trace_gap_reason, getString(id))
-                }
+                lines += getString(R.string.find_moment_gap, clock(idx.times[r.before]), clock(idx.times[r.after]))
                 // The other neighbour is drawn too, so both sides of the silence can be seen.
                 val other = if (r.index == r.before) r.after else r.before
                 traceData.feature(idx.rowIdx[other])?.optJSONObject("geometry")?.optJSONArray("coordinates")?.let { c ->
                     neighbourMarker = m.addMarker(MarkerOptions().position(LatLng(c.getDouble(1), c.getDouble(0)))
-                        .title(getString(R.string.find_moment_other_side, traceData.numbers[idx.rowIdx[other]], clock(idx.times[other]))))
+                        .title(getString(R.string.find_moment_other_side, clock(idx.times[other]))))
                 }
             }
             val firstOnDay = r.before?.let { dayOf(idx.times[it]) == date } == true || r.after?.let { dayOf(idx.times[it]) == date } == true
@@ -1821,7 +1841,7 @@ class MapActivity : AppCompatActivity() {
         val c = f.getJSONObject("geometry").getJSONArray("coordinates")
         val ll = LatLng(c.getDouble(1), c.getDouble(0))
         val p = f.optJSONObject("properties")
-        val icon = motionIcon(p)
+        val icon = (io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(f.toString()).takeIf { it > 0L }?.let { traceActs.at(it) })?.let { activityIcon(it) } ?: motionIcon(p)
         val ts = formatLocalTs(io.github.vipemee.hopmap.location.PositionPolicy.displayTimestamp(p).ifEmpty { "?" })
         val acc = p?.optDouble("accuracy_m", Double.NaN)?.takeIf { !it.isNaN() && it > 0 }
         val accLabel = if (acc != null) String.format(Locale.US, "±%.0f m", acc) else null
@@ -1848,31 +1868,38 @@ class MapActivity : AppCompatActivity() {
                     .strokeColor(0x9933AAFF.toInt())
             )
         }
-        // F5-2: say that the phone stayed here, and why a gap came before this point, instead of a hole.
-        val stay = io.github.vipemee.hopmap.trace.TraceNotes.stay(p, SecureStore.loadTraceStayMinMs(this))
-        val reason = io.github.vipemee.hopmap.trace.TraceNotes.gapReason(p)?.let { code ->
-            val id = resources.getIdentifier(io.github.vipemee.hopmap.trace.TraceNotes.gapReasonKey(code), "string", packageName)
-            if (id != 0) getString(R.string.trace_gap_reason, getString(id)) else null
-        }
-        val rowNo = traceData.numbers.getOrElse(index) { 0 }.takeIf { it > 0 } // EX2: the whole-trace number, the same as the export row and the viewer
-        // UI-A3: ONE line of facts: number, date and time, accuracy, source, activity.
-        val srcWord = p?.optString("provider", "")?.takeIf { it.isNotEmpty() }
-        val actWord = when (p?.optString("movement", "")) {
-            "walking" -> getString(R.string.find_moment_act_walking)
-            "vehicle" -> getString(R.string.find_moment_act_vehicle)
-            "stopped" -> getString(R.string.find_moment_act_stopped)
-            else -> null
-        }
-        val head = (if (rowNo != null) getString(R.string.trace_point_number, rowNo) + " " else "") + (if (accLabel != null) "$icon$ts  $accLabel" else "$icon$ts") +
-            (if (srcWord != null) "  $srcWord" else "") + (if (actWord != null) "  $actWord" else "")
+        // OF-C6: the time and the accuracy only (the picture in front of the time says how the phone moved).
+        binding.tvTraceTime.text = if (accLabel != null) "$icon$ts  $accLabel" else "$icon$ts"
+    }
 
-        binding.tvTraceTime.text = listOfNotNull(
-            head,
-            stay?.let { getString(R.string.trace_stay, formatLocalTs(p?.optString("timestamp", "") ?: ""), formatLocalTs(p?.optString("replaced_timestamp", "") ?: "")) }
-                ?: pad?.takeIf { it.stay }?.let { getString(R.string.trace_stay, formatLocalMs(it.t0), formatLocalMs(it.t1)) }, // UI-A3b: a stay drawn as one pad
-            reason,
-            if (!hopHintDone && pad != null) getString(R.string.trace_hop_hint) else null,
-        ).joinToString("\n")
+    /** The picture of an effective activity (the mode of the trip, or "stopped" at a place). */
+    private fun activityIcon(mode: String): String = when (mode) {
+        "stopped" -> "🧍 "
+        "walk" -> "🚶 "
+        "run" -> "🏃 "
+        "bike" -> "🚲 "
+        "train" -> "🚆 "
+        "bus" -> "🚌 "
+        "tram" -> "🚊 "
+        "vehicle", "car", "other_vehicle" -> "🚗 "
+        else -> ""
+    }
+
+    /** OF-B6: the name shown for a phone: its username, else a plain word. [styleKey] see [StyleKeys]. */
+    private fun nameOf(styleKey: String, p: JSONObject?): String = when {
+        styleKey == StyleKeys.SELF -> SecureStore.loadOwnUsername(this).ifEmpty { getString(R.string.phones_this_phone) }
+        styleKey.startsWith("own:") -> io.github.vipemee.hopmap.sync.GroupUsername.read(p) ?: getString(R.string.phones_my_other_phone)
+        else -> io.github.vipemee.hopmap.sync.GroupUsername.read(p) ?: getString(R.string.phones_member, styleKey.take(4))
+    }
+
+    /** OF-B7: the Murena account behind that name, when THIS phone knows it (its own, or a member it invited or was invited by). */
+    private fun accountLine(styleKey: String, labels: Map<String, String>): String {
+        val login = if (styleKey.startsWith("own:")) SecureStore.loadAccount(this)?.loginName else labels[styleKey]
+        return when {
+            login != null -> getString(R.string.map_account, login)
+            styleKey.startsWith("own:") -> getString(R.string.username_no_account)
+            else -> getString(R.string.map_account_unknown)
+        }
     }
 
     /**
@@ -1974,6 +2001,7 @@ class MapActivity : AppCompatActivity() {
             deviceRows.clear()
             hiddenDevices = SecureStore.loadHiddenDevices(this, gid)
             val density = resources.displayMetrics.density
+            val memberLabels = SecureStore.loadMemberLabels(this)
             // U7-2/U7-3: my own choice, and in a group the wishes of the others with the "joined first keeps it" rule.
             val solo = gid.isEmpty()
             val ownChoice = SecureStore.loadOwnStyle(this)
@@ -2004,11 +2032,7 @@ class MapActivity : AppCompatActivity() {
                     DeviceRow(
                         styleKey, styleIdx, ll,
                         io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(f.toString()),
-                        when {
-                            styleKey == "own:self" -> getString(R.string.phones_this_phone)
-                            styleKey.startsWith("own:") -> getString(R.string.phones_my_other_phone)
-                            else -> getString(R.string.phones_member, styleKey.take(4))
-                        },
+                        nameOf(styleKey, f.optJSONObject("properties")), accountLine(styleKey, memberLabels),
                     )
                 )
                 if (styleKey in hiddenDevices) continue
@@ -2017,38 +2041,30 @@ class MapActivity : AppCompatActivity() {
                 val p = f.optJSONObject("properties")
                 // Kept (reused) points show the replaced fix's datetime instead of their own.
                 // The motion-type icon identifies how the device was moving at that point.
-                val isOtherOwnDevice = p != null && ownLoginHash != null &&
-                    p.optString("_login_hash") == ownLoginHash &&
-                    p.optString("_sender", "").let { it.isNotEmpty() && !it.equals(ownMemberId, ignoreCase = true) }
-                val title = (if (isOtherOwnDevice) getString(R.string.map_other_device) else "") + motionIcon(p) + formatLocalTs(io.github.vipemee.hopmap.location.PositionPolicy.displayTimestamp(p).ifEmpty { "?" })
+                val title = nameOf(styleKey, p) + " · " + motionIcon(p) + formatLocalTs(io.github.vipemee.hopmap.location.PositionPolicy.displayTimestamp(p).ifEmpty { "?" })
                 val snippet = StringBuilder()
                 if (p != null) {
                     val acc = p.optDouble("accuracy_m", Double.NaN)
                     if (!acc.isNaN()) {
                         snippet.append(String.format(Locale.US, "±%.0f m", acc))
                     }
-                    if (p.has("provider")) {
-                        snippet.append(" (").append(p.optString("provider")).append(")")
-                    }
                     // "Last seen" age from the point's displayed datetime: a stale point
                     // (offline, no GPS) is distinguishable from a live one.
                     lastSeenLabel(io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(f.toString()))
                         ?.let { snippet.append(" · ").append(it) }
-                    // A2-6: a heartbeat says "phone alive" — show when the position was really measured.
-                    p.optString(io.github.vipemee.hopmap.location.PositionPolicy.PROP_LAST_FIX_TS, "").takeIf { it.isNotEmpty() }
-                        ?.let { snippet.append(" · ").append(getString(R.string.map_last_fix, formatLocalTs(it))) }
                 }
-                // ST1: the status sentence only in the popup of the touched marker; a problem adds a small warning badge.
+                snippet.append("\n").append(accountLine(styleKey, memberLabels))
+                // ST1, OF-C8: a problem adds a small warning badge and its sentence; a normal state or a hidden warning says nothing.
                 val isOwn = styleKey == StyleKeys.SELF
                 val memberSentence = if (isOwn) null else memberSentence(p)
                 val statusText = if (isOwn) ownStatusText else memberSentence?.let { renderSentence(it) }
                 val badge = if (isOwn) ownStatusBadge else memberSentence?.let { io.github.vipemee.hopmap.sync.StatusSentence.needsBadge(it) } == true
                 if (isOwn) ownSnippetBase = snippet.toString()
-                if (statusText != null) snippet.append("\n").append(if (badge) getString(R.string.map_warning_prefix) + " " else "").append(statusText)
+                if (badge && statusText != null) snippet.append("\n").append(getString(R.string.map_warning_prefix)).append(" ").append(statusText)
                 if (isOwn && badge) snippet.append("\n").append(getString(R.string.map_warning_dismiss_hint))
                 val icon = org.maplibre.android.annotations.IconFactory.getInstance(this)
                     .fromBitmap(AnimalStyles.bitmap(styleIdx, density * 1.4f, badge = badge))
-                val marker = m.addMarker(MarkerOptions().position(ll).title(AnimalStyles.style(styleIdx).name + " · " + title).snippet(snippet.toString()).icon(icon))
+                val marker = m.addMarker(MarkerOptions().position(ll).title(title).snippet(snippet.toString()).icon(icon))
                 markers.add(marker)
                 if (isOwn) ownMarker = marker
 
@@ -2235,16 +2251,19 @@ class MapActivity : AppCompatActivity() {
         }
     }
 
-    /** F2: the owner may hide the warning on the own marker; it comes back when the reason changes (see GaspPolicy.dismissKey). */
+    /** F2, OF-C8: the warning in full (from the popup or from the menu); the owner may hide it on the map, it comes back when the reason changes (see GaspPolicy.dismissKey). */
     private fun askDismissWarning() {
         val key = ownWarningKey ?: return
         androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(R.string.menu_warnings)
             .setMessage(ownStatusText)
-            .setPositiveButton(R.string.map_warning_dismiss) { _, _ ->
-                SecureStore.saveWarningDismissed(this, key)
-                uiScope.launch(Dispatchers.IO) { updateStatusLine() }
+            .setPositiveButton(if (ownStatusBadge) R.string.map_warning_keep else android.R.string.ok, null)
+            .apply {
+                if (ownStatusBadge) setNegativeButton(R.string.map_warning_dismiss) { _, _ ->
+                    SecureStore.saveWarningDismissed(this@MapActivity, key)
+                    uiScope.launch(Dispatchers.IO) { updateStatusLine() }
+                }
             }
-            .setNegativeButton(R.string.map_warning_keep, null)
             .show()
     }
 

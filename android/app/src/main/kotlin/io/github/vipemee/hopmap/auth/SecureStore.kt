@@ -706,11 +706,15 @@ object SecureStore {
     }
 
     /** A1-12 + F9-1: the upload slot length (ms), between 1 and 30 minutes, default 5. */
-    fun loadFixedUploadIntervalMs(context: Context): Long =
-        io.github.vipemee.hopmap.sync.UploadSchedule.clampInterval(getLongPref(context, "fixed_upload_interval_ms", 300_000L))
+    /** OF-B3: the ONE sharing delay, for every movement state. With batched uploads off, a choice made for the old "stopped" refresh is kept. */
+    fun loadFixedUploadIntervalMs(context: Context): Long {
+        val oldIdx = if (loadFixedUploadEnabled(context)) -1L else getLongPref(context, KEY_STOPPED_HB_IDX, -1L)
+        val def = if (oldIdx >= 0L) io.github.vipemee.hopmap.location.AdaptiveInterval.middleOf(oldIdx.toInt()) else 300_000L
+        return io.github.vipemee.hopmap.sync.UploadSchedule.clampInterval(getLongPref(context, "fixed_upload_interval_ms", def))
+    }
 
     /** F9-1: slot length while a group is active and the state is "vehicle" (live sharing), 0 = same as the base. */
-    fun loadGroupVehicleUploadIntervalMs(context: Context): Long = getLongPref(context, "group_vehicle_upload_interval_ms", 60_000L)
+    fun loadGroupVehicleUploadIntervalMs(context: Context): Long = getLongPref(context, "group_vehicle_upload_interval_ms", 0L) // OF-B3: was 60 s; the owner asked for one delay for every state
 
     /** F9-6 night mode. PENDING the owner's decision (q1): default OFF. */
     fun loadNightModeEnabled(context: Context): Boolean = getBoolPref(context, "night_mode_enabled", false)
@@ -900,33 +904,39 @@ object SecureStore {
         }
     }
 
-    // Position frequency presets per condition (indices into AdaptiveInterval.PRESETS).
+    // OF-B1/B2: one target delay per movement state (ms). The preset indices below are what installs up to beta37 stored.
+    private const val KEY_TARGET_VEHICLE = "interval_target_vehicle_ms"
+    private const val KEY_TARGET_WALKING = "interval_target_walking_ms"
+    private const val KEY_TARGET_STOPPED = "interval_target_stopped_ms"
     private const val KEY_INTERVAL_VEHICLE = "interval_preset_vehicle"
     private const val KEY_INTERVAL_WALKING = "interval_preset_walking"
     private const val KEY_INTERVAL_STOPPED = "interval_preset_stopped"
 
-    fun saveIntervalPresets(context: Context, vehicleIdx: Int, walkingIdx: Int, stoppedIdx: Int) {
+    fun saveIntervalTargets(context: Context, t: io.github.vipemee.hopmap.location.AdaptiveInterval.Targets) {
         try {
             prefs(context).edit()
-                .putInt(KEY_INTERVAL_VEHICLE, vehicleIdx)
-                .putInt(KEY_INTERVAL_WALKING, walkingIdx)
-                .putInt(KEY_INTERVAL_STOPPED, stoppedIdx)
+                .putLong(KEY_TARGET_VEHICLE, t.vehicleMs)
+                .putLong(KEY_TARGET_WALKING, t.walkingMs)
+                .putLong(KEY_TARGET_STOPPED, t.stoppedMs)
                 .apply()
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to store interval presets", e)
+            Log.e(TAG, "Failed to store the interval targets", e)
         }
     }
 
-    fun loadIntervalPresets(context: Context): io.github.vipemee.hopmap.location.AdaptiveInterval.Ranges {
+    /** The targets in force; an install that never chose any gets them from its old ranges ([io.github.vipemee.hopmap.location.AdaptiveInterval.fromOldPresets]). */
+    fun loadIntervalTargets(context: Context): io.github.vipemee.hopmap.location.AdaptiveInterval.Targets {
         return try {
             val p = prefs(context)
-            io.github.vipemee.hopmap.location.AdaptiveInterval.Ranges(
-                vehicleIdx = p.getInt(KEY_INTERVAL_VEHICLE, 0),
-                walkingIdx = p.getInt(KEY_INTERVAL_WALKING, 2),
-                stoppedIdx = p.getInt(KEY_INTERVAL_STOPPED, 4),
+            val old = io.github.vipemee.hopmap.location.AdaptiveInterval.fromOldPresets(
+                p.getInt(KEY_INTERVAL_VEHICLE, io.github.vipemee.hopmap.location.AdaptiveInterval.OLD_DEFAULT_VEHICLE),
+                p.getInt(KEY_INTERVAL_WALKING, io.github.vipemee.hopmap.location.AdaptiveInterval.OLD_DEFAULT_WALKING),
+                p.getInt(KEY_INTERVAL_STOPPED, io.github.vipemee.hopmap.location.AdaptiveInterval.OLD_DEFAULT_STOPPED),
             )
+            fun ms(key: String, def: Long) = p.getLong(key, def).coerceIn(io.github.vipemee.hopmap.location.AdaptiveInterval.MIN_MS, io.github.vipemee.hopmap.location.AdaptiveInterval.MAX_MS)
+            io.github.vipemee.hopmap.location.AdaptiveInterval.Targets(ms(KEY_TARGET_VEHICLE, old.vehicleMs), ms(KEY_TARGET_WALKING, old.walkingMs), ms(KEY_TARGET_STOPPED, old.stoppedMs))
         } catch (e: Exception) {
-            io.github.vipemee.hopmap.location.AdaptiveInterval.DEFAULT_RANGES
+            io.github.vipemee.hopmap.location.AdaptiveInterval.ACCURATE
         }
     }
 
@@ -997,14 +1007,6 @@ object SecureStore {
     /** Max attempts of a conflicted hist/ append before giving up (re-read + retry). */
     fun loadHistAppendMaxAttempts(context: Context): Int =
         getLongPref(context, KEY_HIST_APPEND_MAX_ATTEMPTS, 3L).toInt()
-
-    /** Preset index (AdaptiveInterval.PRESETS) for the stopped-motion heartbeat: shared position datetime update WITHOUT a GPS fix. */
-    fun saveStoppedHeartbeatIdx(context: Context, idx: Int) =
-        putLongPref(context, KEY_STOPPED_HB_IDX, idx.toLong())
-    fun loadStoppedHeartbeatIdx(context: Context): Int =
-        // OD-1: default = 5 min fixed (was preset 5 = 15-30 min). Nothing is stored until the owner picks a value,
-        // so an install that kept the old default moves to the new one by itself; a stored choice is kept.
-        getLongPref(context, KEY_STOPPED_HB_IDX, io.github.vipemee.hopmap.location.AdaptiveInterval.DEFAULT_HEARTBEAT_IDX.toLong()).toInt()
 
     /** Next due timestamp (epoch ms) of a heartbeat (cheap re-publish, no GPS) / of a full GPS cycle. */
     fun saveNextHbDueTs(context: Context, ts: Long) = putLongPref(context, KEY_NEXT_HB_DUE_TS, ts)
@@ -1244,12 +1246,12 @@ object SecureStore {
     fun loadLogThrottleMs(context: Context): Long = MvSettings.ms(context, MvSettings.LOG_THROTTLE)
     fun loadStatsIntervalMs(context: Context): Long = getLongPref(context, "stats_interval_ms", 3_600_000L)
 
-    /** A4-10: "Reset" of the Advanced settings block: back to the built-in defaults. */
+    /** A4-10: "Reset" of the reference values (Debug): back to the built-in defaults. The basic and Advanced settings are kept. */
     fun resetAdvancedSettings(context: Context) {
         try {
             val e = prefs(context).edit()
             for (k in listOf(
-                KEY_DAV_HTTP_TIMEOUT_MS, "fixed_upload_interval_ms", KEY_FUSED_INTERVAL_MS, KEY_GOOD_ACCURACY_M,
+                KEY_DAV_HTTP_TIMEOUT_MS, KEY_FUSED_INTERVAL_MS, KEY_GOOD_ACCURACY_M,
                 KEY_LOCATION_MAX_WAIT_MS, KEY_LOCATION_TIMEOUT_S, KEY_LOGIN_EXTRA_HOSTS, KEY_LOGIN_POLL_INTERVAL_MS,
                 KEY_LOGIN_POLL_MAX_ATTEMPTS, KEY_MAP_POLL_MS, KEY_MAX_ACCURACY_M, KEY_MAX_SPEED_MPS,
                 KEY_DOWNGRADE_AFTER_MS, KEY_UPGRADE_CONFIRM_MS, KEY_MURENA_HTTP_TIMEOUT_MS, "pad_bucket_position",
@@ -1258,7 +1260,7 @@ object SecureStore {
                 "vehicle_gps_min_distance_m", KEY_VEHICLE_SPEED_MPS, KEY_WALKING_SPEED_MPS, "next_upload_slot_ts",
                 "non_gps_max_speed_mps", "gps_guard_ms", "stale_repeat_ms", "duplicate_window_ms", "duplicate_dist_m",
                 "out_of_order_tolerance_ms", "vehicle_hold_ms", "vehicle_evidence_max_acc_m", "vehicle_evidence_gps_only", "vehicle_confirm_fixes", "vehicle_confirm_window_ms", "vehicle_hold_override_ms", "vehicle_implied_min_span_ms", "group_vehicle_upload_interval_ms", "night_after_ms", "night_interval_ms",
-                "status_heartbeat_ms", KEY_STOPPED_HB_IDX,
+                "status_heartbeat_ms",
                 "purge_interval_ms", "upload_backoff_min", "upload_queue_max", "net_backoff_min", "motion_cooldown_ms", "days_upload_min_interval_ms", "viewer_base_interval_ms", "gnss_steady_interval_ms", "gnss_steady_window", "gnss_steady_band_mps",
                 "gnss_steady_bearing_deg", "gnss_stationary_speed_mps", "gnss_stationary_stop_ms",
                 "trace_thin_min_dist_m", "trace_thin_turn_deg", "trace_thin_min_segment_m", "trace_thin_max_hold_ms", "trace_simplify_m", "trace_max_points", "trace_detail_zoom", "trace_detail_max_points", "raw_retention_days", "raw_max_accuracy_m", "export_simplify_m", "export_keep_gap_ms",
@@ -1553,6 +1555,14 @@ object SecureStore {
         try { prefs(context).edit().remove("phase_label_store").remove("phase_cursor").remove("phases_relabel_requested").apply() } catch (e: Exception) { Log.e(TAG, "Failed to clear phase labels", e) }
     }
     /** Owner-chosen device name (Settings); empty = use the default "Maker Model" (util.DeviceName). Stored locally only. */
+    /** OF-B6: the name the owner wants on the map; empty = none, and then nothing is sent to a group. */
+    fun loadOwnUsername(context: Context): String = getStringPrefOrNull(context, "own_username").orEmpty()
+    fun saveOwnUsername(context: Context, v: String) = putStringPrefValue(context, "own_username", io.github.vipemee.hopmap.util.DeviceName.clean(v))
+
+    /** OF-B8: the owner's own switch for the step counter; it also needs the Android permission. */
+    fun loadStepsEnabled(context: Context): Boolean = getBoolPref(context, "steps_enabled", true)
+    fun saveStepsEnabled(context: Context, v: Boolean) = putBoolPref(context, "steps_enabled", v)
+
     fun loadDeviceNameCustom(context: Context): String? = getStringPrefOrNull(context, "device_name_custom")
     fun saveDeviceNameCustom(context: Context, v: String) = putStringPrefValue(context, "device_name_custom", v)
     fun loadViewerResealedAt(context: Context): Long = getLongPref(context, KEY_VIEWER_RESEALED_AT, 0L)
@@ -1798,6 +1808,7 @@ object SecureStore {
         dispFactor = MvSettings.get(context, MvSettings.DISP_FACTOR),
         dispMinMps = MvSettings.get(context, MvSettings.DISP_MIN_MPS),
         dispMaxAccM = MvSettings.get(context, MvSettings.DISP_MAX_ACC),
+        walkStepsPerS = MvSettings.get(context, MvSettings.WALK_STEPS),
         walkProbation = MvSettings.flag(context, MvSettings.WALK_PROBATION),
         zeroDispMinMps = MvSettings.get(context, MvSettings.ZERO_DISP_MIN),
         zeroDispMaxMps = MvSettings.get(context, MvSettings.ZERO_DISP_MAX),

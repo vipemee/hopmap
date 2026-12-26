@@ -47,8 +47,8 @@ internal object JournalBar {
 }
 
 /**
- * U1: the Journal, second screen. Three big cards (Trace, Days, Stats), each with one live line from the day summaries.
- * Trace goes back to the Map with the trace layer on; Days and Stats open above this screen (Back returns here).
+ * U1: the Journal, second screen. Two big cards (Days, Stats), each with one live line from the day summaries. The trace of a
+ * period is opened from Stats (OF-C4). Days and Stats open above this screen (Back returns here).
  * The last opened card takes the focus again (a plain, non-secret preference).
  */
 class JournalActivity : AppCompatActivity() {
@@ -62,11 +62,6 @@ class JournalActivity : AppCompatActivity() {
         title = getString(R.string.journal_title)
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(16)) }
-        addCard(list, "trace", R.string.journal_trace_title, R.string.journal_trace_hint) {
-            startActivity(Intent(this, MapActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra(MapActivity.EXTRA_SHOW_TRACE, true))
-        }
         addCard(list, "days", R.string.journal_days_title, R.string.journal_days_hint) { startActivity(Intent(this, DaysActivity::class.java)) }
         addCard(list, "stats", R.string.journal_stats_title, R.string.journal_stats_hint) { startActivity(Intent(this, StatsActivity::class.java)) }
         root.addView(ScrollView(this).apply { addView(list) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -119,7 +114,6 @@ class JournalActivity : AppCompatActivity() {
             val today = LocalDate.now()
             for (c in cards) {
                 val line = when (c.key) {
-                    "trace" -> JournalPreview.trace(days, today)
                     "days" -> JournalPreview.days(days, today)
                     else -> JournalPreview.stats(days, today)
                 }

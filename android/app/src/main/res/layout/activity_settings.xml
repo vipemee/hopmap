@@ -7,169 +7,276 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
+        android:focusable="true"
+        android:focusableInTouchMode="true"
         android:padding="16dp">
 
+        <!-- Three parts: basic, Advanced (llAdvanced), Debug (llDebug). See SettingsActivity. -->
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/section_general"
+            android:layout_marginTop="0dp"
+            android:text="@string/mode_section"
             android:textSize="16sp"
             android:textStyle="bold" />
 
-        <TextView
+        <RadioGroup
+            android:id="@+id/rgMode"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="@string/history_depth"
-            android:textSize="14sp" />
+            android:layout_height="wrap_content">
+
+            <RadioButton
+                android:id="@+id/rbAccurate"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/mode_accurate" />
+
+            <RadioButton
+                android:id="@+id/rbEco"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/mode_eco" />
+        </RadioGroup>
 
         <TextView
+            android:id="@+id/tvModeCustom"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:text="@string/history_depth_summary"
-            android:textSize="12sp" />
+            android:text="@string/mode_custom"
+            android:textSize="12sp"
+            android:visibility="gone" />
 
-        <Spinner
-            android:id="@+id/spinnerRetention"
+        <TextView
+            android:id="@+id/tvIcon"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp" />
+            android:layout_marginTop="16dp"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:drawablePadding="8dp"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:minHeight="48dp"
+            android:textSize="16sp" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="@string/freq_section"
+            android:text="@string/username_title"
             android:textSize="16sp"
             android:textStyle="bold" />
 
-        <TextView
+        <EditText
+            android:id="@+id/etUsername"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/freq_vehicle"
-            android:textSize="14sp" />
-
-        <Spinner
-            android:id="@+id/spinnerFreqVehicle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/freq_walking"
-            android:textSize="14sp" />
-
-        <Spinner
-            android:id="@+id/spinnerFreqWalking"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/freq_stopped"
-            android:textSize="14sp" />
-
-        <Spinner
-            android:id="@+id/spinnerFreqStopped"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/freq_stopped_hb"
-            android:textSize="14sp" />
-
-        <Spinner
-            android:id="@+id/spinnerFreqHeartbeat"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/section_location"
-            android:textSize="16sp"
-            android:textStyle="bold" />
+            android:hint="@string/username_hint"
+            android:imeOptions="actionDone"
+            android:importantForAutofill="no"
+            android:inputType="textCapWords"
+            android:maxLength="40" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:text="@string/section_location_summary"
+            android:text="@string/username_help"
             android:textSize="12sp" />
 
-        <LinearLayout
-            android:id="@+id/llLocationSettings"
+        <TextView
+            android:id="@+id/tvUsernameAccount"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical" />
+            android:layout_marginTop="2dp"
+            android:textSize="12sp" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:text="@string/device_name_help"
-            android:textSize="12sp" />
+            android:text="@string/device_name_title"
+            android:textSize="16sp"
+            android:textStyle="bold" />
 
         <EditText
             android:id="@+id/etDeviceName"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="@string/device_name_hint"
+            android:imeOptions="actionDone"
             android:importantForAutofill="no"
             android:inputType="textCapWords"
             android:maxLength="40" />
 
-        <Button
-            android:id="@+id/btnSaveDeviceName"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="@string/device_name_save" />
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="@string/device_name_help"
+            android:textSize="12sp" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/swSteps"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="@string/phases_help"
+            android:text="@string/set_steps"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/tvStepsHelp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
             android:textSize="12sp" />
 
         <Button
-            android:id="@+id/btnReanalyse"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="@string/phases_reanalyse" />
-
-
-        <Button
-            android:id="@+id/btnExportBackup"
+            android:id="@+id/btnAdvanced"
+            style="?attr/materialButtonOutlinedStyle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:text="@string/export_backup" />
+            android:text="@string/set_advanced_show" />
+
+        <LinearLayout
+            android:id="@+id/llAdvanced"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/freq_section"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/freq_help"
+                android:textSize="12sp" />
+
+            <LinearLayout
+                android:id="@+id/llTargets"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="@string/share_section"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/share_help"
+                android:textSize="12sp" />
+
+            <LinearLayout
+                android:id="@+id/llShare"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/swWatch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="@string/set_watch_enabled"
+                android:textSize="14sp" />
+
+            <Button
+                android:id="@+id/btnExportBackup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="@string/export_backup" />
+
+            <Button
+                android:id="@+id/btnDeleteTrace"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/delete_all_trace" />
+        </LinearLayout>
 
         <Button
-            android:id="@+id/btnPairDesktop"
+            android:id="@+id/btnDebug"
+            style="?attr/materialButtonOutlinedStyle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="@string/pair_desktop" />
+            android:text="@string/set_debug_show" />
 
-        <Button
-            android:id="@+id/btnDeleteTrace"
+        <LinearLayout
+            android:id="@+id/llDebug"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/delete_all_trace" />
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/section_location_summary"
+                android:textSize="12sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/history_depth"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/history_depth_summary"
+                android:textSize="12sp" />
+
+            <Spinner
+                android:id="@+id/spinnerRetention"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp" />
+
+            <LinearLayout
+                android:id="@+id/llLocationSettings"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/phases_help"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnReanalyse"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/phases_reanalyse" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/tvStatus"

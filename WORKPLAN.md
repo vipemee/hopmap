@@ -1415,3 +1415,48 @@ The owner asked several times to see the device NAME instead of an ID in the des
 - [x] DN1. The phone always publishes `deviceName` (default "Maker Model" from `android.os.Build`, e.g. `Samsung SM-G973F`): optional field in the sealed viewer base, every delta, the empty base written after "Delete all my trace", and `status.sealed` (solo only, never a group). A name change forces a new status at once. Documented in `docs/UPLOAD-LAYOUT.md` section 5 and `docs/STATUS-REPORT.md` section 2. Tests: `DeviceNameTest`, `DeviceNamePublishTest`.
 - [x] DN2. Settings field "Device name" (plain text, stored locally, empty = default); saving it forces a new viewer base and a new status. Device check on the dev phone.
 - [ ] DN3. Viewer agent: read `deviceName` (newest of status, base, delta), show it instead of the id, fall back to the id when absent.
+
+## OF. Owner feedback on beta37 (2026-12-26): simpler settings, journal, trace, guided tour, and the late or wrong sections
+
+One item per owner request. An item is ticked only when it is finished AND verified; the note says how (unit test, dev phone). Base: 0.1.0-beta37. Trace source: a diagnostic backup of 2026-12-26 (beta37, Android 16); no content of it is in the repository, the tests use synthetic traces.
+
+State on 2026-12-26 (released as 0.1.0-beta38): the code of every item is written, the release build passes and all unit tests pass. No screen and no recording has been checked on a device: only the items proven without a device are ticked.
+
+**Device tests (owner decision, 2026-12-26):** the dev phone is no longer available. All device tests are now done by the owner on the beta phone, with published beta pre-releases. An item that needs a device is ticked after the owner confirms it on the beta phone.
+
+### OF-A. Trace analysis and recording
+- [ ] OF-A1. Stopped sampling set to 5-15 min but many points come later: list every overdue position with its cause; fix the ones that come from the code (the alarm finds the service asleep and waits for its grace period; inexact alarms while stopped).
+- [ ] OF-A2. Battery: check the consumption, and that the fixes above do not cost more GPS time.
+- [x] OF-A3. 25/12, two adjacent walks after place 13: why they are not merged, and merge them. (Unit tests; the real trace replayed locally gives one walk.)
+- [x] OF-A4. 22/12: the run sections are vehicle sections. (Unit tests; the real trace replayed locally gives one vehicle section.)
+- [ ] OF-A5. 23/12 00:02: the vehicle section started too late.
+- [ ] OF-A6. 24/12 11:08:46: late vehicle start and near-duplicate point.
+- [ ] OF-A7. A corrected section (bike): every point of the section shows the corrected type on the map.
+
+### OF-B. Settings
+- [ ] OF-B1. Two modes: Accurate (vehicle 15 s, walking 1 min, stopped 15 min) and Eco (2 min, 5 min, 1 h). Existing choices are kept ("Custom").
+- [ ] OF-B2. Position frequency is ONE target value per move category (advanced), no range.
+- [ ] OF-B3. Position sharing: one delay for all move categories, default 5 min, editable in advanced; text corrected ("stopped: shared..." was wrong).
+- [ ] OF-B4. Basic settings = mode, icon, username, device name, steps. "My icon" leaves the reference values.
+- [ ] OF-B5. Advanced = position frequency, sharing delay, accept watch requests, export diagnostic backup, delete all my trace. Debug = every other setting (none dropped).
+- [ ] OF-B6. Username, shown when an icon is tapped on the map.
+- [ ] OF-B7. See which Murena account a username is associated with.
+- [ ] OF-B8. Steps counting is a normal switch; switched on without the permission: explain and open the permission request.
+- [ ] OF-B9. "Associated device" menu for the desktop pairing (out of Settings).
+- [ ] OF-B10. About: remove the note about steps.
+
+### OF-C. Journal and map
+- [ ] OF-C1. Journal > Days: the current day is selected under the calendar at opening.
+- [ ] OF-C2. Remove every "at least ...".
+- [ ] OF-C3. A tap on a place or a move section: the map zooms to the whole section or the place.
+- [ ] OF-C4. Journal > Trace card removed; Stats shows the trace of each period (All, Month, Week).
+- [ ] OF-C5. The trace button only shows while a trace opened from Stats or Days is displayed; a tap goes back there.
+- [ ] OF-C6. Card of an icon: no point number, no motion type, no tap hint, no "stayed here"; the username replaces the icon name.
+- [ ] OF-C7. The group panel shows usernames instead of icon names.
+- [ ] OF-C8. Hiding a warning hides its message too; a "Warning" menu entry shows it while it is still relevant and disappears after.
+- [ ] OF-C9. Remove the debug-type messages ("Before this point: the app ...").
+- [ ] OF-C10. Places have a small cross to remove them and merge the sections of the same type around them.
+- [ ] OF-C11. A place can be named, and the name is used for later stays at the same place.
+
+### OF-D. Guided tour
+- [ ] OF-D1. A real interactive tour: solo and group mode, with and without account, desktop pairing (the only way to find a lost phone), basic settings, privacy, low battery use, and the permissions per mode with their reason and when they are used.

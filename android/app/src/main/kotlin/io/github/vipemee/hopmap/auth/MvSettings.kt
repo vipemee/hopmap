@@ -125,7 +125,20 @@ object MvSettings {
     // UI-A3b-8B: My trace opens on the last movement: this many hours before the last moving pad
     val TRACE_OPEN_HOURS = S("trace_open_hours", 3f, R.string.set_trace_open_hours)
 
+    // OF-A1: the alarm wakes the recording loop at the due time and waits this long for it to answer (0 = the older rule: grace, then the alarm)
+    val SERVICE_WAKE_S = S("service_wake_wait_s", 10f, R.string.set_service_wake_wait)
+    // OF-A2: exact while-idle alarm while stopped, when Android allows it
+    val STOPPED_EXACT_IDLE = S("stopped_exact_idle", 1f, R.string.set_stopped_exact_idle)
+    // OF-A5: quick checks after a motion trigger that found the phone still in place
+    val FOLLOW_MAX = S("motion_follow_max", 3f, R.string.set_motion_follow_max)
+    val FOLLOW_S = S("motion_follow_s", 90f, R.string.set_motion_follow_s)
+    // OF-A3: steps plus a real displacement mean walking even when the GPS speed reads 0
+    val WALK_STEPS = S("mv_walk_steps_per_s", 0.5f, R.string.set_mv_walk_steps)
+    // OF-A6: two positions closer in time than this are one
+    val NEAR_DUP_S = S("near_duplicate_s", 2f, R.string.set_near_duplicate)
+
     val ALL: List<S> = listOf(
+        SERVICE_WAKE_S, STOPPED_EXACT_IDLE, FOLLOW_MAX, FOLLOW_S, WALK_STEPS, NEAR_DUP_S,
         MAX_GPS_SPEED, MAX_GPS_SPEED_ACC, PROBATION, PROBATION_ACC, PROBATION_DELAY, BIKE_SPEED, BIKE_MAX_STEPS,
         FAR_ACC, FAR_SPEED, FAR_FACTOR, GNSS_FAST_SPEED, GNSS_STATION_GRACE,
         SLOW_SPEED, SLOW_FIXES, SLOW_WINDOW, FAST_DOWNGRADE,

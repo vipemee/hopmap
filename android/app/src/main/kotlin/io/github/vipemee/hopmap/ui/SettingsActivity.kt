@@ -16,7 +16,10 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import io.github.vipemee.hopmap.pairing.Pairing
+import io.github.vipemee.hopmap.location.AdaptiveInterval
+import io.github.vipemee.hopmap.location.LocationForegroundService
+import io.github.vipemee.hopmap.location.StepCounter
+import io.github.vipemee.hopmap.util.DeviceName
 import io.github.vipemee.hopmap.R
 import org.json.JSONArray
 import org.json.JSONObject
@@ -35,14 +38,11 @@ import io.github.vipemee.hopmap.webdav.DavCredentials
 import io.github.vipemee.hopmap.webdav.WebDavClient
 
 /**
- * App settings.
- *
- * - "General" section (all): position history depth kept on the server
- *   (applied to the active group session and used as the default when creating a group),
- *   and clearing the local session.
- * - "Group administration" section (admin only): copy the invite link,
- *   process join requests (KeyPackages -> Welcome/Commit MLS), view members,
- *   exclude a member (MLS rekey + deletion of their files).
+ * App settings (OF-B4..B6), in three parts:
+ * - always visible: accurate or eco, my icon, username, device name, steps;
+ * - Advanced: the target delay per movement, the sharing delay, watch requests, diagnostic export, delete the trace;
+ * - Debug: everything else (history depth, re-analyse, uploads for the viewer, all the reference values).
+ * Pairing a computer has its own screen: [AssociatedDeviceActivity].
  */
 class SettingsActivity : AppCompatActivity() {
 
@@ -53,18 +53,19 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var binding: ActivitySettingsBinding
     private val dav = WebDavClient()
     private val uiScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-    private var stepsRowView: android.widget.TextView? = null
+    private var stepsUpdating = false
     private val stepsLauncher = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
-        StepsPermission.onResult(this, ok); refreshStepsRow()
+        StepsPermission.onResult(this, ok); refreshSteps()
     }
 
-    /** D2-3: the Steps row: its text says the state, a tap explains and asks (always, also after a refusal). */
-    private fun refreshStepsRow() {
-        stepsRowView?.setText(when {
-            !io.github.vipemee.hopmap.location.StepCounter.present(this) -> R.string.set_steps_none
-            io.github.vipemee.hopmap.location.StepCounter.allowed(this) -> R.string.set_steps_allowed
-            else -> R.string.set_steps_off
-        })
+    /** OF-B8: the switch is on only when steps are really counted: wanted by the owner AND allowed by Android. */
+    private fun refreshSteps() {
+        val present = StepCounter.present(this)
+        stepsUpdating = true
+        binding.swSteps.isEnabled = present
+        binding.swSteps.isChecked = present && StepCounter.allowed(this)
+        stepsUpdating = false
+        binding.tvStepsHelp.setText(if (present) R.string.set_steps_help else R.string.set_steps_none)
     }
 
     override fun onDestroy() {
@@ -97,9 +98,12 @@ class SettingsActivity : AppCompatActivity() {
         setContentView(binding.root)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         supportActionBar?.title = getString(R.string.settings_title)
-        handlePairingDeepLink(intent)
 
-        // --- General: history depth ---
+        setupBasic()
+        setupAdvanced()
+        setupSections()
+
+        // --- Debug: history depth ---
         val labels = resources.getStringArray(R.array.retention_labels)
         val values = resources.getIntArray(R.array.retention_values)
         binding.spinnerRetention.adapter = ArrayAdapter(
@@ -131,32 +135,6 @@ class SettingsActivity : AppCompatActivity() {
                 override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
             }
 
-        // --- Position frequency per condition (AdaptiveInterval presets) ---
-        val presetLabels = resources.getStringArray(R.array.interval_preset_labels)
-        fun setupFreqSpinner(spinner: android.widget.Spinner, currentIdx: Int, onPick: (Int) -> Unit) {
-            spinner.adapter = android.widget.ArrayAdapter(
-                this, android.R.layout.simple_spinner_dropdown_item, presetLabels,
-            )
-            spinner.setSelection(currentIdx.coerceIn(presetLabels.indices))
-            spinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-                private var first = true
-                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
-                    if (first) { first = false; return }
-                    onPick(position)
-                }
-                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
-            }
-        }
-        val ranges = SecureStore.loadIntervalPresets(this)
-        setupFreqSpinner(binding.spinnerFreqVehicle, ranges.vehicleIdx) { savePresets(it, ranges.walkingIdx, ranges.stoppedIdx) }
-        setupFreqSpinner(binding.spinnerFreqWalking, ranges.walkingIdx) { savePresets(ranges.vehicleIdx, it, ranges.stoppedIdx) }
-        setupFreqSpinner(binding.spinnerFreqStopped, ranges.stoppedIdx) { savePresets(ranges.vehicleIdx, ranges.walkingIdx, it) }
-        // Stopped-motion heartbeat: shared position datetime refresh WITHOUT a GPS fix
-        // (separate interval, can be much shorter than the stopped GPS fix interval).
-        setupFreqSpinner(binding.spinnerFreqHeartbeat, SecureStore.loadStoppedHeartbeatIdx(this)) {
-            SecureStore.saveStoppedHeartbeatIdx(this, it)
-        }
-
         // --- Location & map reference values (AGENTS.md rule: settings, never constants) ---
         setupLocationSettings()
 
@@ -164,18 +142,6 @@ class SettingsActivity : AppCompatActivity() {
         binding.btnDeleteTrace.setOnClickListener { confirmDeleteTrace() }
 
         // --- Diagnostic backup export (share sheet: LocalSend, mail, …) ---
-        // DN2: the name shown in the owner's own desktop viewer; empty = default "Maker Model".
-        binding.etDeviceName.setText(SecureStore.loadDeviceNameCustom(this).orEmpty())
-        binding.etDeviceName.hint = io.github.vipemee.hopmap.util.DeviceName.default(android.os.Build.MANUFACTURER, android.os.Build.MODEL)
-        binding.btnSaveDeviceName.setOnClickListener {
-            val v = io.github.vipemee.hopmap.util.DeviceName.clean(binding.etDeviceName.text?.toString())
-            SecureStore.saveDeviceNameCustom(this, v)
-            // A new viewer base and a new status go out at the next cycle (both carry the name).
-            SecureStore.saveViewerResealedAt(this, 0L)
-            SecureStore.saveViewerLastUploadAt(this, 0L)
-            binding.etDeviceName.setText(v)
-            Toast.makeText(this, getString(R.string.device_name_saved, io.github.vipemee.hopmap.util.DeviceName.current(this)), Toast.LENGTH_SHORT).show()
-        }
         // PH-3 (3B): days already uploaded keep their old labels until the owner taps here.
         binding.btnReanalyse.setOnClickListener {
             val days = io.github.vipemee.hopmap.sync.PhaseUpload.pendingDays(this)
@@ -196,144 +162,166 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
         binding.btnExportBackup.setOnClickListener { exportBackupWithConsent() }
-
-        // --- Desktop pairing (v2, docs/PAIRING-V2.md): QR from the in-app scanner + code check ---
-        binding.btnPairDesktop.setOnClickListener {
-            if (Pairing.isPaired(this)) confirmUnpair() else scanPairingQr()
-        }
-        refreshPairingButton()
     }
 
-    private fun refreshPairingButton() {
-        binding.btnPairDesktop.setText(
-            if (Pairing.isPaired(this)) R.string.unpair_desktop else R.string.pair_desktop,
-        )
-    }
-
-    /** In-app scanner: the ONLY way a pairing QR is accepted (A1-2). */
-    private fun scanPairingQr() {
-        com.google.zxing.integration.android.IntentIntegrator(this)
-            .setDesiredBarcodeFormats(com.google.zxing.integration.android.IntentIntegrator.QR_CODE)
-            .setPrompt(getString(R.string.pair_desktop_scan_prompt))
-            .setBeepEnabled(false)
-            .initiateScan()
-    }
-
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
-        val result = com.google.zxing.integration.android.IntentIntegrator.parseActivityResult(requestCode, resultCode, data)
-        if (result != null) {
-            // Never log QR contents: the v2 QR carries the pairing secret (A1-10).
-            result.contents?.let { onPairingQrScanned(it) }
-            return
-        }
-        super.onActivityResult(requestCode, resultCode, data)
-    }
-
-    /** Scanned QR: parse it, then ask the user to confirm they started the pairing themselves. */
-    private fun onPairingQrScanned(raw: String) {
-        LogFile.log("SettingsActivity", "pairing QR scanned")
-        try {
-            Pairing.parseQr(raw)
-        } catch (e: IllegalArgumentException) {
-            Toast.makeText(this, e.message, Toast.LENGTH_LONG).show()
-            return
-        }
-        androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle(R.string.pair_desktop_title)
-            .setMessage(R.string.pair_confirm_msg)
-            .setPositiveButton(R.string.pair_confirm_ok) { _, _ -> startPairing(raw) }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
-    /** Step 1 on IO: answer the viewer, then show the code to compare. */
-    private fun startPairing(raw: String) {
-        // D9: the shared waiting indicator (the answer to the viewer is a network step).
-        TaskProgress(this, uiScope).run(R.string.progress_pairing,
-            work = { Pairing.start(this@SettingsActivity, raw) },
-            onDone = { pending -> showSasDialog(pending) },
-            onError = { e ->
-                LogFile.log("SettingsActivity", "pairing failed: ${e.message}")
-                Toast.makeText(this@SettingsActivity, getString(R.string.pair_failed, e.message), Toast.LENGTH_LONG).show()
-            })
-    }
-
-    /** Step 2: the user compares the code on both screens; only "Matches" publishes anything. */
-    private fun showSasDialog(pending: Pairing.Pending) {
-        if (isFinishing || isDestroyed) {
-            uiScope.launch(Dispatchers.IO + NonCancellable) { Pairing.abort(applicationContext, pending) }
-            return
-        }
-        androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle(R.string.pair_sas_title)
-            .setMessage(getString(R.string.pair_sas_msg, pending.sas))
-            .setCancelable(false)
-            .setPositiveButton(R.string.pair_sas_match) { _, _ ->
-                TaskProgress(this, uiScope).run(R.string.progress_pairing, work = {
-                    withContext(NonCancellable) {
-                        runCatching { Pairing.confirm(applicationContext, pending) }
-                            .onFailure { LogFile.log("SettingsActivity", "pairing seal failed: ${it.message}") }
-                    }
-                }, onDone = { ok ->
-                    refreshPairingButton()
-                    Toast.makeText(
-                        this@SettingsActivity,
-                        if (ok.isSuccess) getString(R.string.pair_done) else getString(R.string.pair_failed, ok.exceptionOrNull()?.message),
-                        Toast.LENGTH_LONG,
-                    ).show()
-                })
+    /** OF-B4: what everybody needs: how often, my icon, my name, this phone's name, the steps. */
+    private fun setupBasic() {
+        binding.rgMode.setOnCheckedChangeListener { _, id ->
+            val t = when (id) {
+                R.id.rbAccurate -> AdaptiveInterval.ACCURATE
+                R.id.rbEco -> AdaptiveInterval.ECO
+                else -> return@setOnCheckedChangeListener
             }
-            .setNegativeButton(R.string.pair_sas_mismatch) { _, _ ->
-                uiScope.launch(Dispatchers.IO + NonCancellable) { Pairing.abort(applicationContext, pending) }
-                Toast.makeText(this, R.string.pair_aborted, Toast.LENGTH_LONG).show()
+            if (!modeUpdating && t != SecureStore.loadIntervalTargets(this)) { saveTargets(t); refreshTargets() }
+        }
+        binding.tvIcon.apply {
+            fun refresh() {
+                val i = SecureStore.loadOwnStyle(this@SettingsActivity)
+                text = getString(R.string.set_my_icon_row, AnimalStyles.style(i).name)
+                setCompoundDrawablesRelativeWithIntrinsicBounds(
+                    android.graphics.drawable.BitmapDrawable(resources, AnimalStyles.bitmap(i, resources.displayMetrics.density * 0.9f)), null, null, null,
+                )
             }
-            .show()
+            refresh()
+            setOnClickListener { MyIconDialog.show(this@SettingsActivity) { refresh() } }
+        }
+        bindText(binding.etUsername, { SecureStore.loadOwnUsername(this) }) { v ->
+            SecureStore.saveOwnUsername(this, v)
+            if (v.isEmpty()) getString(R.string.username_cleared) else getString(R.string.username_saved, v)
+        }
+        val login = SecureStore.loadAccount(this)?.loginName
+        binding.tvUsernameAccount.text = if (login != null) getString(R.string.username_account, login) else getString(R.string.username_no_account)
+        // DN2: the name shown in the owner's own desktop viewer; empty = default "Maker Model".
+        binding.etDeviceName.hint = DeviceName.default(android.os.Build.MANUFACTURER, android.os.Build.MODEL)
+        bindText(binding.etDeviceName, { SecureStore.loadDeviceNameCustom(this).orEmpty() }) { v ->
+            SecureStore.saveDeviceNameCustom(this, v)
+            // A new viewer base and a new status go out at the next cycle (both carry the name).
+            SecureStore.saveViewerResealedAt(this, 0L)
+            SecureStore.saveViewerLastUploadAt(this, 0L)
+            getString(R.string.device_name_saved, DeviceName.current(this))
+        }
+        binding.swSteps.setOnCheckedChangeListener { _, on ->
+            if (stepsUpdating) return@setOnCheckedChangeListener
+            StepCounter.setEnabled(this, on)
+            if (on && StepsPermission.missing(this)) StepsPermission.explainThenAsk(this, stepsLauncher) { refreshSteps() }
+        }
     }
 
-    private fun confirmUnpair() {
-        androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle(R.string.unpair_desktop)
-            .setMessage(R.string.unpair_confirm_msg)
-            .setPositiveButton(R.string.unpair_confirm_ok) { _, _ ->
-                TaskProgress(this, uiScope).run(R.string.progress_unpair, work = {
-                    withContext(NonCancellable) {
-                        runCatching { Pairing.unpair(applicationContext) }
-                            .onFailure { LogFile.log("SettingsActivity", "unpair failed: ${it.message}") }
-                    }
-                }, onDone = { ok ->
-                    refreshPairingButton()
-                    Toast.makeText(
-                        this@SettingsActivity,
-                        if (ok.isSuccess) R.string.unpair_done else R.string.unpair_failed,
-                        Toast.LENGTH_LONG,
-                    ).show()
-                })
+    /** A one-line text saved when it is committed (focus leaves the field or "Done"), like the numeric rows. */
+    private fun bindText(et: android.widget.EditText, load: () -> String, save: (String) -> String) {
+        et.setText(load())
+        fun commit() {
+            val v = DeviceName.clean(et.text?.toString())
+            if (v == load()) return
+            val said = save(v)
+            et.setText(v)
+            Toast.makeText(this, said, Toast.LENGTH_SHORT).show()
+        }
+        et.setOnFocusChangeListener { _, hasFocus -> if (!hasFocus) commit() }
+        et.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) commit()
+            false
+        }
+    }
+
+    private fun saveTargets(t: AdaptiveInterval.Targets) {
+        SecureStore.saveIntervalTargets(this, t)
+        SecureStore.logEvent(this, "position_targets", "vehicle=${t.vehicleMs / 1000}s walking=${t.walkingMs / 1000}s stopped=${t.stoppedMs / 1000}s")
+        // The wait that is running was planned with the old delay (up to an hour): start a cycle now, it plans the next one.
+        if (LocationForegroundService.running) LocationForegroundService.cycles.poke()
+        else uiScope.launch(Dispatchers.IO) { io.github.vipemee.hopmap.sync.SyncScheduler.enqueue(applicationContext) }
+    }
+
+    private var modeUpdating = false
+
+    /** The mode buttons, their note and the three target fields show the stored targets. */
+    private fun refreshTargets() {
+        val t = SecureStore.loadIntervalTargets(this)
+        val mode = AdaptiveInterval.modeOf(t)
+        modeUpdating = true
+        when (mode) {
+            AdaptiveInterval.Mode.ACCURATE -> binding.rgMode.check(R.id.rbAccurate)
+            AdaptiveInterval.Mode.ECO -> binding.rgMode.check(R.id.rbEco)
+            AdaptiveInterval.Mode.CUSTOM -> binding.rgMode.clearCheck()
+        }
+        modeUpdating = false
+        binding.tvModeCustom.visibility = if (mode == AdaptiveInterval.Mode.CUSTOM) android.view.View.VISIBLE else android.view.View.GONE
+        binding.llTargets.removeAllViews()
+        fun ms(v: Double, unit: Long) = (v * unit).toLong().coerceIn(AdaptiveInterval.MIN_MS, AdaptiveInterval.MAX_MS)
+        fun edit(change: (AdaptiveInterval.Targets) -> AdaptiveInterval.Targets) {
+            saveTargets(change(SecureStore.loadIntervalTargets(this)))
+            binding.llTargets.post { if (!isDestroyed) refreshTargets() }
+        }
+        addNumRow(binding.llTargets, R.string.freq_vehicle, t.vehicleMs / 1000.0) { v -> edit { it.copy(vehicleMs = ms(v, 1000L)) } }
+        addNumRow(binding.llTargets, R.string.freq_walking, t.walkingMs / 60_000.0) { v -> edit { it.copy(walkingMs = ms(v, 60_000L)) } }
+        addNumRow(binding.llTargets, R.string.freq_stopped, t.stoppedMs / 60_000.0) { v -> edit { it.copy(stoppedMs = ms(v, 60_000L)) } }
+    }
+
+    /** OF-B2: target delay per movement, the one sharing delay, watch requests (export and delete are buttons of the layout). */
+    private fun setupAdvanced() {
+        refreshTargets()
+        addNumRow(binding.llShare, R.string.set_share_interval, SecureStore.loadFixedUploadIntervalMs(this) / 60_000.0) {
+            SecureStore.saveFixedUploadIntervalMs(this, (it * 60_000).toLong())
+        }
+        binding.swWatch.isChecked = SecureStore.loadWatchEnabled(this)
+        binding.swWatch.setOnCheckedChangeListener { _, on -> uiScope.launch(Dispatchers.IO) { SecureStore.saveWatchEnabled(this@SettingsActivity, on) } }
+    }
+
+    /** The Advanced and the Debug blocks are closed until asked for. */
+    private fun setupSections() {
+        fun toggle(button: android.widget.Button, block: android.view.View, show: Int, hide: Int) {
+            button.setOnClickListener {
+                val open = block.visibility != android.view.View.VISIBLE
+                currentFocus?.clearFocus() // commits the field being edited
+                block.visibility = if (open) android.view.View.VISIBLE else android.view.View.GONE
+                button.setText(if (open) hide else show)
             }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        }
+        toggle(binding.btnAdvanced, binding.llAdvanced, R.string.set_advanced_show, R.string.set_advanced_hide)
+        toggle(binding.btnDebug, binding.llDebug, R.string.set_debug_show, R.string.set_debug_hide)
     }
 
-    override fun onNewIntent(intent: android.content.Intent?) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        handlePairingDeepLink(intent)
+    /** One numeric setting: a label and a field, saved when the value is committed. */
+
+    private fun addNumRow(adv: android.widget.LinearLayout, labelRes: Int, current: Double, save: (Double) -> Unit) {
+        val tv = android.widget.TextView(this).apply {
+            text = getString(labelRes)
+            textSize = 14f
+            setPadding(0, 12, 0, 2)
+        }
+        val shown = String.format(java.util.Locale.US, "%.6g", current).let {
+            if (it.contains('.') && !it.contains('e')) it.trimEnd('0').trimEnd('.') else it
+        }
+        val et = android.widget.EditText(this).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setText(shown)
+            setSingleLine(true)
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+        }
+        // A4-10: saved when the value is COMMITTED (focus leaves the field or "Done"), never
+        // on each keystroke (typing "15" used to save "1" first). Invalid input is refused.
+        var lastSaved = shown
+        fun commit() {
+            val txt = et.text?.toString()?.trim().orEmpty()
+            if (txt == lastSaved) return
+            val v = txt.toDoubleOrNull()
+            if (v == null || v < 0 || (v == 0.0 && !NumRowRule.acceptsZero(getString(labelRes)))) {
+                et.error = getString(R.string.set_invalid_number)
+                return
+            }
+            save(v)
+            lastSaved = txt
+            Toast.makeText(this, getString(R.string.set_saved, getString(labelRes)), Toast.LENGTH_SHORT).show()
+        }
+        et.setOnFocusChangeListener { _, hasFocus -> if (!hasFocus) commit() }
+        et.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) commit()
+            false
+        }
+        adv.addView(tv)
+        adv.addView(et)
     }
 
-    /**
-     * hopmap-pair: link opened from another app or a web page (anyone can fire one): it NEVER
-     * pairs. It explains that pairing goes through the in-app scanner and offers to open it.
-     */
-    private fun handlePairingDeepLink(intent: android.content.Intent?) {
-        val uri = intent?.data ?: return
-        if (!Pairing.isPairingUri(uri.toString())) return
-        intent.data = null
-        androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle(R.string.pair_desktop_title)
-            .setMessage(R.string.pair_deeplink_msg)
-            .setPositiveButton(R.string.pair_desktop_scan_qr) { _, _ -> scanPairingQr() }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
 
     /**
      * Consent dialog: one checkbox per data category (trace OFF by default), then the
@@ -433,13 +421,14 @@ class SettingsActivity : AppCompatActivity() {
         })
 
         // App settings + state
-        val ranges = SecureStore.loadIntervalPresets(this)
-        val presetLabels = resources.getStringArray(R.array.interval_preset_labels)
+        val targets = SecureStore.loadIntervalTargets(this)
         val settings = JSONObject().apply {
             put("retentionDays", SecureStore.loadUserRetentionDays(this@SettingsActivity))
-            put("intervalVehicle", presetLabels[ranges.vehicleIdx.coerceIn(presetLabels.indices)])
-            put("intervalWalking", presetLabels[ranges.walkingIdx.coerceIn(presetLabels.indices)])
-            put("intervalStopped", presetLabels[ranges.stoppedIdx.coerceIn(presetLabels.indices)])
+            put("positionMode", AdaptiveInterval.modeOf(targets).name.lowercase())
+            put("intervalVehicleMs", targets.vehicleMs)
+            put("intervalWalkingMs", targets.walkingMs)
+            put("intervalStoppedMs", targets.stoppedMs)
+            put("shareIntervalMs", SecureStore.loadFixedUploadIntervalMs(this@SettingsActivity))
             put("locationTimeoutS", SecureStore.loadLocationTimeoutS(this@SettingsActivity))
             put("locationMaxWaitMs", SecureStore.loadLocationMaxWaitMs(this@SettingsActivity))
             put("goodAccuracyM", SecureStore.loadGoodAccuracyM(this@SettingsActivity))
@@ -623,7 +612,7 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        refreshStepsRow() // the owner may have changed it in the system settings page
+        refreshSteps() // the owner may have changed it in the system settings page
         // CR-S1: back from the share sheet: an export older than the keep time (Advanced) is deleted.
         val exportsDir = java.io.File(cacheDir, "exports")
         uiScope.launch(kotlinx.coroutines.Dispatchers.IO) {
@@ -639,10 +628,6 @@ class SettingsActivity : AppCompatActivity() {
         return super.onOptionsItemSelected(item)
     }
 
-    private fun savePresets(vehicleIdx: Int, walkingIdx: Int, stoppedIdx: Int) {
-        SecureStore.saveIntervalPresets(this, vehicleIdx, walkingIdx, stoppedIdx)
-    }
-
     /**
      * Builds the numeric rows of the "Location & map" section: each row is a label + an
      * editable field pre-filled with the current setting, saved as soon as it parses to a
@@ -654,59 +639,7 @@ class SettingsActivity : AppCompatActivity() {
             orientation = android.widget.LinearLayout.VERTICAL
             visibility = android.view.View.GONE
         }
-        fun numRow(labelRes: Int, current: Double, save: (Double) -> Unit) {
-            val tv = android.widget.TextView(this).apply {
-                text = getString(labelRes)
-                textSize = 14f
-                setPadding(0, 12, 0, 2)
-            }
-            val shown = String.format(java.util.Locale.US, "%.6g", current).let {
-                if (it.contains('.') && !it.contains('e')) it.trimEnd('0').trimEnd('.') else it
-            }
-            val et = android.widget.EditText(this).apply {
-                inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
-                setText(shown)
-                setSingleLine(true)
-                imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
-            }
-            // A4-10: saved when the value is COMMITTED (focus leaves the field or "Done"), never
-            // on each keystroke (typing "15" used to save "1" first). Invalid input is refused.
-            var lastSaved = shown
-            fun commit() {
-                val txt = et.text?.toString()?.trim().orEmpty()
-                if (txt == lastSaved) return
-                val v = txt.toDoubleOrNull()
-                if (v == null || v <= 0) {
-                    et.error = getString(R.string.set_invalid_number)
-                    return
-                }
-                save(v)
-                lastSaved = txt
-                Toast.makeText(this, getString(R.string.set_saved, getString(labelRes)), Toast.LENGTH_SHORT).show()
-            }
-            et.setOnFocusChangeListener { _, hasFocus -> if (!hasFocus) commit() }
-            et.setOnEditorActionListener { _, actionId, _ ->
-                if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) commit()
-                false
-            }
-            adv.addView(tv)
-            adv.addView(et)
-        }
-        // U7-2: My icon (not in Advanced): the current look is drawn at the left of the row.
-        container.addView(android.widget.TextView(this).apply {
-            textSize = 14f; minimumHeight = (48 * resources.displayMetrics.density).toInt()
-            gravity = android.view.Gravity.CENTER_VERTICAL; isClickable = true; isFocusable = true
-            compoundDrawablePadding = (8 * resources.displayMetrics.density).toInt()
-            fun refresh() {
-                val i = SecureStore.loadOwnStyle(this@SettingsActivity)
-                text = getString(R.string.set_my_icon_row, AnimalStyles.style(i).name)
-                setCompoundDrawablesRelativeWithIntrinsicBounds(
-                    android.graphics.drawable.BitmapDrawable(resources, AnimalStyles.bitmap(i, resources.displayMetrics.density * 0.9f)), null, null, null,
-                )
-            }
-            refresh()
-            setOnClickListener { MyIconDialog.show(this@SettingsActivity) { refresh() } }
-        })
+        fun numRow(labelRes: Int, current: Double, save: (Double) -> Unit) = addNumRow(adv, labelRes, current, save)
         // A1-12: fixed upload schedule (privacy of movement timing vs. delay).
         container.addView(com.google.android.material.materialswitch.MaterialSwitch(this).apply {
             text = getString(R.string.set_fixed_upload)
@@ -771,13 +704,7 @@ class SettingsActivity : AppCompatActivity() {
             }
         })
         container.addView(android.widget.TextView(this).apply { text = getString(R.string.set_parking_upload_help); textSize = 12f })
-        // F6: refuse watch requests; F10: battery in the status (off by default).
-        container.addView(com.google.android.material.materialswitch.MaterialSwitch(this).apply {
-            text = getString(R.string.set_watch_enabled)
-            textSize = 14f
-            isChecked = SecureStore.loadWatchEnabled(this@SettingsActivity)
-            setOnCheckedChangeListener { _, on -> uiScope.launch(Dispatchers.IO) { SecureStore.saveWatchEnabled(this@SettingsActivity, on) } }
-        })
+        // F10: battery in the status (off by default).
         container.addView(com.google.android.material.materialswitch.MaterialSwitch(this).apply {
             text = getString(R.string.set_status_battery)
             textSize = 14f
@@ -810,16 +737,6 @@ class SettingsActivity : AppCompatActivity() {
             isChecked = SecureStore.loadVehicleContinuousGps(this@SettingsActivity)
             setOnCheckedChangeListener { _, on -> SecureStore.saveVehicleContinuousGps(this@SettingsActivity, on) }
         })
-        // D2-3: steps permission row (visible, not hidden in Advanced: it is a permission the owner decides).
-        container.addView(android.widget.TextView(this).apply {
-            textSize = 14f; minimumHeight = (48 * resources.displayMetrics.density).toInt()
-            gravity = android.view.Gravity.CENTER_VERTICAL; isClickable = true; isFocusable = true
-            setOnClickListener {
-                if (io.github.vipemee.hopmap.location.StepCounter.present(this@SettingsActivity)) StepsPermission.explainThenAsk(this@SettingsActivity, stepsLauncher) { refreshStepsRow() }
-            }
-            stepsRowView = this
-        })
-        refreshStepsRow()
         // U4-2: the steps chip on the map (default on; needs the permission above).
         container.addView(com.google.android.material.materialswitch.MaterialSwitch(this).apply {
             text = getString(R.string.set_steps_chip)
@@ -827,15 +744,15 @@ class SettingsActivity : AppCompatActivity() {
             isChecked = SecureStore.loadShowStepsChip(this@SettingsActivity)
             setOnCheckedChangeListener { _, on -> uiScope.launch(Dispatchers.IO) { SecureStore.saveShowStepsChip(this@SettingsActivity, on) } }
         })
-        // A4-10: the engineering values live in a collapsed "Advanced" block, with a reset.
+        // A4-10: the engineering values live in a collapsed block, with a reset.
         container.addView(com.google.android.material.button.MaterialButton(
             this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle,
         ).apply {
-            text = getString(R.string.set_advanced_show)
+            text = getString(R.string.set_values_show)
             setOnClickListener {
                 val show = adv.visibility != android.view.View.VISIBLE
                 adv.visibility = if (show) android.view.View.VISIBLE else android.view.View.GONE
-                text = getString(if (show) R.string.set_advanced_hide else R.string.set_advanced_show)
+                text = getString(if (show) R.string.set_values_hide else R.string.set_values_show)
             }
         })
         container.addView(adv)
@@ -845,9 +762,6 @@ class SettingsActivity : AppCompatActivity() {
             text = getString(R.string.set_advanced_reset)
             setOnClickListener { confirmResetAdvanced() }
         })
-        numRow(R.string.set_fixed_upload_interval, SecureStore.loadFixedUploadIntervalMs(this) / 60_000.0) {
-            SecureStore.saveFixedUploadIntervalMs(this, (it * 60_000).toLong())
-        }
         numRow(R.string.set_days_upload_interval, SecureStore.loadDaysUploadMinIntervalMs(this) / 60_000.0) {
             SecureStore.saveDaysUploadMinIntervalMs(this, (it * 60_000).toLong())
         }

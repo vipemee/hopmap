@@ -11,7 +11,7 @@ import io.github.vipemee.hopmap.util.LogFile
 
 /**
  * F5-2: the notes a recording cycle leaves so a gap is explained, not just visible: why a cycle was
- * skipped, why a gap happened, and the declared quiet period ("stopped, check every a-b min"). Events go
+ * skipped, why a gap happened, and the declared quiet period ("stopped, check every n min"). Events go
  * to the diagnostic event log and the raw trace; the gap reason is also stamped on the first point after
  * the gap (property `gap_reason`). No coordinates, no personal data.
  */
@@ -113,7 +113,7 @@ object CycleNotes {
 
     /**
      * Declared quiet period (F5-2): written when the phone enters "stopped" or the declaration changes,
-     * never every cycle. Detail: "stopped, check every 15-30 min, upload slot 5 min".
+     * never every cycle. Detail: "stopped, check every 15 min, upload slot 5 min".
      */
     fun noteQuiet(context: Context, state: MovementState) {
         try {
@@ -121,8 +121,7 @@ object CycleNotes {
                 if (SecureStore.loadQuietDeclared(context).isNotEmpty()) SecureStore.saveQuietDeclared(context, "")
                 return
             }
-            val range = SecureStore.loadIntervalPresets(context).stopped()
-            val detail = "stopped, check every ${range.second / 60_000}-${range.third / 60_000} min, " +
+            val detail = "stopped, check every ${SecureStore.loadIntervalTargets(context).stoppedMs / 60_000} min, " +
                 "upload slot ${UploadPacer.intervalMs(context) / 60_000} min"
             if (detail == SecureStore.loadQuietDeclared(context)) return
             SecureStore.saveQuietDeclared(context, detail)

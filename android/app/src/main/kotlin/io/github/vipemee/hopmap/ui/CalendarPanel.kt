@@ -38,7 +38,8 @@ internal class CalendarPanel(private val ctx: Context, private val openDay: (Str
 
     private var days: List<DaySummary> = emptyList()
     private var shown: YearMonth = YearMonth.now()
-    private var selected: LocalDate? = null
+    /** OF-C1: today is selected when the screen opens, as if it had been tapped. */
+    private var selected: LocalDate? = LocalDate.now()
     private var range: Pair<YearMonth, YearMonth>? = null
     private val firstDay = WeekFields.of(Locale.getDefault()).firstDayOfWeek
     private val monthFmt = DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault())
@@ -111,9 +112,7 @@ internal class CalendarPanel(private val ctx: Context, private val openDay: (Str
         range = CalendarModel.monthRange(list, today)
         val r = range
         if (r == null) { grid.removeAllViews(); dayCard.removeAllViews(); title.text = ""; return }
-        if (!initialised || shown.isBefore(r.first) || shown.isAfter(r.second)) shown = YearMonth.from(
-            list.maxOf { LocalDate.parse(it.date) }.let { if (it.isAfter(today)) today else it },
-        )
+        if (!initialised || shown.isBefore(r.first) || shown.isAfter(r.second)) shown = YearMonth.from(today)
         initialised = true
         draw()
     }
@@ -157,7 +156,7 @@ internal class CalendarPanel(private val ctx: Context, private val openDay: (Str
         val sel = selected?.let { s -> days.firstOrNull { it.date == s.toString() } }
         if (sel == null) {
             dayCard.addView(TextView(ctx).apply {
-                setText(R.string.cal_select_hint); textSize = 14f; setPadding(ctx.dp(8), ctx.dp(8), ctx.dp(8), ctx.dp(8))
+                text = if (selected == LocalDate.now()) DayText.dayTitle(LocalDate.now().toString(), LocalDate.now()) + ": " + ctx.getString(R.string.cal_today_nothing) else ctx.getString(R.string.cal_select_hint); textSize = 14f; setPadding(ctx.dp(8), ctx.dp(8), ctx.dp(8), ctx.dp(8))
                 setTextColor(ctx.attrColor(com.google.android.material.R.attr.colorOnSurfaceVariant))
             })
             return

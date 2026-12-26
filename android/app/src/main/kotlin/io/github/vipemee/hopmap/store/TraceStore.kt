@@ -509,7 +509,15 @@ class TraceStore private constructor(context: Context, dbName: String = DB_NAME)
         val cutoffDay = localDay(cutoffMs)
         db.delete("days", "day < ?", arrayOf(cutoffDay.toString()))
         db.delete("daysteps", "day < ?", arrayOf(cutoffDay.toString()))
-        db.delete("places", "lastday < ?", arrayOf(cutoffDay.toString()))
+        // OF-C11: a place the owner named is kept, so the name is still there at the next visit; its name can be cleared in Days.
+        val old = ArrayList<Int>()
+        db.query("places", arrayOf("id", "data"), "lastday < ?", arrayOf(cutoffDay.toString()), null, null, null).use { c ->
+            while (c.moveToNext()) {
+                val named = swDecrypt(c.getBlob(1))?.let { runCatching { org.json.JSONObject(it).optString("name", "").isNotEmpty() }.getOrDefault(false) } ?: false
+                if (!named) old.add(c.getInt(0))
+            }
+        }
+        for (id in old) db.delete("places", "id = ?", arrayOf(id.toString()))
         db.delete("parking", "at < ?", arrayOf(cutoffMs.toString())) // D5: lives as long as the trace
     }
 

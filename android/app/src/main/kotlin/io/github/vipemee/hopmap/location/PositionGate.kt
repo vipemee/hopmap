@@ -31,6 +31,7 @@ object PositionGate {
         outOfOrderToleranceMs = SecureStore.loadOutOfOrderToleranceMs(context),
         maxGpsSpeedMps = SecureStore.loadMaxGpsSpeedMps(context),
         maxGpsSpeedAccM = SecureStore.loadMaxGpsSpeedAccM(context),
+        nearDuplicateMs = io.github.vipemee.hopmap.auth.MvSettings.ms(context, io.github.vipemee.hopmap.auth.MvSettings.NEAR_DUP_S),
     )
 
     /**

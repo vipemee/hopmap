@@ -2,6 +2,35 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## 0.1.0-beta38 (vs 0.1.0-beta37), pre-release
+
+### Simpler settings (OF-B; dev1)
+- Two modes: Accurate (15 s in a vehicle, 1 min walking, 15 min stopped) and Eco (2 min, 5 min, 1 h). The basic settings are the mode, your icon, your username, the device name and a normal switch for counting steps, which asks for the permission when it is missing.
+- If you had chosen your own ranges, they are kept as "Custom" with the same average pace.
+- Advanced: one target delay per movement, one sharing delay for all movements (5 minutes unless you had chosen another), watch requests, diagnostic backup, delete all my trace. Every other setting is under Debug.
+- Sharing with the group: a vehicle is now shared every 5 minutes by default (was 1 minute).
+- "Associated device" is its own menu. The note about steps left About.
+
+### Username (OF-B6, OF-B7; dev1)
+- The name you choose is shown on the map in place of the animal's name, to you and to your group. It travels end-to-end encrypted with your position, and only if you typed one. Older versions ignore it.
+- A tap on an icon also shows the Murena account, when this phone knows it: yours, and the member who invited you or whom you invited.
+
+### Journal and map (OF-C; dev1)
+- Days opens with today selected. "At least" is gone everywhere.
+- The Trace card left the Journal; Stats shows the trace of the period you look at.
+- A trip, a place or a period is shown whole on the map. The trace button is only there while a trace is displayed, and brings you back to where you came from.
+- Every point of a trip shows the activity of the trip, also after your correction.
+- A small cross removes a place between two trips of the same activity and joins them (it can be brought back). A pencil names a place; the name is used at every later visit and is kept beyond the recording period.
+- The card of an icon only says what is useful. A hidden warning hides its message; it stays in the menu "Warnings" while it is true.
+
+### Recording on time (OF-A; dev1)
+- When a check is due and the app sleeps, the alarm now wakes it at once instead of waiting up to 2 minutes; the alarm while stopped is exact when Android allows it.
+- After a movement that turns out to be nothing yet (walking to the car), three quick checks follow, so the start of a ride is caught earlier. Two points one second apart are no longer both kept.
+- A walk is no longer cut by one late check or one zero speed reading. Without step data, a slow ride is no longer called a run.
+
+### Guided tour (OF-D1; dev1)
+- A new interactive tour: alone or with others, with or without an account, who can see what, battery, finding a lost phone, your name and icon, and every authorisation with its reason. It ends on the real buttons of the map.
+
 ## 0.1.0-beta37 (vs 0.1.0-beta36), pre-release
 
 ### The phone labels your trace for the desktop viewer (PH-1 to PH-5; dev15)

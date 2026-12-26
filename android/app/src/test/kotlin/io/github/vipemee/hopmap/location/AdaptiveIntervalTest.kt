@@ -1,10 +1,11 @@
 package io.github.vipemee.hopmap.location
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** A2-2: a pending upgrade schedules the next fix at the candidate's (faster) pace. */
+/** A2-2 (a pending upgrade schedules the next fix at the candidate's pace) and OF-B1/B2 (one target per state, two modes). */
 class AdaptiveIntervalTest {
 
     @Test
@@ -22,31 +23,58 @@ class AdaptiveIntervalTest {
 
     @Test
     fun aTripStartIsConfirmedInMinutesNotAStoppedInterval() {
-        val r = AdaptiveInterval.DEFAULT_RANGES
-        val d = AdaptiveInterval.next(AdaptiveInterval.effectiveState(MovementState.STOPPED, MovementState.WALKING), r)
-        assertTrue("next fix in $d ms", d <= r.walking().third)
-        assertTrue(d < r.stopped().second)
+        val t = AdaptiveInterval.ACCURATE
+        assertEquals(60_000L, AdaptiveInterval.next(AdaptiveInterval.effectiveState(MovementState.STOPPED, MovementState.WALKING), t))
+        assertEquals(15 * 60_000L, AdaptiveInterval.next(MovementState.STOPPED, t))
     }
 
-    /** OD-1: the default check interval while still is 5 minutes, both the heartbeat preset and the status renewal. */
     @Test
-    fun theDefaultCheckIntervalWhileStillIsFiveMinutes() {
-        assertEquals(300_000L to 300_000L, AdaptiveInterval.heartbeatRange(AdaptiveInterval.DEFAULT_HEARTBEAT_IDX))
+    fun theTwoModesHaveTheOwnersValues() {
+        val a = AdaptiveInterval.ACCURATE
+        assertEquals(listOf(15_000L, 60_000L, 900_000L), listOf(a.vehicleMs, a.walkingMs, a.stoppedMs))
+        val e = AdaptiveInterval.ECO
+        assertEquals(listOf(120_000L, 300_000L, 3_600_000L), listOf(e.vehicleMs, e.walkingMs, e.stoppedMs))
+        assertEquals(AdaptiveInterval.Mode.ACCURATE, AdaptiveInterval.modeOf(a))
+        assertEquals(AdaptiveInterval.Mode.ECO, AdaptiveInterval.modeOf(e))
+        assertEquals(AdaptiveInterval.Mode.CUSTOM, AdaptiveInterval.modeOf(a.copy(walkingMs = 90_000L)))
         assertEquals(5 * 60_000L, AdaptiveInterval.DEFAULT_STATUS_HEARTBEAT_MS)
     }
 
-    /** OD-1: the old default (15-30 min) is still a selectable preset, at the same index as before, so a stored choice keeps its meaning. */
     @Test
-    fun theOldDefaultStaysSelectableAtTheSameIndex() {
-        assertEquals(900_000L to 1_800_000L, AdaptiveInterval.heartbeatRange(AdaptiveInterval.OLD_DEFAULT_HEARTBEAT_IDX))
-        assertEquals(5, AdaptiveInterval.OLD_DEFAULT_HEARTBEAT_IDX)
-        assertEquals(300_000L to 900_000L, AdaptiveInterval.heartbeatRange(4))
-        assertEquals(30 * 60_000L, AdaptiveInterval.OLD_DEFAULT_STATUS_HEARTBEAT_MS)
+    fun anInstallLeftOnTheOldDefaultsBecomesAccurate() {
+        assertEquals(AdaptiveInterval.ACCURATE, AdaptiveInterval.fromOldPresets(0, 2, 4))
     }
 
     @Test
-    fun anOutOfRangeStoredIndexIsClamped() {
-        assertEquals(AdaptiveInterval.heartbeatRange(AdaptiveInterval.PRESETS.lastIndex), AdaptiveInterval.heartbeatRange(99))
-        assertEquals(AdaptiveInterval.heartbeatRange(0), AdaptiveInterval.heartbeatRange(-3))
+    fun anOldRangeTheUserPickedKeepsItsAveragePace() {
+        val t = AdaptiveInterval.fromOldPresets(1, 2, 5) // vehicle 30-60 s, walking untouched, stopped 15-30 min
+        assertEquals(AdaptiveInterval.Targets(45_000L, 60_000L, 1_350_000L), t)
+        assertEquals(AdaptiveInterval.Mode.CUSTOM, AdaptiveInterval.modeOf(t))
+        assertEquals(AdaptiveInterval.middleOf(6), AdaptiveInterval.middleOf(99)) // a broken index is clamped
+        assertEquals(AdaptiveInterval.middleOf(0), AdaptiveInterval.middleOf(-3))
+    }
+
+    // OF-A5/A6: a motion trigger fired five minutes before the car really left; the next look came a stopped interval later.
+
+    @Test
+    fun aTriggerThatFindsThePhoneStillIsFollowedByAFewQuickChecks() {
+        var d = MotionFollowUp.decide(true, false, MovementState.STOPPED, 0, 3, 90_000L, 450_000L)
+        var sinceTrigger = 0L
+        var checks = 0
+        while (d.followUp) {
+            sinceTrigger += d.intervalMs; checks++
+            d = MotionFollowUp.decide(false, true, MovementState.STOPPED, d.done, 3, 90_000L, 450_000L)
+        }
+        assertEquals(3, checks)
+        assertEquals(270_000L, sinceTrigger) // looks until 4.5 minutes after the trigger, was: nothing before 7.5 minutes
+        assertEquals(450_000L, d.intervalMs) // then the normal pace again
+    }
+
+    @Test
+    fun noQuickCheckWithoutATriggerNorOnceMovingNorWhenOff() {
+        assertFalse(MotionFollowUp.decide(false, false, MovementState.STOPPED, 0, 3, 90_000L, 900_000L).followUp)
+        assertFalse(MotionFollowUp.decide(true, false, MovementState.VEHICLE, 0, 3, 90_000L, 15_000L).followUp)
+        assertFalse(MotionFollowUp.decide(true, false, MovementState.STOPPED, 0, 0, 90_000L, 900_000L).followUp)
+        assertTrue(MotionFollowUp.decide(true, true, MovementState.STOPPED, 3, 3, 90_000L, 900_000L).followUp) // a new trigger starts over
     }
 }

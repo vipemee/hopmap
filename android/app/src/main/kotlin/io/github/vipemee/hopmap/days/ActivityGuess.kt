@@ -37,7 +37,7 @@ class GuessParams(
     val stepsUnknownPenalty: Double = 0.05,
 ) {
     /** Changes whenever a setting changes: stored with the guess so that a stale guess can be recomputed. */
-    fun fingerprint(): Int = listOf(walkMaxKmh, runMaxKmh, footMaxKmh, bikeMaxKmh, vehicleFastKmh, stepsFootPerS, stepsNonePerS, stepsRunPerS, stepsMinS, minMovingS, bikeNoStepsMinKmh, spikeKmh, spikeLegM, spikeLegMinKmh, spikeReturn, stepsUnknownPenalty).hashCode()
+    fun fingerprint(): Int = listOf(walkMaxKmh, runMaxKmh, footMaxKmh, bikeMaxKmh, vehicleFastKmh, stepsFootPerS, stepsNonePerS, stepsRunPerS, stepsMinS, minMovingS, bikeNoStepsMinKmh, spikeKmh, spikeLegM, spikeLegMinKmh, spikeReturn, stepsUnknownPenalty, ActivityGuess.RULES).hashCode()
 }
 
 /** What the guess looks at for one trip. Nothing here is a coordinate. */
@@ -64,6 +64,9 @@ class Guess(val mode: String, val confidence: Double)
  * are all "vehicle" here; the owner can say which.
  */
 object ActivityGuess {
+
+    /** Raised when the RULES below change (not only the settings): it is part of the fingerprint, so stored guesses are made again. */
+    const val RULES = 2
 
     private fun r2(v: Double) = Math.round(v * 100) / 100.0
 
@@ -96,6 +99,9 @@ object ActivityGuess {
                 else -> { mode = "walk"; c = if (e.p50Kmh < 2.0) 0.6 else 0.8 }
             }
             noSteps -> { mode = "bike"; c = bikeConfidence(e.p50Kmh, p).coerceAtLeast(0.7) } // moving, but not on foot
+            // OF-A4: no step data, but the phone itself saw a vehicle for most of the time: a slow ride (traffic, a village), not a run.
+            // Only in the run band: from runMaxKmh on a bike is seen as a "vehicle" too, so the state proves nothing there.
+            vehicleState && e.p50Kmh < p.runMaxKmh -> { mode = "vehicle"; c = 0.6 }
             e.p50Kmh < p.runMaxKmh -> { mode = "run"; c = 0.45 } // a fast foot pace, or a slow bike: speed alone cannot tell
             else -> { mode = "bike"; c = bikeConfidence(e.p50Kmh, p) }
         }
@@ -103,6 +109,24 @@ object ActivityGuess {
         if (e.hasGap) c -= 0.1
         if (e.movingS < p.minMovingS) c = Math.min(c, 0.4)
         return Guess(mode, r2(c.coerceIn(0.05, 0.95)))
+    }
+
+    /**
+     * OF-A4: a "run" guessed from the speed alone (no step data) that touches a vehicle trip, without a stay or more than [tolMs]
+     * between them, is the slow end of that ride: people do not run straight out of a moving car. The owner's correction of the
+     * neighbour counts; a trip the owner corrected is left alone (its guess is only a guess behind the correction).
+     */
+    fun nextToVehicle(trips: List<Trip>, stays: List<Stay>, tolMs: Long): List<Trip> {
+        val s = trips.sortedBy { it.start }
+        fun touches(a: Trip, b: Trip) = b.start - a.end in 0..tolMs && stays.none { it.start < b.start && it.end > a.end }
+        return s.mapIndexed { i, t ->
+            // A weak "bike" that the phone itself saw as a vehicle is the same case at a slightly higher speed.
+            val weak = t.modeGuess == "run" || (t.modeGuess == "bike" && (t.confidence ?: 1.0) <= 0.5 && (t.vehicleShare ?: 0.0) >= 0.5)
+            if (t.gapOnly || !weak || t.stepRate != null) return@mapIndexed t
+            val before = s.getOrNull(i - 1)?.takeIf { !it.gapOnly && it.mode == "vehicle" && touches(it, t) }
+            val after = s.getOrNull(i + 1)?.takeIf { !it.gapOnly && it.mode == "vehicle" && touches(t, it) }
+            if (before == null && after == null) t else t.withGuess("vehicle", 0.5, t.guessFp ?: 0)
+        }
     }
 
     /** About 0.55 at the foot-bike border, 0.8 at 14 to 20 km/h, falling to 0.5 where the bike meets the car. */

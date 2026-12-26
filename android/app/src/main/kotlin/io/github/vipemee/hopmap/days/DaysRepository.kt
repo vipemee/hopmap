@@ -65,6 +65,18 @@ object DaysRepository {
         return n.merged(tol)
     }
 
+    /** OF-C10: removes a place from a day ([removed] false = brings it back); returns the new view, or null when the day is not there. */
+    fun setStayRemoved(context: Context, store: TraceStore, date: String, stayStart: Long, removed: Boolean): DaySummary? {
+        val stored = store.loadDays().firstOrNull { LocalDate.ofEpochDay(it.day).toString() == date } ?: return null
+        val day = runCatching { DaySummary.fromJson(JSONObject(stored.json)) }.getOrNull() ?: return null
+        if (day.stays.none { it.start == stayStart }) return null
+        val tol = mergeTolMs(context)
+        val n = DayBuilder.withStayRemoved(day, stayStart, removed, tol)
+        store.saveDays(listOf(TraceStore.StoredDay(LocalDate.parse(n.date).toEpochDay(), n.rev, n.final, n.toJson().toString())), emptyList())
+        io.github.vipemee.hopmap.sync.DaysUploadRunner.markDirty(context)
+        return n.merged(tol)
+    }
+
     /**
      * D6-1: recomputes the guess of every stored trip whose guess is older than the guess settings (or was made before D6),
      * from the evidence stored in the trip. Final days included: their segmentation and totals of distance and time do not

@@ -25,16 +25,25 @@ import java.util.concurrent.TimeUnit
  */
 object StepCounter {
 
-    /**
-     * One-shot read of the cumulative step counter; returns the delta since the last call
-     * (null on first read, when the sensor is absent, or after a counter reset/reboot),
-     * and stores the new baseline.
-     */
+    /** The switch "Count my steps" (OF-B8), kept in memory: [allowed] is asked from the UI thread and at every cycle. */
+    @Volatile private var enabledCache: Boolean? = null
+
+    fun enabled(context: Context): Boolean = enabledCache ?: SecureStore.loadStepsEnabled(context).also { enabledCache = it }
+
+    fun setEnabled(context: Context, on: Boolean) {
+        enabledCache = on
+        SecureStore.saveStepsEnabled(context, on)
+        if (!on) StepSensor.stop() // the next read forgets the baseline (see [sampleDelta])
+    }
+
+    /** True when the counter may be read: the owner's switch is on and Android allows it. */
+    fun allowed(context: Context): Boolean = enabled(context) && permitted(context)
+
     /**
      * True when this phone lets us read the counter: below Android 10 always, from Android 10 only once the
      * owner allowed "Physical activity" (ACTIVITY_RECOGNITION). Without it the sensor delivers nothing.
      */
-    fun allowed(context: Context): Boolean =
+    fun permitted(context: Context): Boolean =
         android.os.Build.VERSION.SDK_INT < 29 ||
             context.checkSelfPermission(android.Manifest.permission.ACTIVITY_RECOGNITION) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
@@ -51,7 +60,7 @@ object StepCounter {
      */
     fun sampleDelta(context: Context, waitMs: Long = 2_000L): Long? {
         if (!allowed(context)) {
-            // No permission: no read at all. Forget the baseline so that steps walked before a later "allow"
+            // Switched off or no permission: no read at all. Forget the baseline so that steps walked before a later "allow"
             // (or while the permission was withdrawn) are never added to a day.
             if (SecureStore.loadLastStepCount(context) >= 0) SecureStore.saveLastStepCount(context, -1L)
             return null

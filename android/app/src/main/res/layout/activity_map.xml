@@ -200,10 +200,11 @@
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/fabTrace"
+            android:visibility="gone"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginEnd="12dp"
-            android:contentDescription="@string/my_trace"
+            android:contentDescription="@string/trace_back_day"
             android:src="@drawable/ic_trace"
             app:backgroundTint="@android:color/white"
             app:tint="@color/ic_launcher_background"

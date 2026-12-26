@@ -99,6 +99,8 @@ class VehicleGate(
     val walkProbation: Boolean = true,
     val zeroDispMinMps: Float = 0.8f,
     val zeroDispMaxMps: Float = 2.5f,
+    /** OF-A3: at least this many steps per second AND a displacement beyond the two accuracies mean walking, even when the GPS speed reads 0; 0 = off. */
+    val walkStepsPerS: Float = 0.5f,
 )
 
 /** B2-1: what the last [MovementStateMachine.evaluate] looked at (no coordinates), for the log and the event detail. */
@@ -351,6 +353,9 @@ class MovementStateMachine(
                 }
             }
         }
+        // OF-A3: a walker's GPS speed often reads 0.0 for one fix; the steps and the distance covered say more than that reading.
+        val stepsWalk = gate != null && gate.walkStepsPerS > 0f && stepsPerS != null && stepsPerS >= gate.walkStepsPerS &&
+            displacementM != null && displacementAccSumM != null && displacementM > displacementAccSumM
         val cand0 = when {
             vehicleHeld -> MovementState.VEHICLE
             speed != null && speed >= vThr -> MovementState.VEHICLE
@@ -361,7 +366,7 @@ class MovementStateMachine(
             speed != null && impliedVehicleOk -> MovementState.VEHICLE
             // Fresh GPS speed below the walking threshold = not moving over ground;
             // the accelerometer cannot veto it (micro-vibrations of a still phone).
-            speed != null -> MovementState.STOPPED
+            speed != null -> if (stepsWalk) MovementState.WALKING else MovementState.STOPPED
             // F11: no fresh speed (network fix, GPS lost): the speed between good fixes is upgrade evidence.
             impliedVehicleOk -> MovementState.VEHICLE
             implied != null && implied >= walkingSpeedMps -> MovementState.WALKING

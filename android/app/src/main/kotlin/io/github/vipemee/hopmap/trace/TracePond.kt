@@ -39,11 +39,10 @@ object TracePond {
         val t0: Long, val t1: Long, val gapBefore: Boolean, val activity: String?,
     )
 
-    /** The point's movement word (stored `movement`: walking, vehicle, stopped) as an activity of the U3 palette; null = no activity. */
+    /** The point's movement word (stored `movement`: walking, vehicle, stopped) or the mode of its trip (OF-A7) as an activity of the U3 palette; null = no activity. */
     fun activityOfMovement(m: String?): String? = when (m) {
         "walking" -> "walk"
-        "vehicle" -> "vehicle"
-        else -> null
+        else -> m?.takeIf { it in ActivityStyle.pickerModes }
     }
 
     /**

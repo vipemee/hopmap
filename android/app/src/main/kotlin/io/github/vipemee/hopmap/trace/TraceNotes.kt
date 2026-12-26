@@ -24,7 +24,4 @@ object TraceNotes {
 
     /** The gap reason code of a point, or null. */
     fun gapReason(props: JSONObject?): String? = props?.optString("gap_reason", "")?.takeIf { it.isNotEmpty() }
-
-    /** The string resource name of a gap reason (English text lives in strings.xml). */
-    fun gapReasonKey(code: String): String = "gap_reason_$code"
 }

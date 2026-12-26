@@ -134,12 +134,24 @@ object DaySegmenter {
             }
             return out
         }
+        // OF-A3: an interval that covered ground at a moving pace is not still time, although one of its ends is labelled "stopped".
+        fun movingInterval(i: Int): Boolean {
+            val dt = (fixes[i].t - fixes[i - 1].t) / 1000.0
+            val d = Geo.distanceM(fixes[i - 1].lat, fixes[i - 1].lon, fixes[i].lat, fixes[i].lon)
+            return dt > 0 && dt <= p.stayMinS && d > fixes[i].acc + fixes[i - 1].acc && d / dt * 3.6 >= p.movingMinKmh
+        }
+        fun stillMs(prevB: Int, a: Int, b: Int, nextA: Int): Long {
+            var ms = fixes[nextA].t - fixes[prevB].t
+            if (movingInterval(a)) ms -= fixes[a].t - fixes[prevB].t
+            if (movingInterval(nextA)) ms -= fixes[nextA].t - fixes[b].t
+            return ms
+        }
         repeat(4) {
             // Short stops between two moves are pauses of the trip.
             for (i in 1 until runs.size - 1) {
                 val r = runs[i]
                 if (!r.moving && runs[i - 1].moving && runs[i + 1].moving &&
-                    (fixes[runs[i + 1].a].t - fixes[runs[i - 1].b].t) / 1000 < p.stayMinS
+                    stillMs(runs[i - 1].b, r.a, r.b, runs[i + 1].a) / 1000 < p.stayMinS
                 ) r.moving = true
             }
             runs = mergeAdjacent(runs)
@@ -161,7 +173,15 @@ object DaySegmenter {
             emitTrips(fixes, gapReason, state, r.a, r.b, p, out, leadCut = r.cutBefore, tailCut = runs.getOrNull(runs.indexOf(r) + 1)?.cutBefore == true)
         }
         out.sortBy { it.start }
-        return mergeAcrossNoise(out, p)
+        return withNeighbours(mergeAcrossNoise(out, p), p)
+    }
+
+    /** OF-A4: a trip the speed alone cannot tell takes the mode of the ride it is part of, see [ActivityGuess.nextToVehicle]. */
+    private fun withNeighbours(list: List<Seg>, p: DayParams): List<Seg> {
+        val trips = list.filterIsInstance<Seg.TripSeg>().map { it.trip }
+        val stays = list.filterIsInstance<Seg.StaySeg>().map { Stay(it.start, it.end, 0, it.gaps) }
+        val byId = ActivityGuess.nextToVehicle(trips, stays, p.stayMinS * 1000).associateBy { it.id }
+        return list.map { if (it is Seg.TripSeg) Seg.TripSeg(byId[it.trip.id] ?: it.trip) else it }
     }
 
     /**

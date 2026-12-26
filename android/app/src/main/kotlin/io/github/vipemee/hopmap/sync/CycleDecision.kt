@@ -25,6 +25,10 @@ object CycleDecision {
     fun graceFor(plannedMs: Long, factor: Float, minMs: Long, fixedMs: Long): Long =
         if (plannedMs <= 0L || factor <= 0f) fixedMs else (plannedMs * factor).toLong().coerceAtLeast(minMs).coerceAtMost(fixedMs.coerceAtLeast(minMs))
 
+    /** OF-A1: the service is alive and its cycle is due (or a second away): the alarm wakes it instead of leaving it asleep. */
+    fun wakeService(serviceRunning: Boolean, fixDueBeforeMs: Long, nowMs: Long): Boolean =
+        serviceRunning && fixDueBeforeMs > 0L && nowMs >= fixDueBeforeMs - 1_000L
+
     fun decide(serviceRunning: Boolean, paced: Boolean, fixDueBeforeMs: Long, nowMs: Long, graceMs: Long): Action {
         if (serviceRunning) {
             return if (fixDueBeforeMs <= 0L || nowMs - fixDueBeforeMs < graceMs) Action.LEAVE_TO_SERVICE else Action.RUN_SERVICE_OVERDUE

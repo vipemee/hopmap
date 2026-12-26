@@ -37,6 +37,8 @@ object TraceGeometry {
         val arcVertexBudget: Int = 40_000,
         /** UI-A3b-8B: the screen opens on the last movement: this long before the last moving pad (Advanced setting). */
         val openWindowMs: Long = 3 * 3_600_000L,
+        /** OF-A7: the effective activity at a time (the trip's mode, or "stopped"); null = unknown, the point's own movement word is used. */
+        val activityAt: ((Long) -> String?)? = null,
     )
 
     class Result(
@@ -258,7 +260,11 @@ object TraceGeometry {
     /** Same, from the stored JSON text of the features (no JSON parse; events are skipped). */
     fun compute(data: TraceData, p: Params): Result? {
         val pts = arrayOfNulls<P>(data.rows.size)
-        java.util.stream.IntStream.range(0, pts.size).parallel().forEach { i -> pts[i] = TraceFields.position(data.rows[i], i) }
+        java.util.stream.IntStream.range(0, pts.size).parallel().forEach { i -> 
+            val q = TraceFields.position(data.rows[i], i)
+            val act = if (q == null || q.t <= 0L) null else p.activityAt?.invoke(q.t)
+            pts[i] = if (q == null || act == null) q else P(q.lat, q.lon, q.acc, q.t, q.until, q.row, act)
+        }
         return compute(pts.filterNotNull(), p)
     }
 

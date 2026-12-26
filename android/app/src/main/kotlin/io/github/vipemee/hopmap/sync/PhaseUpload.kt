@@ -57,6 +57,12 @@ object PhaseUpload {
         m
     } catch (e: Exception) { emptyMap() }
 
+    /** OF-C10: the places the owner removed in the day view, so the labels of the desktop copy say the same as the phone. */
+    private fun removedStays(context: Context): List<LongRange> = try {
+        SecureStore.daysStore(context).loadDays().mapNotNull { runCatching { io.github.vipemee.hopmap.days.DaySummary.fromJson(JSONObject(it.json)) }.getOrNull() }
+            .flatMap { d -> d.stays.filter { it.removed }.map { it.start..it.end } }
+    } catch (e: Exception) { emptyList() }
+
     private fun cursorOf(context: Context): PhaseLabeler.Cursor? {
         val s = SecureStore.loadPhaseCursor(context) ?: return null
         val p = s.split('|')
@@ -73,7 +79,7 @@ object PhaseUpload {
         if (!SecureStore.loadPhasesUploadEnabled(context)) return null
         val parsed = parse(filtered)
         if (parsed.fixes.isEmpty()) return Meta(0L, tzOffsetMin())
-        val fresh = PhaseLabeler.label(parsed.fixes, SecureStore.loadDayParams(context), parkingTripStarts(context), userModes(context))
+        val fresh = PhaseLabeler.label(parsed.fixes, SecureStore.loadDayParams(context), parkingTripStarts(context), userModes(context), removedStays = removedStays(context))
         val relabel = SecureStore.loadPhasesRelabelRequested(context)
         val out = BaseLabels.compute(parsed.fixes, fresh, DayLabelStore.fromJson(SecureStore.loadPhaseLabelStore(context)), relabel)
         val byTs = HashMap<String, Label>()
@@ -94,7 +100,7 @@ object PhaseUpload {
         if (!SecureStore.loadPhasesUploadEnabled(context)) return null
         val parsed = parse(ctx)
         if (parsed.fixes.isEmpty()) return Meta(0L, tzOffsetMin())
-        val r = PhaseLabeler.label(parsed.fixes, SecureStore.loadDayParams(context), parkingTripStarts(context), userModes(context), cursorOf(context))
+        val r = PhaseLabeler.label(parsed.fixes, SecureStore.loadDayParams(context), parkingTripStarts(context), userModes(context), cursorOf(context), removedStays(context))
         val byTs = HashMap<String, Label>()
         for (i in parsed.features.indices) byTs[tsOf(parsed.features[i])] = r.labels[i]
         LabelCodec.stamp(delta) { f -> byTs[tsOf(f)] }

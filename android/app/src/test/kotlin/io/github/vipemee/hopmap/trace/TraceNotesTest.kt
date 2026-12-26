@@ -27,9 +27,8 @@ class TraceNotesTest {
         assertNull(TraceNotes.stay(null, 600_000L))
     }
 
-    @Test fun theGapReasonIsReadBackAndNamed() {
+    @Test fun theGapReasonIsReadBack() {
         assertEquals("timer_late", TraceNotes.gapReason(props("2026-01-01T22:30:03.000Z", reason = "timer_late")))
         assertNull(TraceNotes.gapReason(props("2026-01-01T22:30:03.000Z")))
-        assertEquals("gap_reason_alarm_late", TraceNotes.gapReasonKey("alarm_late"))
     }
 }

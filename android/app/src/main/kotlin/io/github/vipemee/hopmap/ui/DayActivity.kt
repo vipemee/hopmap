@@ -42,7 +42,8 @@ import java.time.ZoneId
 /**
  * D3-2, screens 2 and 3 of docs/DAYS-UX.md: the timeline of one day (stays and trips; a silent period is not drawn, OD-3), previous and
  * next day by buttons or swipe, a tap on a row shows that part on the map, a tap on a trip opens its card
- * (show on map, export GPX). Long press on a stay: give the place a name (kept on this phone only).
+ * (show on map, export GPX). The pencil of a place names it (kept on this
+ * phone only, used again at every later visit); the cross removes a place between two trips of the same activity, which become one.
  */
 class DayActivity : AppCompatActivity() {
 
@@ -145,7 +146,7 @@ class DayActivity : AppCompatActivity() {
         title = DayText.dayTitle(d.date, LocalDate.now())
         // The day before is only used for the stay that carries over midnight (a day without summary: none).
         val before = days.firstOrNull { it.date == LocalDate.parse(d.date).minusDays(1).toString() }
-        val tl = DayTimeline.rows(d, before, zone, names)
+        val tl = DayTimeline.rows(d, before, zone, names, DaysRepository.mergeTolMs(this))
         if (tl.isEmpty()) rows.addView(note(getString(R.string.day_nothing)))
         for (r in tl) rows.addView(rowView(r))
         d.steps?.takeIf { it > 0 }?.let { rows.addView(note(DayText.steps(it))) }
@@ -188,10 +189,32 @@ class DayActivity : AppCompatActivity() {
         }
         if (r.kind == TimelineRow.Kind.STAY && r.place != null) {
             line.setOnLongClickListener { renamePlace(r.place); true }
+            line.addView(iconButton(R.drawable.ic_edit, getString(R.string.place_rename_action, r.left)) { renamePlace(r.place) })
         }
+        r.removable?.let { s -> line.addView(iconButton(R.drawable.ic_close, getString(R.string.place_remove_action, r.left)) { removePlace(s, true) }) }
         return line
     }
 
+
+    private fun iconButton(icon: Int, what: String, tap: () -> Unit) = android.widget.ImageButton(this).apply {
+        setImageResource(icon); contentDescription = what
+        imageTintList = android.content.res.ColorStateList.valueOf(attrColor(com.google.android.material.R.attr.colorOnSurfaceVariant))
+        setBackgroundResource(selectableBackground())
+        layoutParams = LinearLayout.LayoutParams(dp(44), dp(48))
+        setOnClickListener { tap() }
+    }
+
+    /** OF-C10: the place goes and the two trips around it are one, or it comes back ([removed] false). The stored day keeps both. */
+    private fun removePlace(s: io.github.vipemee.hopmap.days.Stay, removed: Boolean) {
+        val d = current() ?: return
+        uiScope.launch {
+            val n = withContext(Dispatchers.IO) { DaysRepository.setStayRemoved(this@DayActivity, store, d.date, s.start, removed) } ?: return@launch
+            days = days.map { if (it.date == n.date) n else it }
+            show()
+            if (removed) com.google.android.material.snackbar.Snackbar.make(rows, R.string.place_removed, com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
+                .setAction(R.string.place_removed_undo) { removePlace(s, false) }.show()
+        }
+    }
 
     private fun showOnMap(fromMs: Long, toMs: Long, label: String) {
         startActivity(
@@ -238,6 +261,11 @@ class DayActivity : AppCompatActivity() {
         numbers.setOnClickListener { detail = !detail; numbers.text = if (detail) DayText.tripSpeeds(t) else DayText.tripNumbers(t) }
         box.addView(numbers)
         if (t.parts > 1) box.addView(TextView(this).apply { text = getString(R.string.trip_merged, t.parts); textSize = 14f; alpha = 0.7f; setPadding(0, 0, 0, dp(8)) })
+        // OF-C10: a removed place can always be brought back from the trip that covers it.
+        for (s in current()?.hiddenStays.orEmpty()) if (s.start > t.start && s.end < t.end) box.addView(Button(this).apply {
+            text = getString(R.string.place_restore, names[s.place] ?: "Place ${s.place}", DayText.time(s.start, zone) + " - " + DayText.time(s.end, zone))
+            setOnClickListener { sheet.dismiss(); removePlace(s, false) }
+        })
         val mapBtn = Button(this).apply { text = getString(R.string.trip_show_map); setOnClickListener { sheet.dismiss(); showOnMap(t.start, t.end, DayText.tripLabel(t)) } }
         val gpxBtn = Button(this).apply { text = getString(R.string.trip_export_gpx); setOnClickListener { sheet.dismiss(); exportGpx(listOf(t), null) } }
         val backBtn = Button(this).apply {

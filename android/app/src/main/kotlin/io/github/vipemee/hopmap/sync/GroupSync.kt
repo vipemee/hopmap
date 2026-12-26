@@ -207,6 +207,8 @@ class GroupSync(
             // U7-3: the look this phone wants and when it joined (optional properties, ignored by old apps and readers).
             p.put(io.github.vipemee.hopmap.ui.StyleAssignment.PROP_STYLE, SecureStore.loadOwnStyle(context))
             p.put(io.github.vipemee.hopmap.ui.StyleAssignment.PROP_JOINED, SecureStore.loadGroupJoinedAt(context, session.groupId))
+            // OF-B6: the username, only when the owner typed one (optional property, ignored by old apps).
+            GroupUsername.stamp(p, SecureStore.loadOwnUsername(context))
             o.toString()
         } catch (e: Exception) {
             geojson

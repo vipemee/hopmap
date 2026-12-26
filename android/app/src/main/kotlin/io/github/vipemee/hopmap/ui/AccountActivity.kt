@@ -29,6 +29,8 @@ class AccountActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "AccountActivity"
+        /** OF-D1: opened from the guided tour: come back to it after the sign-in instead of opening the map. */
+        const val EXTRA_STAY = "stay_after_login"
         private const val DEFAULT_SERVER = "https://murena.io"
     }
 
@@ -65,7 +67,8 @@ class AccountActivity : AppCompatActivity() {
                     }
                     // Fresh login, no group yet: go to the map and start solo recording.
                     // (Re-opening this screen later must NOT bounce back to the map.)
-                    if (SecureStore.loadGroupSession(this) == null) {
+                    if (intent.getBooleanExtra(EXTRA_STAY, false)) finish()
+                    else if (SecureStore.loadGroupSession(this) == null) {
                         openMap(autoStartSolo = true)
                     }
                 }

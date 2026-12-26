@@ -1,98 +1,81 @@
 package io.github.vipemee.hopmap.location
 
-import java.util.concurrent.ThreadLocalRandom
-
 /**
- * Automatic adaptive send interval (ADR 10): the delay before the next cycle is drawn at
- * random within the range of the current movement state (see [MovementStateMachine]):
- * vehicle / walking / stopped presets are user settings (default 15–30 s, 1–2 min, 5–15 min).
+ * How often a position is taken (ADR 10, simplified by the owner's request OF-B1/B2 of 2026-12-26): ONE target delay per
+ * movement state (see [MovementStateMachine]), no range and no random draw. Two ready-made modes, [Mode.ACCURATE] and
+ * [Mode.ECO], set the three targets at once; any other combination (Advanced settings) is [Mode.CUSTOM].
  */
 object AdaptiveInterval {
 
-    const val VEHICLE_MIN_MS = 15_000L
-    const val VEHICLE_MAX_MS = 30_000L
-    const val WALKING_MIN_MS = 1 * 60_000L
-    const val WALKING_MAX_MS = 2 * 60_000L
-    const val STOPPED_MIN_MS = 5 * 60_000L
-    const val STOPPED_MAX_MS = 15 * 60_000L
-
-    /** Selectable frequency presets (label resource + min/max delay). */
-    val PRESETS: List<Triple<Int, Long, Long>> = listOf(
-        Triple(io.github.vipemee.hopmap.R.string.interval_preset_15_30s, 15_000L, 30_000L),
-        Triple(io.github.vipemee.hopmap.R.string.interval_preset_30_60s, 30_000L, 60_000L),
-        Triple(io.github.vipemee.hopmap.R.string.interval_preset_1_2min, 60_000L, 120_000L),
-        Triple(io.github.vipemee.hopmap.R.string.interval_preset_2_5min, 120_000L, 300_000L),
-        Triple(io.github.vipemee.hopmap.R.string.interval_preset_5_15min, 300_000L, 900_000L),
-        Triple(io.github.vipemee.hopmap.R.string.interval_preset_15_30min, 900_000L, 1_800_000L),
-        // OD-1: a fixed 5 minutes (appended last so the stored indices of the other presets stay valid).
-        Triple(io.github.vipemee.hopmap.R.string.interval_preset_5min, 300_000L, 300_000L),
-    )
-
-    /** OD-1 (owner decision 2026-12-13): while still, the phone checks every 5 minutes (preset index into [PRESETS]). */
-    const val DEFAULT_HEARTBEAT_IDX = 6
-    /** Until 2026-12-13 the default was preset 5 (15-30 min). A stored value is an explicit choice of the owner and is kept. */
-    const val OLD_DEFAULT_HEARTBEAT_IDX = 5
-    /** OD-1: status renewal while still, default 5 minutes (was 30). */
-    const val DEFAULT_STATUS_HEARTBEAT_MS = 5 * 60_000L
-    const val OLD_DEFAULT_STATUS_HEARTBEAT_MS = 30 * 60_000L
-
-    /** The heartbeat range for a preset index (out-of-range values are clamped). */
-    fun heartbeatRange(idx: Int): Pair<Long, Long> = PRESETS[idx.coerceIn(PRESETS.indices)].let { it.second to it.third }
-
-    /** Per-condition ranges, chosen by the user in Settings (indices into [PRESETS]). */
-    data class Ranges(val vehicleIdx: Int, val walkingIdx: Int, val stoppedIdx: Int) {
-        fun vehicle() = PRESETS[vehicleIdx.coerceIn(PRESETS.indices)]
-        fun walking() = PRESETS[walkingIdx.coerceIn(PRESETS.indices)]
-        fun stopped() = PRESETS[stoppedIdx.coerceIn(PRESETS.indices)]
+    /** The target delays (ms), settings of the user. */
+    data class Targets(val vehicleMs: Long, val walkingMs: Long, val stoppedMs: Long) {
+        fun of(state: MovementState): Long = when (state) {
+            MovementState.VEHICLE -> vehicleMs
+            MovementState.WALKING -> walkingMs
+            MovementState.STOPPED -> stoppedMs
+        }
     }
 
-    val DEFAULT_RANGES = Ranges(vehicleIdx = 0, walkingIdx = 2, stoppedIdx = 4)
+    enum class Mode { ACCURATE, ECO, CUSTOM }
+
+    val ACCURATE = Targets(vehicleMs = 15_000L, walkingMs = 60_000L, stoppedMs = 15 * 60_000L)
+    val ECO = Targets(vehicleMs = 2 * 60_000L, walkingMs = 5 * 60_000L, stoppedMs = 60 * 60_000L)
+
+    /** Shortest and longest target accepted from the settings screen. */
+    const val MIN_MS = 5_000L
+    const val MAX_MS = 6 * 3_600_000L
+
+    fun modeOf(t: Targets): Mode = when (t) { ACCURATE -> Mode.ACCURATE; ECO -> Mode.ECO; else -> Mode.CUSTOM }
+
+    /** OD-1: status renewal while still, default 5 minutes. */
+    const val DEFAULT_STATUS_HEARTBEAT_MS = 5 * 60_000L
 
     /**
-     * Next delay before the next cycle, drawn at random within the movement state's range.
-     * The state (STOPPED / WALKING / VEHICLE) comes from the [MovementStateMachine], which
-     * combines GPS speed and the accelerometer with asymmetric hysteresis.
+     * The ranges (min, max in ms) that could be chosen until beta37, in the order of the stored index. Kept only to carry an
+     * old choice over ([fromOldPresets], [middleOf]); nothing new is stored as an index.
      */
-    fun next(
-        state: MovementState,
-        ranges: Ranges = DEFAULT_RANGES,
-    ): Long {
-        val r = ThreadLocalRandom.current()
-        val range = when (state) {
-            MovementState.VEHICLE -> ranges.vehicle()
-            MovementState.WALKING -> ranges.walking()
-            MovementState.STOPPED -> ranges.stopped()
-        }
-        return r.nextLong(range.second, range.third + 1)
-    }
+    val OLD_PRESETS: List<Pair<Long, Long>> = listOf(
+        15_000L to 30_000L, 30_000L to 60_000L, 60_000L to 120_000L, 120_000L to 300_000L,
+        300_000L to 900_000L, 900_000L to 1_800_000L, 300_000L to 300_000L,
+    )
+    const val OLD_DEFAULT_VEHICLE = 0
+    const val OLD_DEFAULT_WALKING = 2
+    const val OLD_DEFAULT_STOPPED = 4
+
+    /** The middle of an old range: the same average pace as before. */
+    fun middleOf(idx: Int): Long = OLD_PRESETS[idx.coerceIn(OLD_PRESETS.indices)].let { (it.first + it.second) / 2 }
+
+    /**
+     * The targets of an install that has no targets yet. A state left on its old default takes the Accurate value; a range the
+     * user had picked keeps its average pace (so the choice is not lost: the screen then says "Custom").
+     */
+    fun fromOldPresets(vehicleIdx: Int, walkingIdx: Int, stoppedIdx: Int): Targets = Targets(
+        vehicleMs = if (vehicleIdx == OLD_DEFAULT_VEHICLE) ACCURATE.vehicleMs else middleOf(vehicleIdx),
+        walkingMs = if (walkingIdx == OLD_DEFAULT_WALKING) ACCURATE.walkingMs else middleOf(walkingIdx),
+        stoppedMs = if (stoppedIdx == OLD_DEFAULT_STOPPED) ACCURATE.stoppedMs else middleOf(stoppedIdx),
+    )
+
+    /** Delay before the next cycle. */
+    fun next(state: MovementState, targets: Targets = ACCURATE): Long = targets.of(state)
 
     /**
      * A2-2: the state whose interval schedules the next cycle. While an UPGRADE is pending
      * (candidate faster than the confirmed state, e.g. a trip starting), the next fix comes at
      * the candidate's pace, so the move is confirmed within a minute or two instead of after a
-     * whole stopped interval (5–15 min). A pending downgrade keeps the current, faster pace.
+     * whole stopped interval. A pending downgrade keeps the current, faster pace.
      */
     fun effectiveState(state: MovementState, candidate: MovementState?): MovementState =
         if (candidate != null && candidate.ordinal > state.ordinal) candidate else state
 
-    /** Runtime variant: presets read from the user settings (AGENTS.md rule), candidate-aware. */
-    fun next(
-        context: android.content.Context,
-        state: MovementState,
-        ranges: Ranges = DEFAULT_RANGES,
-    ): Long {
+    /** Runtime variant: targets read from the user settings (AGENTS.md rule), candidate-aware. */
+    fun next(context: android.content.Context, state: MovementState, targets: Targets): Long {
         val candidate = io.github.vipemee.hopmap.auth.SecureStore.loadMovementCandidate(context)?.let { MovementState.fromLabel(it) }
-        return NextCycle.capFor(context, state, next(effectiveState(state, candidate), ranges)) // F6/F7: a seen displacement or a coarse cycle asks for an earlier look
+        return NextCycle.capFor(context, state, next(effectiveState(state, candidate), targets)) // F6/F7: a seen displacement or a coarse cycle asks for an earlier look
     }
 
     /**
-     * Next delay before a stopped-motion HEARTBEAT: re-publish the shared position's
-     * datetime without taking a GPS fix (cheap network-only PUT). Drawn at random within
-     * the user-chosen preset range (separate setting from the GPS fix interval, so the
-     * shared position can be refreshed much more often than a costly GPS fix).
+     * Next delay before a stopped HEARTBEAT: the shared position's datetime is re-published without a GPS fix. Only used when
+     * the batched upload is switched off (Debug); it follows the ONE sharing delay (OF-B3).
      */
-    fun heartbeatNext(context: android.content.Context): Long {
-        val r = heartbeatRange(io.github.vipemee.hopmap.auth.SecureStore.loadStoppedHeartbeatIdx(context))
-        return ThreadLocalRandom.current().nextLong(r.first, r.second + 1)
-    }
+    fun heartbeatNext(context: android.content.Context): Long = io.github.vipemee.hopmap.auth.SecureStore.loadFixedUploadIntervalMs(context)
 }

@@ -113,6 +113,22 @@ class StatsActivity : AppCompatActivity() {
         if (s.stepsMeanPerDay != null && s.stepsBestDay != null) {
             list.addView(plainRow("Steps", DayText.statsSteps(s.stepsMeanPerDay, s.stepsBestDay)))
         }
+        // OF-C4: the trace of the period on the map ("All" is the whole trace that the Journal's Trace card used to open).
+        list.addView(MaterialButton(this).apply {
+            setText(R.string.stats_show_trace); minHeight = dp(48)
+            setOnClickListener { showTrace(requested) }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(16), dp(16), dp(16), dp(16)) })
+    }
+
+    private fun showTrace(days: Int?) {
+        val i = android.content.Intent(this, MapActivity::class.java).putExtra(MapActivity.EXTRA_FROM_STATS, true)
+        if (days == null) i.putExtra(MapActivity.EXTRA_SHOW_TRACE, true) else {
+            val zone = java.time.ZoneId.systemDefault()
+            val today = LocalDate.now()
+            i.putExtra(MapActivity.EXTRA_FROM_MS, today.minusDays(days - 1L).atStartOfDay(zone).toInstant().toEpochMilli())
+                .putExtra(MapActivity.EXTRA_TO_MS, today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1)
+        }
+        startActivity(i)
     }
 
     private fun note(text: String) = TextView(this).apply {
@@ -143,7 +159,7 @@ class StatsActivity : AppCompatActivity() {
         val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         line.addView(TextView(this).apply { text = DayText.statsLabel(m); textSize = 17f; setTypeface(typeface, if (DayText.statsBold(m)) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL) /* UI-A2 */; ActivityDots.mark(this, m.mode) },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        line.addView(TextView(this).apply { text = DayText.statsTotals(m, s.atLeast); textSize = 15f; gravity = Gravity.END },
+        line.addView(TextView(this).apply { text = DayText.statsTotals(m); textSize = 15f; gravity = Gravity.END },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         box.addView(line)
         // One plain bar: the share of the moving time (a comparison at a glance, no axis, no number).

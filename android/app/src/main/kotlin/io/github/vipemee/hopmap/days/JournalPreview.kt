@@ -4,19 +4,11 @@ import java.time.LocalDate
 
 /**
  * U1: the one live line of each Journal card, computed from the day summaries only (no trace read, no network).
- * Pure so that the wording and the sums are unit tested. Figures are real; "at least" is not repeated here because a card
- * is a hint, the Days screen carries the exact wording.
+ * Pure so that the wording and the sums are unit tested. Figures are real.
  */
 object JournalPreview {
 
     private fun real(d: DaySummary) = !(d.totals.distanceM < 10L && d.totals.movingS < 60L)
-
-    /** Trace card: distance of today and yesterday. */
-    fun trace(days: List<DaySummary>, today: LocalDate): String {
-        val keys = setOf(today.toString(), today.minusDays(1).toString())
-        val m = days.filter { it.date in keys && real(it) }.sumOf { it.totals.distanceM }
-        return if (m <= 0L) "Today and yesterday: no trip yet" else "Today and yesterday: " + DayText.distanceApprox(m)
-    }
 
     /** Days card: today's distance and steps. */
     fun days(days: List<DaySummary>, today: LocalDate): String {
