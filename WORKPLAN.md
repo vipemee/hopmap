@@ -14,6 +14,16 @@ How findings were verified:
 
 ---
 
+# PRIORITY 0 - Ride back not recorded after a short stop (beta39 field bug, 2026-12-26, branch after-trip-watch)
+
+Cause (owner's export, no positions copied): the fast downgrade ended the trip after under 2 minutes of standstill, the next check was 900 s away and significant motion never fired on the ride back. Owner decision: do both AT1 and AT2.
+
+- [x] AT1. After-trip watch: after walking/vehicle -> stopped, check every 90 s for 20 minutes (settings); alarm path (SyncScheduler) too; bounded cost when there is no fix; movement seen by a check goes through the probation; Eco: never faster than the mode's vehicle target. Done in 0.1.0-beta39-dev1 (branch after-trip-watch): build and unit tests OK; not run on a device (AT3).
+- [x] AT2. Also arm the wake-up motion-detect sensor while stopped, behind the TriggerGate cooldown; nothing changes on a phone without it; log which sensor woke the app. Done in 0.1.0-beta39-dev1 (branch after-trip-watch): build and unit tests OK; not run on a device (AT3).
+- [ ] AT3. Owner device test on a beta (checklist.md section 0).
+
+---
+
 > **ORDER OF WORK (owner decision, 2026-12-20, via the manager):** 1. BF1, BF2, BF3 (section BF, end of file) in that order. 2. U9 (trace camera does not move on a new point). 3. CR backlog (CR-B14, CR-B15, CR-I3, CR-I4, then the rest). The phases contract (PH-1 to PH-4) unblocks the viewer clean-up: write it after BF. Deploy hold still applies (dev builds only).
 
 # PRIORITY 0 — Field feedback from 3 days of beta use (2026-12-11)

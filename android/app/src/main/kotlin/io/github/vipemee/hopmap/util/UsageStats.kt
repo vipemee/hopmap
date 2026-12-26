@@ -27,6 +27,8 @@ class UsageStats(
     private var thinnedOut = 0 // F4-3: vehicle points dropped by the thinning
     private var motionAccepted = 0 // B3-1: significant-motion triggers that advanced a cycle
     private var motionSuppressed = 0 // B3-1: triggers inside the cooldown (no cycle pulled forward)
+    private var detectAccepted = 0 // AT2: of motionAccepted, those of the motion-detect sensor
+    private var detectSuppressed = 0
     private var motionRetries = 0 // BF2: quick retries after a motion-triggered cycle with no acceptable fix
     private var coarseFixes = 0 // B3-3: cycles whose best fix was coarser than the maximum accuracy
     private var wastedGnssMs = 0L // B3-3: GPS-on time of those cycles
@@ -87,9 +89,10 @@ class UsageStats(
     }
 
     /** B3-1: a significant-motion trigger, [accepted] = it may advance a cycle. */
-    @Synchronized fun motionTrigger(accepted: Boolean) {
+    @Synchronized fun motionTrigger(accepted: Boolean, motionDetect: Boolean = false) {
         maybeFlush()
         if (accepted) motionAccepted++ else motionSuppressed++
+        if (motionDetect) { if (accepted) detectAccepted++ else detectSuppressed++ } // AT2: the share of the totals above
     }
 
     /** BF2: a retry cycle was scheduled after a motion-triggered cycle without an acceptable fix. */
@@ -257,6 +260,7 @@ class UsageStats(
             put("rawCoarseNotStored", rawCoarseNotStored)
             put("vehiclePointsThinned", thinnedOut)
             put("motionTriggers", motionAccepted); put("motionSuppressed", motionSuppressed)
+            put("motionDetectTriggers", detectAccepted); put("motionDetectSuppressed", detectSuppressed)
             put("motionRetries", motionRetries)
             put("coarseFixCycles", coarseFixes); put("wastedGnssSeconds", wastedGnssMs / 1000)
             put("slotsBackedOff", backedOffSlots)

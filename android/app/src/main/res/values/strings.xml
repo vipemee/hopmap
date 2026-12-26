@@ -120,6 +120,11 @@
     <string name="set_mv_walk_evidence">Walking needs evidence: steps or a GPS speed from an accurate fix; the accelerometer alone and the speed of a non-GPS fix do not count (1 = on, 0 = off)</string>
     <string name="set_mv_lock_retry">Wait before the one retry of an upload answered "locked" (HTTP 423) (s)</string>
     <string name="set_service_wake_wait">At the due time the alarm wakes the recording loop and waits for its answer (s; 0 = older rule, the two values below)</string>
+    <string name="set_after_trip_min">After a trip, keep checking often for (minutes, 0 = off)</string>
+    <string name="set_after_trip_interval">Time between checks after a trip (s; never faster than the vehicle delay)</string>
+    <string name="set_after_trip_coarse_checks">After a trip: slow down after this many checks without a fix (0 = never)</string>
+    <string name="set_after_trip_coarse_interval">After a trip: time between checks without a fix (s)</string>
+    <string name="set_motion_detect_wake">While stopped, also wake on the motion-detect sensor, if the phone has one (1 = yes, 0 = no; applies from the next check)</string>
     <string name="set_stopped_exact_idle">Exact alarm while stopped, without alarm icon, when Android allows it (1 = yes, 0 = no)</string>
     <string name="set_motion_follow_max">Quick checks after a movement trigger that found the phone still in place (0 = none)</string>
     <string name="set_motion_follow_s">Time between these quick checks (s)</string>

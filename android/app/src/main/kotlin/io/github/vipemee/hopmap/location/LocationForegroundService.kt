@@ -167,7 +167,8 @@ class LocationForegroundService : Service() {
         var currentGroupId: String? = null
         var sync: GroupSync? = null
         var solo: SoloSync? = null
-        var motionWoken = false // BF2: the previous wait ended on a significant-motion trigger
+        var wokenBy: MotionWakeGate.Source? = null // BF2: the previous wait ended on a wake-up sensor (which one)
+        motionWatcher?.setStopped(MovementState.fromLabel(SecureStore.loadMovementClass(this)) == MovementState.STOPPED) // AT2
         var retryPending = false // BF2: this cycle is a quick retry after a motion cycle with no acceptable fix
         var retriesDone = 0
         var followUpPending = false // OF-A5: this cycle is a quick check after a motion trigger that found the phone still in place
@@ -194,9 +195,11 @@ class LocationForegroundService : Service() {
             }
             val cycleStartTs = System.currentTimeMillis()
             cycles.cycleBegins()
-            val thisWoken = motionWoken
+            val thisWoken = wokenBy != null
+            // AT2: motion detect also fires when the phone is only picked up: no series of long GPS retries for it.
+            val thisWokenMoved = wokenBy == MotionWakeGate.Source.SIGNIFICANT_MOTION
             val thisRetry = retryPending
-            motionWoken = false
+            wokenBy = null
             retryPending = false
             val thisFollowUp = followUpPending
             followUpPending = false
@@ -507,7 +510,7 @@ class LocationForegroundService : Service() {
             io.github.vipemee.hopmap.sync.StatusPublisher.answerIfWatched(this) // F6: the watch answer, then re-arm
             val normalInterval = io.github.vipemee.hopmap.sync.WatchMode.capInterval(this, AdaptiveInterval.next(this, machine.state, SecureStore.loadIntervalTargets(this)).let { if (noFixNow) maxOf(it, SecureStore.loadNoFixIntervalMs(this)) else it })
             // BF2: a motion-triggered cycle (or its retry) with no acceptable fix is retried soon, up to a cap, instead of sleeping the stopped interval.
-            val retryDecision = MotionRetryPolicy.decide(thisWoken, thisRetry, accepted, retriesDone, SecureStore.loadMotionRetryMax(this), SecureStore.loadMotionRetryDelayMs(this), normalInterval)
+            val retryDecision = MotionRetryPolicy.decide(thisWokenMoved, thisRetry, accepted, retriesDone, SecureStore.loadMotionRetryMax(this), SecureStore.loadMotionRetryDelayMs(this), normalInterval)
             retryPending = retryDecision.retry
             retriesDone = retryDecision.retriesDone
             // OF-A5: the trigger came before the ride: look again soon a few times instead of one whole stopped interval later.
@@ -527,6 +530,8 @@ class LocationForegroundService : Service() {
             LogFile.log(TAG, "next cycle in ${interval / 1000} s (state=${machine.state.label})")
             io.github.vipemee.hopmap.sync.CycleNotes.noteQuiet(this, machine.state)
             cycles.cycleEnds()
+            motionWatcher?.setStopped(MovementState.fromLabel(SecureStore.loadMovementClass(this)) == MovementState.STOPPED) // AT2: armed only while stopped (the stored state: a failed cycle has no machine)
+            motionWatcher?.releaseWake()
             // Sleep until the next cycle OR until the significant-motion trigger fires:
             // when movement starts, the next point is taken immediately instead of waiting
             // for the full (possibly "stopped") interval.
@@ -534,17 +539,20 @@ class LocationForegroundService : Service() {
             // in deep sleep, so it can last far longer than asked. The sync alarm (wall clock, wakes
             // the phone) now runs the cycle when this loop is overdue and stores the next due time:
             // after each wait the loop re-reads that time and waits for the rest instead of cycling again.
-            var wokeOnMotion = false // waits in slices against the STORED due time (the alarm or a watch lease may change it)
-            while (!wokeOnMotion && coroutineContext.isActive) {
+            var trigger: MotionWakeGate.Source? = null // waits in slices against the STORED due time (the alarm or a watch lease may change it)
+            while (trigger == null && coroutineContext.isActive) {
                 val remaining = SecureStore.loadNextFixDueTs(this) - System.currentTimeMillis()
                 if (remaining <= 1_000L) break
                 val slice = minOf(remaining, SecureStore.loadServiceSliceMs(this))
-                wokeOnMotion = waitForWake(slice)
+                trigger = waitForWake(slice)
             }
-            if (wokeOnMotion) {
-                motionWoken = true
-                SecureStore.logEvent(this, "significant_motion", "state=${machine.state.label}")
-                SecureStore.saveOwnTraceEvent(this, "significant_motion", "state=${machine.state.label}", SecureStore.loadUserRetentionDays(this))
+            if (trigger != null) {
+                wokenBy = trigger
+                motionWatcher?.holdWake()
+                // The event keeps its name (the desktop viewer knows it); the detail says which sensor woke the app.
+                val detail = "state=${machine.state.label} sensor=${trigger.id}"
+                SecureStore.logEvent(this, "significant_motion", detail)
+                SecureStore.saveOwnTraceEvent(this, "significant_motion", detail, SecureStore.loadUserRetentionDays(this))
                 // Debounce: the one-shot sensor can fire repeatedly; a trigger right after a
                 // cycle must not start another full GPS+network cycle immediately.
                 val minMotion = SecureStore.loadMotionCycleMinIntervalMs(this)
@@ -557,14 +565,14 @@ class LocationForegroundService : Service() {
         }
     }
 
-    /** Waits [ms], or less when the motion trigger fires (true) or the sync alarm wakes the loop (false: the caller looks at the due time again). */
-    private suspend fun waitForWake(ms: Long): Boolean = kotlinx.coroutines.withTimeoutOrNull(ms) {
+    /** Waits [ms], or less when a wake-up sensor fires (returned) or the sync alarm wakes the loop (null: the caller looks at the due time again). */
+    private suspend fun waitForWake(ms: Long): MotionWakeGate.Source? = kotlinx.coroutines.withTimeoutOrNull(ms) {
         val motion = motionWatcher?.triggers
-        kotlinx.coroutines.selects.select<Boolean> {
-            if (motion != null) motion.onReceive { true }
-            cycles.wake.onReceive { false }
+        kotlinx.coroutines.selects.select<MotionWakeGate.Source?> {
+            if (motion != null) motion.onReceive { it }
+            cycles.wake.onReceive { null }
         }
-    } ?: false
+    }
 
     /** MV4: feeds the no-GPS tracker with this cycle's outcome, persists it, writes the events, and stamps the recovery gap reason. */
     private fun noteFixOutcome(usable: Boolean, minCycles: Int = SecureStore.loadNoFixCycles(this)): NoGpsFix.Step {

@@ -70,7 +70,9 @@ object AdaptiveInterval {
     /** Runtime variant: targets read from the user settings (AGENTS.md rule), candidate-aware. */
     fun next(context: android.content.Context, state: MovementState, targets: Targets): Long {
         val candidate = io.github.vipemee.hopmap.auth.SecureStore.loadMovementCandidate(context)?.let { MovementState.fromLabel(it) }
-        return NextCycle.capFor(context, state, next(effectiveState(state, candidate), targets)) // F6/F7: a seen displacement or a coarse cycle asks for an earlier look
+        val effective = effectiveState(state, candidate)
+        val planned = NextCycle.capFor(context, state, next(effective, targets)) // F6/F7: a seen displacement or a coarse cycle asks for an earlier look
+        return AfterTripWatch.capFor(context, effective, planned, targets.vehicleMs) // AT1
     }
 
     /**

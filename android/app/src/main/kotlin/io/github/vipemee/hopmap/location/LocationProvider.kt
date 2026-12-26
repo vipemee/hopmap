@@ -156,7 +156,8 @@ object LocationProvider {
         val maxWaitMs = if (longWait) timeoutS * 1000L else SecureStore.loadLocationMaxWaitMs(context)
         // A2-1: a speed is required to qualify only when the device is moving — a stationary
         // phone has no meaningful speed/bearing and used to keep the GPS on for the full window.
-        val requireSpeed = MovementState.fromLabel(SecureStore.loadMovementClass(context)) != MovementState.STOPPED
+        // AT1: during the after-trip watch a speedless fix must not end the wait, it could not show that the ride goes on.
+        val requireSpeed = MovementState.fromLabel(SecureStore.loadMovementClass(context)) != MovementState.STOPPED || AfterTripWatch.active(context)
         // MV12: the wait grows from 5 s to 10 s while 8 or more satellites are used and the state is not stopped (experiment, setting).
         val extP = SecureStore.loadFixWaitExtParams(context)
         val probeRef = java.util.concurrent.atomic.AtomicReference<GnssProbe?>(null)

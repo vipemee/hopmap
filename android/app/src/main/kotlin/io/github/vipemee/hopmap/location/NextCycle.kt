@@ -31,6 +31,7 @@ object NextCycle {
         val s = io.github.vipemee.hopmap.auth.SecureStore
         s.saveCoarseRetry(context, retryAfter(s.loadCoarseRetry(context), coarse))
         s.saveDisplacementSeen(context, dispSeen)
+        AfterTripWatch.noteCheck(context, coarse) // AT1: indoors, the watch slows down
     }
 
     fun capFor(context: android.content.Context, state: MovementState, plannedMs: Long): Long {

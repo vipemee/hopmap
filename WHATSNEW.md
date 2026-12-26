@@ -2,6 +2,15 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## Unreleased (0.1.0-beta39-dev1, vs 0.1.0-beta39)
+
+### Fixes
+- The way back after a short stop is no longer lost: after a walk or a ride ends, the phone checks every 90 s for 20 minutes before going back to the normal stopped delay (every 2 minutes in Eco). Indoors, without a fix, it slows to every 3 minutes. During those 20 minutes Android's alarm icon stays visible.
+
+### Improvements
+- While stopped, the phone's motion-detect sensor (when there is one) can now also start a check, at most once per 3 minutes. The log says which sensor woke the app.
+- Advanced settings: the duration and pace of the checks after a trip, and a switch for the motion-detect sensor.
+
 ## 0.1.0-beta39 (vs 0.1.0-beta38), pre-release
 
 ### The map shows the whole trip, place or period (OF-C3; dev1)

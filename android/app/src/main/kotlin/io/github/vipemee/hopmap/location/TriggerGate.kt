@@ -21,6 +21,9 @@ class TriggerGate(private val cooldownMs: () -> Long) {
         } else { pending = true; Verdict.SUPPRESS }
     }
 
+    /** A cycle was started by something else at [nowMs]: the cooldown runs from now and nothing waits. */
+    @Synchronized fun mark(nowMs: Long) { lastAcceptedAt = nowMs; pending = false }
+
     /** Time at which a suppressed trigger must be delivered, or null when none waits. */
     @Synchronized fun pendingDueAt(): Long? = if (pending) lastAcceptedAt + cooldownMs() else null
 

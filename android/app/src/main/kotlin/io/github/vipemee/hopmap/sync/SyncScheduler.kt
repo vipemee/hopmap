@@ -367,6 +367,47 @@ class SyncReceiver : BroadcastReceiver() {
                 satsUsed = io.github.vipemee.hopmap.location.LocationProvider.satsUsedRecent(),
                 displacementM = dispD?.distM, displacementAccSumM = dispD?.accSumM, displacementDtMs = dispD?.dtMs ?: 0L,
             )
+            // AT1: during the after-trip watch the daemon also takes the ONE extra fix a probation asks for (as the foreground
+            // loop does), so a ride seen by one check is confirmed now and not at a later check.
+            if (machine.probationWanted && io.github.vipemee.hopmap.location.AfterTripWatch.active(context)) {
+                try {
+                    val gateP = SecureStore.loadVehicleGate(context)
+                    Thread.sleep(gateP.probationDelayMs)
+                    val loc2 = io.github.vipemee.hopmap.location.LocationProvider.getFreshLocation(context)
+                    if (loc2.time > loc.time) {
+                        val g2 = io.github.vipemee.hopmap.location.LocationProvider.buildGeoJson(loc2)
+                        val d2 = io.github.vipemee.hopmap.location.MovementEvidence.displacement(context, g2)
+                        val ev2 = io.github.vipemee.hopmap.location.MovementEvidence.observe(context, g2)
+                        val steps2 = io.github.vipemee.hopmap.location.StepCounter.sampleDelta(context)
+                        machine.evaluate(
+                            moving = SecureStore.loadLastMoving(context),
+                            speedMps = if (loc2.hasSpeed()) loc2.speed else null,
+                            speedAgeMs = if (loc2.hasSpeed()) (System.currentTimeMillis() - loc2.time).coerceAtLeast(0L) else Long.MAX_VALUE,
+                            nowMs = System.currentTimeMillis(),
+                            vehicleSpeedMps = SecureStore.loadVehicleSpeedMps(context),
+                            walkingSpeedMps = SecureStore.loadWalkingSpeedMps(context),
+                            speedMaxAgeMs = SecureStore.loadSpeedMaxAgeMs(context),
+                            upgradeConfirmMs = SecureStore.loadMovementUpgradeConfirmMs(context),
+                            downgradeAfterMs = SecureStore.loadMovementDowngradeAfterMs(context),
+                            stepsDelta = steps2,
+                            vehicleHoldMs = SecureStore.loadVehicleHoldMs(context),
+                            impliedSpeedMps = ev2.speedMps, impliedPairs = ev2.pairs, gapSpeedMps = ev2.gapSpeedMps,
+                            impliedMinPairs = SecureStore.loadImpliedMinPairs(context),
+                            speedAccM = if (loc2.hasAccuracy()) loc2.accuracy else null,
+                            speedProvider = loc2.provider,
+                            impliedSpanMs = ev2.spanMs,
+                            gate = gateP,
+                            stepsPerS = steps2?.let { it * 1000f / gateP.probationDelayMs.coerceAtLeast(1_000L) },
+                            displacementM = d2?.distM, displacementAccSumM = d2?.accSumM, displacementDtMs = d2?.dtMs ?: 0L,
+                            probation = true,
+                            satsUsed = io.github.vipemee.hopmap.location.LocationProvider.satsUsedRecent(),
+                        )
+                        LogFile.log(TAG, "daemon probation: result ${machine.lastDecision?.describe()}")
+                    }
+                } catch (e: Exception) {
+                    LogFile.log(TAG, "daemon probation: no extra fix (${LogFile.brief(e)})")
+                }
+            }
             // MV8: a still phone with no good GPS fix leaves the vehicle state now (same rule as the foreground loop).
             val gateD = SecureStore.loadVehicleGate(context)
             val goodGpsD = io.github.vipemee.hopmap.location.StillStop.goodGps(loc.provider, if (loc.hasAccuracy()) loc.accuracy else null, gateD.maxAccM) ||
@@ -561,6 +602,7 @@ object SyncScheduler {
             state, SecureStore.loadUseAlarmClock(context),
             stoppedExact = SecureStore.loadStoppedAlarmClock(context),
             watched = WatchMode.active(context, now),
+            afterTrip = io.github.vipemee.hopmap.location.AfterTripWatch.active(context, now),
             exactIdleAllowed = io.github.vipemee.hopmap.auth.MvSettings.flag(context, io.github.vipemee.hopmap.auth.MvSettings.STOPPED_EXACT_IDLE) &&
                 (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()),
         )

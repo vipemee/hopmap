@@ -23,10 +23,11 @@ object AlarmPolicy {
     /**
      * [stoppedExact] (F5-5, Advanced setting, default off): also use the exact alarm while stopped, the
      * cheapest fix if Doze or the standby bucket delay the inexact one too much. [watched] (F6): while
-     * someone is watching, fixes come every 15 to 30 s, so the exact alarm is needed like in a vehicle.
+     * someone is watching, fixes come every 15 to 30 s, so the exact alarm is needed like in a vehicle. [afterTrip] (AT1):
+     * same during the after-trip watch, because Doze spaces the while-idle alarms by minutes and only setAlarmClock is not held back.
      */
-    fun decide(state: MovementState, useAlarmClockSetting: Boolean, stoppedExact: Boolean = false, watched: Boolean = false, exactIdleAllowed: Boolean = false): Plan {
-        val exactNeeded = state != MovementState.STOPPED || stoppedExact || watched
+    fun decide(state: MovementState, useAlarmClockSetting: Boolean, stoppedExact: Boolean = false, watched: Boolean = false, exactIdleAllowed: Boolean = false, afterTrip: Boolean = false): Plan {
+        val exactNeeded = state != MovementState.STOPPED || stoppedExact || watched || afterTrip
         val clock = useAlarmClockSetting && exactNeeded
         return Plan(alarmClock = clock, whileIdle = true, exactIdle = !clock && exactIdleAllowed)
     }

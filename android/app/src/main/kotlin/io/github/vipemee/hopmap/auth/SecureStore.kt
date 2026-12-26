@@ -728,6 +728,15 @@ object SecureStore {
     /** When the movement state last became "stopped" (0 = not stopped); written by [saveMovementClass]. */
     fun loadStillSinceMs(context: Context): Long = getLongPref(context, "still_since_ms", 0L)
 
+    /** AT1: the after-trip watch (end time, checks in a row without a usable fix). */
+    fun loadAfterTrip(context: Context) = io.github.vipemee.hopmap.location.AfterTripWatch.State(
+        getLongPref(context, "after_trip_until_ts", 0L), getLongPref(context, "after_trip_coarse", 0L).toInt(),
+    )
+    fun saveAfterTrip(context: Context, s: io.github.vipemee.hopmap.location.AfterTripWatch.State) {
+        putLongPref(context, "after_trip_until_ts", s.untilMs)
+        putLongPref(context, "after_trip_coarse", s.coarse.toLong())
+    }
+
     /** F9-1: when the solo (account) part of a slot last uploaded, and when the retention purge last ran. */
     fun loadLastSoloUploadTs(context: Context): Long = getLongPref(context, "last_solo_upload_ts", 0L)
     fun saveLastSoloUploadTs(context: Context, ts: Long) = putLongPref(context, "last_solo_upload_ts", ts)
@@ -1715,6 +1724,7 @@ object SecureStore {
                 else -> System.currentTimeMillis()
             }
             if (newStill != stillSince) prefs(context).edit().putLong("still_since_ms", newStill).apply()
+            io.github.vipemee.hopmap.location.AfterTripWatch.noteStateChange(context, previous, state) // AT1
             prefs(context).edit()
                 .putString(KEY_MOVEMENT_CLASS, state)
                 .putString(KEY_MOVEMENT_CANDIDATE, candidate ?: "")

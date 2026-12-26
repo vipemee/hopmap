@@ -136,7 +136,16 @@ object MvSettings {
     // OF-A6: two positions closer in time than this are one
     val NEAR_DUP_S = S("near_duplicate_s", 2f, R.string.set_near_duplicate)
 
+    // AT1: after a trip, keep checking for a while
+    val AFTER_TRIP_MIN = S("after_trip_min", 20f, R.string.set_after_trip_min)
+    val AFTER_TRIP_S = S("after_trip_interval_s", 90f, R.string.set_after_trip_interval)
+    val AFTER_TRIP_COARSE_CHECKS = S("after_trip_coarse_checks", 3f, R.string.set_after_trip_coarse_checks)
+    val AFTER_TRIP_COARSE_S = S("after_trip_coarse_interval_s", 180f, R.string.set_after_trip_coarse_interval)
+    // AT2: the wake-up motion-detect sensor, armed while stopped
+    val MOTION_DETECT = S("motion_detect_wake", 1f, R.string.set_motion_detect_wake)
+
     val ALL: List<S> = listOf(
+        AFTER_TRIP_MIN, AFTER_TRIP_S, AFTER_TRIP_COARSE_CHECKS, AFTER_TRIP_COARSE_S, MOTION_DETECT,
         SERVICE_WAKE_S, STOPPED_EXACT_IDLE, FOLLOW_MAX, FOLLOW_S, WALK_STEPS, NEAR_DUP_S,
         MAX_GPS_SPEED, MAX_GPS_SPEED_ACC, PROBATION, PROBATION_ACC, PROBATION_DELAY, BIKE_SPEED, BIKE_MAX_STEPS,
         FAR_ACC, FAR_SPEED, FAR_FACTOR, GNSS_FAST_SPEED, GNSS_STATION_GRACE,
