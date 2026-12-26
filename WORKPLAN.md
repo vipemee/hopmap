@@ -20,7 +20,7 @@ Cause (owner's export, no positions copied): the fast downgrade ended the trip a
 
 - [x] AT1. After-trip watch: after walking/vehicle -> stopped, check every 90 s for 20 minutes (settings); alarm path (SyncScheduler) too; bounded cost when there is no fix; movement seen by a check goes through the probation; Eco: never faster than the mode's vehicle target. Done in 0.1.0-beta39-dev1 (branch after-trip-watch): build and unit tests OK; not run on a device (AT3).
 - [x] AT2. Also arm the wake-up motion-detect sensor while stopped, behind the TriggerGate cooldown; nothing changes on a phone without it; log which sensor woke the app. Done in 0.1.0-beta39-dev1 (branch after-trip-watch): build and unit tests OK; not run on a device (AT3).
-- [ ] AT3. Owner device test on a beta (checklist.md section 0).
+- [ ] AT3. Owner device test on 0.1.0-beta40 (versionCode 39; released 2026-12-26 without a code review, owner decision; checklist.md section 0, at1 to at5).
 
 ---
 

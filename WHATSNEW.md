@@ -2,7 +2,7 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
-## Unreleased (0.1.0-beta39-dev1, vs 0.1.0-beta39)
+## 0.1.0-beta40 (vs 0.1.0-beta39), pre-release
 
 ### Fixes
 - The way back after a short stop is no longer lost: after a walk or a ride ends, the phone checks every 90 s for 20 minutes before going back to the normal stopped delay (every 2 minutes in Eco). Indoors, without a fix, it slows to every 3 minutes. During those 20 minutes Android's alarm icon stays visible.
