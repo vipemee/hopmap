@@ -71,37 +71,6 @@ object TracePond {
         return out
     }
 
-    /**
-     * UI-A3b-8B (owner 2026-12-18): the pads My trace opens on = the LAST HOURS OF MOVEMENT. The last moving pad (not a stay) and
-     * every pad up to [windowMs] before it, plus what follows it (the final stay, however long). A trace that ends with a stay of
-     * several days thus opens on the walk or the drive that led there, not on one lone pad. Without any moving pad: the last pad.
-     * Empty when there is no pad.
-     */
-    fun lastMovementRange(pads: List<Pad>, windowMs: Long): IntRange {
-        if (pads.isEmpty()) return IntRange.EMPTY
-        val last = pads.size - 1
-        val move = (last downTo 0).firstOrNull { !pads[it].stay } ?: return last..last
-        val from = pads[move].t1 - max(0L, windowMs)
-        var k = move
-        while (k > 0 && pads[k - 1].t1 >= from) k--
-        return k..last
-    }
-
-    /**
-     * Camera frame (centre lat, centre lon, half height, half width in degrees) of pads [r], never narrower than [minWidthM]
-     * (the trace minimum width setting); null for an empty range.
-     */
-    fun frame(pads: List<Pad>, r: IntRange, minWidthM: Double): DoubleArray? {
-        if (r.isEmpty()) return null
-        var minLat = Double.MAX_VALUE; var maxLat = -Double.MAX_VALUE
-        var minLon = Double.MAX_VALUE; var maxLon = -Double.MAX_VALUE
-        for (k in r) { val p = pads[k]; minLat = min(minLat, p.lat); maxLat = max(maxLat, p.lat); minLon = min(minLon, p.lon); maxLon = max(maxLon, p.lon) }
-        val cLat = (minLat + maxLat) / 2
-        val cLon = (minLon + maxLon) / 2
-        val span = minWidthM / 111_320.0
-        return doubleArrayOf(cLat, cLon, max((maxLat - minLat) / 2, span / 2), max((maxLon - minLon) / 2, span / 2 / cos(Math.toRadians(cLat)).coerceAtLeast(0.01)))
-    }
-
     /** For each point index, the index of its pad (every point belongs to exactly one pad). */
     fun padOfPoint(nPts: Int, pads: List<Pad>): IntArray {
         val out = IntArray(nPts) { -1 }

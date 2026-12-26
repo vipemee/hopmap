@@ -184,7 +184,7 @@ class DayActivity : AppCompatActivity() {
         line.setOnClickListener {
             when (r.kind) {
                 TimelineRow.Kind.TRIP -> r.trip?.let { tripCard(it) }
-                TimelineRow.Kind.STAY -> showOnMap(r.fromMs, r.toMs, r.left)
+                TimelineRow.Kind.STAY -> showOnMap(r.fromMs, r.toMs, r.left, r.place)
             }
         }
         if (r.kind == TimelineRow.Kind.STAY && r.place != null) {
@@ -216,12 +216,16 @@ class DayActivity : AppCompatActivity() {
         }
     }
 
-    private fun showOnMap(fromMs: Long, toMs: Long, label: String) {
-        startActivity(
-            Intent(this, MapActivity::class.java)
-                .putExtra(MapActivity.EXTRA_FROM_MS, fromMs).putExtra(MapActivity.EXTRA_TO_MS, toMs)
-                .putExtra(MapActivity.EXTRA_LABEL, label),
-        )
+    private fun showOnMap(fromMs: Long, toMs: Long, label: String, place: Int? = null) {
+        val i = Intent(this, MapActivity::class.java)
+            .putExtra(MapActivity.EXTRA_FROM_MS, fromMs).putExtra(MapActivity.EXTRA_TO_MS, toMs)
+            .putExtra(MapActivity.EXTRA_LABEL, label)
+        if (place == null) { startActivity(i); return }
+        uiScope.launch {
+            withContext(Dispatchers.IO) { runCatching { DaysRepository.placeCentre(store, place) }.getOrNull() }
+                ?.let { i.putExtra(MapActivity.EXTRA_PLACE_LAT, it[0]).putExtra(MapActivity.EXTRA_PLACE_LON, it[1]) }
+            startActivity(i)
+        }
     }
 
     private fun renamePlace(id: Int) {

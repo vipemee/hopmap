@@ -1449,6 +1449,9 @@ State on 2026-12-26 (released as 0.1.0-beta38): the code of every item is writte
 - [ ] OF-C1. Journal > Days: the current day is selected under the calendar at opening.
 - [ ] OF-C2. Remove every "at least ...".
 - [ ] OF-C3. A tap on a place or a move section: the map zooms to the whole section or the place.
+  - Still wrong in beta38 (owner, 2026-12-26). Cause found by reading the path from the tap to the camera: when the screen opened in trace mode, the last known own position was drawn first and `drawPoints` fitted the camera to IT, which used up the one fit of U9 (`traceFramed`); the trace loaded a few milliseconds later and was not fitted any more. The beta38 re-framing sat behind the same flag and never ran.
+  - Fix (beta38-dev1): `TraceCamera` is the only gate for camera moves (a live position never moves the map nor uses up the fit in trace mode, and is no longer drawn over a trace); `TraceFit` computes one camera after the panel is laid out; Stats > All shows the whole trace instead of the last hours of movement (setting `trace_open_hours` removed); a place without a point of its own in the period is centred on its stored position. `CameraPolicy` (U9) is replaced by `TraceCamera`.
+  - Log lines "camera: ..." (request, moved or refused, zoom, at rest) are in the exported backup. NOT ticked: waits for the owner's check on the beta phone.
 - [ ] OF-C4. Journal > Trace card removed; Stats shows the trace of each period (All, Month, Week).
 - [ ] OF-C5. The trace button only shows while a trace opened from Stats or Days is displayed; a tap goes back there.
 - [ ] OF-C6. Card of an icon: no point number, no motion type, no tap hint, no "stayed here"; the username replaces the icon name.

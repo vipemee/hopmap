@@ -2,6 +2,13 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## 0.1.0-beta39 (vs 0.1.0-beta38), pre-release
+
+### The map shows the whole trip, place or period (OF-C3; dev1)
+- A tap on a place or a trip in a day, or "Show the trace" in Stats, now shows all of it, clear of the buttons and the panel. Before, the map went to your present position instead. It then stays where it is until you move it: a new position does not move it any more.
+- Stats > All shows the whole trace, no longer only the last hours of movement (the setting for those hours is gone).
+- Technical: the log says why the camera moved and with which zoom, without any position.
+
 ## 0.1.0-beta38 (vs 0.1.0-beta37), pre-release
 
 ### Simpler settings (OF-B; dev1)

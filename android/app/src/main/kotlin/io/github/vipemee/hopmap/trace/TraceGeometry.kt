@@ -36,7 +36,6 @@ object TraceGeometry {
         /** UI-A3b: most vertices of all the hop arcs together (the samples per arc shrink on long traces, down to a straight hop). */
         val arcVertexBudget: Int = 40_000,
         /** UI-A3b-8B: the screen opens on the last movement: this long before the last moving pad (Advanced setting). */
-        val openWindowMs: Long = 3 * 3_600_000L,
         /** OF-A7: the effective activity at a time (the trip's mode, or "stopped"); null = unknown, the point's own movement word is used. */
         val activityAt: ((Long) -> String?)? = null,
     )
@@ -71,8 +70,6 @@ object TraceGeometry {
         val padRow: IntArray = IntArray(0),
         /** For each TraceData row, the index of its pad (-1 for an event or a row past the end). */
         val padOfRow: IntArray = IntArray(0),
-        /** UI-A3b-8B: camera frame of the last movement (centre lat, centre lon, half height, half width), null without pads. */
-        val openFrame: DoubleArray? = null,
     )
 
     /** Positions of a GeoJSON feature array in order; events (null geometry) are skipped. */
@@ -343,7 +340,6 @@ object TraceGeometry {
         return Result(
             seg.toString(), linesJson(simpleRuns), linesJson(detailRuns), cLat, cLon, latHalf, lonHalf, first.lat, first.lon,
             pts.size, simpleRuns.sumOf { it.size }, segCells.size, gapsOut, staysOut, padsOut, arcsOut, pads, padRow, padOfRow,
-            TracePond.frame(pads, TracePond.lastMovementRange(pads, p.openWindowMs), p.minWidthM),
         )
     }
 }

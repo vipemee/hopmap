@@ -170,7 +170,6 @@
     <string name="set_trace_hop_ms">Trace screen: duration of the hop from one pad to the next (ms, 0 = jump at once)</string>
     <string name="set_trace_side_pct">Trace screen: a tap in this share of the map width on the left or right hops back or forth (%, 50 = the whole map, 33 = thirds)</string>
     <string name="set_hist_read_on_open">My trace: also download the server history (hist/) when it opens (1 = yes; 0 = no, the default: this phone cannot decrypt its own uploaded points, the local trace has them)</string>
-    <string name="set_trace_open_hours">My trace opens on the last movement: the hours before the last move it shows (h)</string>
     <string name="set_mv_gnss_gps_only">The continuous GPS in a vehicle asks for the GPS provider only, not the fused one (1 = on, 0 = old behaviour)</string>
     <string name="set_mv_nofix_interval">Time between cycles while there is no GPS signal (s)</string>
     <string name="set_parking_median">Parking: drive median speed at least (km/h, 0 = off)</string>

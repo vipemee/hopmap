@@ -31,6 +31,11 @@ object DaysRepository {
     fun placeNames(store: TraceStore): Map<Int, String> =
         store.loadPlaces().mapNotNull { p -> runCatching { JSONObject(p.json).optString("name", "").takeIf { it.isNotEmpty() }?.let { p.id to it } }.getOrNull() }.toMap()
 
+    /** Latitude and longitude of a place, or null. */
+    fun placeCentre(store: TraceStore, id: Int): DoubleArray? = store.loadPlaces().firstOrNull { it.id == id }?.let { p ->
+        runCatching { JSONObject(p.json).let { doubleArrayOf(it.getDouble("lat"), it.getDouble("lon")) } }.getOrNull()
+    }
+
     fun renamePlace(store: TraceStore, id: Int, name: String) {
         val p = store.loadPlaces().firstOrNull { it.id == id } ?: return
         val o = JSONObject(p.json)

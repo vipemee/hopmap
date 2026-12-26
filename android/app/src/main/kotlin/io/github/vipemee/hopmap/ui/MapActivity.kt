@@ -16,6 +16,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.doOnNextLayout
 import androidx.core.view.doOnPreDraw
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -102,6 +103,10 @@ class MapActivity : AppCompatActivity() {
 
         /** OF-C5: true when the trace was asked from Stats, else it comes from a day (only the words of the button change). */
         const val EXTRA_FROM_STATS = "from_stats"
+
+        /** OF-C3: the centre of the place asked for, in case the period holds no point of its own. */
+        const val EXTRA_PLACE_LAT = "place_lat"
+        const val EXTRA_PLACE_LON = "place_lon"
     }
 
     /** D3: when set, the trace mode shows only this time range; the live button clears it. */
@@ -150,8 +155,7 @@ class MapActivity : AppCompatActivity() {
                 text = row.label + (lastSeenLabel(row.ts)?.let { " · $it" } ?: "") + "\n" + row.account
                 setPadding(pad / 2, pad / 2, pad / 2, pad / 2)
                 setOnClickListener {
-                    map?.animateCamera(CameraUpdateFactory.newLatLngZoom(row.ll, 16.0))
-                    userMovedCamera = true
+                    moveMap(TraceCamera.Move.USER_ASKED, "phone tapped", 16.0, CameraUpdateFactory.newLatLngZoom(row.ll, 16.0), animate = true)
                     dialog.dismiss()
                 }
             }
@@ -172,8 +176,9 @@ class MapActivity : AppCompatActivity() {
     }
     private val polygons = mutableListOf<Polygon>()
     private val lines = mutableListOf<Polyline>()
-    /** Auto-follow of the position: disabled as soon as the user pans/zooms the map. */
-    private var userMovedCamera = false
+    /** U9, OF-C3: trace or live mode, and who may move the map. */
+    private val camera = TraceCamera()
+    private val traceMode: Boolean get() = camera.inTrace
 
     /** Last published own position (anchor of auto-follow). */
     private var lastOwnLatLng: LatLng? = null
@@ -194,13 +199,7 @@ class MapActivity : AppCompatActivity() {
 
         binding = ActivityMapBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        if (intent.hasExtra(EXTRA_FROM_MS)) {
-            rangeFromMs = intent.getLongExtra(EXTRA_FROM_MS, 0L)
-            rangeToMs = intent.getLongExtra(EXTRA_TO_MS, 0L)
-            intent.getStringExtra(EXTRA_LABEL)?.let { Toast.makeText(this, it, Toast.LENGTH_SHORT).show() }
-        }
-        if (intent.getBooleanExtra(EXTRA_SHOW_TRACE, false)) pendingTrace = true
-        openedForTrace = rangeFromMs > 0L || pendingTrace
+        readTraceIntent(intent)
 
         // Init the native SDK + create the MapView only AFTER the first frame is drawn:
         // MapLibre's native-lib load reads tens of MB from the APK on the main thread and
@@ -396,33 +395,7 @@ class MapActivity : AppCompatActivity() {
                 drawPoints(JSONArray().put(JSONObject(feature)))
                 val c = JSONObject(feature).getJSONObject("geometry").getJSONArray("coordinates")
                 lastOwnLatLng = LatLng(c.getDouble(1), c.getDouble(0))
-                if (CameraPolicy.decide(traceMode, false, userMovedCamera) == CameraPolicy.Action.FOLLOW) { // U9: never in trace mode
-                    map?.moveCamera(CameraUpdateFactory.newLatLngZoom(lastOwnLatLng!!, 15.0))
-                }
-            }
-        }
-    }
-
-    /** Focus button in live mode: centers the map on the current position and re-enables follow. */
-    private fun focusOnMyPosition() {
-        drawLastKnownOwnPosition()
-        userMovedCamera = false
-        uiScope.launch(Dispatchers.IO) {
-            try {
-                setRefreshing(true)
-                val loc = io.github.vipemee.hopmap.location.LocationProvider.getFreshLocation(this@MapActivity)
-                val feature = definitiveForDisplay(io.github.vipemee.hopmap.location.LocationProvider.buildGeoJson(loc))
-                    ?: return@launch
-                withContext(Dispatchers.Main) {
-                    val c = JSONObject(feature).getJSONObject("geometry").getJSONArray("coordinates")
-                    lastOwnLatLng = LatLng(c.getDouble(1), c.getDouble(0))
-                    map?.moveCamera(CameraUpdateFactory.newLatLngZoom(lastOwnLatLng!!, 16.0))
-                    if (!traceMode) drawPoints(JSONArray().put(JSONObject(feature)))
-                }
-            } catch (e: Exception) {
-                LogFile.log(TAG, "focus: ${e.message}")
-            } finally {
-                setRefreshing(false)
+                moveMap(TraceCamera.Move.FOLLOW_OWN, "last known position", 15.0, CameraUpdateFactory.newLatLngZoom(lastOwnLatLng!!, 15.0)) // U9: never in trace mode
             }
         }
     }
@@ -742,15 +715,26 @@ class MapActivity : AppCompatActivity() {
 
     // --- Position sync and display ---
 
-    /** U1: the Journal's Trace card returns to this Map (single top) with the trace layer on. */
+    /** The screen is on top and asked to show another trace. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.getBooleanExtra(EXTRA_SHOW_TRACE, false)) {
-            intent.removeExtra(EXTRA_SHOW_TRACE)
-            openedForTrace = true
-            if (map != null) showTrace() else pendingTrace = true
-        }
+        if (!readTraceIntent(intent)) return
+        if (map?.style?.isFullyLoaded == true) showTrace() else pendingTrace = true
+    }
+
+    /** OF-C3: what to show (a part of the trace, or all of it); false when the intent asks for no trace. */
+    private fun readTraceIntent(intent: Intent): Boolean {
+        val from = intent.getLongExtra(EXTRA_FROM_MS, 0L)
+        if (from <= 0L && !intent.getBooleanExtra(EXTRA_SHOW_TRACE, false)) return false
+        rangeFromMs = from
+        rangeToMs = intent.getLongExtra(EXTRA_TO_MS, 0L)
+        val lat = intent.getDoubleExtra(EXTRA_PLACE_LAT, Double.NaN); val lon = intent.getDoubleExtra(EXTRA_PLACE_LON, Double.NaN)
+        placeBox = if (lat.isNaN() || lon.isNaN()) null else doubleArrayOf(lat, lon, 0.0, 0.0)
+        intent.getStringExtra(EXTRA_LABEL)?.let { Toast.makeText(this, it, Toast.LENGTH_SHORT).show() }
+        pendingTrace = true
+        openedForTrace = true
+        return true
     }
 
     private var pendingTrace = false
@@ -1100,7 +1084,6 @@ class MapActivity : AppCompatActivity() {
 
     // --- Personal trace (account private folder): heatmap + timeline ---
 
-    private var traceMode = false
     /** Cached sharing state (loaded on IO in onCreate) so the UI thread never reads SecureStore. */
     private var sharingActive = false
     private var traceData: io.github.vipemee.hopmap.trace.TraceData = io.github.vipemee.hopmap.trace.TraceData.EMPTY
@@ -1154,8 +1137,7 @@ class MapActivity : AppCompatActivity() {
         if (binding.llCarCard.visibility == android.view.View.VISIBLE) { hideCarCard(); return }
         val m = map ?: return
         val ll = LatLng(r.lat, r.lon)
-        userMovedCamera = true
-        m.animateCamera(CameraUpdateFactory.newLatLngZoom(ll, 16.0))
+        moveMap(TraceCamera.Move.USER_ASKED, "car", 16.0, CameraUpdateFactory.newLatLngZoom(ll, 16.0), animate = true)
         carMarker?.let { m.removeMarker(it) }
         carMarker = m.addMarker(MarkerOptions().position(ll).title(getString(R.string.parking_button)))
         uiScope.launch {
@@ -1204,68 +1186,17 @@ class MapActivity : AppCompatActivity() {
         polygons.clear()
         lines.clear()
         clearHeatmapLayers()
-        map?.style?.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>("hop-arcs-src")
-            ?.setGeoJson("""{"type":"FeatureCollection","features":[]}""")
-    }
-
-    /**
-     * Pond trace: dashed arcs bulging north between consecutive points, like the viewer's
-     * `hopArc` (quadratic curve, bulge = 0.28 x the hop length), as one dashed line layer.
-     */
-    private fun drawHopArcs(pts: List<LatLng>) {
-        val style = map?.style ?: return
-        val coords = org.json.JSONArray()
-        for (i in 0 until pts.size - 1) {
-            val a = pts[i]; val b = pts[i + 1]
-            val k = Math.cos(Math.toRadians((a.latitude + b.latitude) / 2)).let { if (it == 0.0) 1.0 else it }
-            val dx = (b.longitude - a.longitude) * k
-            val dy = b.latitude - a.latitude
-            val len = Math.hypot(dx, dy)
-            val arc = org.json.JSONArray()
-            if (len == 0.0) {
-                arc.put(org.json.JSONArray().put(a.longitude).put(a.latitude))
-                arc.put(org.json.JSONArray().put(b.longitude).put(b.latitude))
-            } else {
-                var px = -dy / len; var py = dx / len
-                if (py < 0 || (py == 0.0 && px < 0)) { px = -px; py = -py }
-                val h = 0.28 * len
-                val cLat = (a.latitude + b.latitude) / 2 + py * h
-                val cLon = (a.longitude + b.longitude) / 2 + (px * h) / k
-                val n = 16
-                for (s in 0..n) {
-                    val t = s.toDouble() / n; val u = 1 - t
-                    arc.put(org.json.JSONArray()
-                        .put(u * u * a.longitude + 2 * u * t * cLon + t * t * b.longitude)
-                        .put(u * u * a.latitude + 2 * u * t * cLat + t * t * b.latitude))
-                }
-            }
-            coords.put(arc)
-        }
-        val geo = org.json.JSONObject().put("type", "Feature").put("properties", org.json.JSONObject())
-            .put("geometry", org.json.JSONObject().put("type", "MultiLineString").put("coordinates", coords))
-        val src = style.getSourceAs<org.maplibre.android.style.sources.GeoJsonSource>("hop-arcs-src")
-            ?: org.maplibre.android.style.sources.GeoJsonSource("hop-arcs-src").also { style.addSource(it) }
-        src.setGeoJson(geo.toString())
-        if (style.getLayer("hop-arcs") == null) {
-            style.addLayer(
-                org.maplibre.android.style.layers.LineLayer("hop-arcs", "hop-arcs-src").withProperties(
-                    org.maplibre.android.style.layers.PropertyFactory.lineColor(ContextCompat.getColor(this, R.color.pond_g600)),
-                    org.maplibre.android.style.layers.PropertyFactory.lineWidth(3f),
-                    org.maplibre.android.style.layers.PropertyFactory.lineDasharray(arrayOf(2f, 2f)),
-                    org.maplibre.android.style.layers.PropertyFactory.lineCap(org.maplibre.android.style.layers.Property.LINE_CAP_ROUND),
-                )
-            )
-        }
     }
 
     /** Toggles between the "live positions" view and the "my trace" view (heatmap + timeline). */
     /** "Live position" button: back to live mode, refresh the data and focus on the current position. */
     private fun showLive() {
         hopAnimator?.cancel(); hopAnimator = null
-        traceGeom = null; curPad = -1; popupOpen = false; traceSig = null; traceFramed = false
+        traceGeom = null; curPad = -1; popupOpen = false; traceSig = null
         rangeFromMs = 0L
         rangeToMs = 0L
-        traceMode = false
+        placeBox = null
+        camera.openLive()
         binding.llTracePanel.visibility = android.view.View.GONE
         highlightMarker?.let { map?.removeMarker(it) }
         highlightPolygon?.let { map?.removePolygon(it) }
@@ -1273,16 +1204,18 @@ class MapActivity : AppCompatActivity() {
         highlightPolygon = null
         neighbourMarker?.let { map?.removeMarker(it) }
         neighbourMarker = null
-        userMovedCamera = false
         updateFabUi()
         refreshPositions() // updates the data AND focuses on the current position
     }
 
     /** "My trace" button: switch to trace mode and (re)load the trace. */
     private fun showTrace() {
-        if (traceMode) return // already in trace mode
-        traceSig = null; traceFramed = false // UI-A3b-11: a new opening frames the camera once
-        traceMode = true
+        pendingTrace = false
+        hopAnimator?.cancel(); hopAnimator = null
+        traceSig = null; traceGeom = null; curPad = -1
+        camera.openTrace() // UI-A3b-11: a new opening shows the whole trace once
+        binding.tvEmpty.visibility = android.view.View.GONE
+        LogFile.log(TAG, "camera: trace asked (${if (rangeFromMs > 0L) "period of ${(rangeToMs - rangeFromMs) / 60_000L} min" else "all"}${if (placeBox != null) ", a place" else ""})")
         updateFabUi()
         // Show the locally cached trace immediately — local storage is always the primary
         // store (works without any Murena account); then refresh from the network if any.
@@ -1298,7 +1231,7 @@ class MapActivity : AppCompatActivity() {
                 else SecureStore.loadOwnTraceRows(this@MapActivity),
             ) }
             val tLoaded = System.currentTimeMillis()
-            if (cached.size > 0) redrawTrace(cached, tOpen, tLoaded)
+            if (cached.size > 0 || rangeFromMs > 0L) redrawTrace(cached, tOpen, tLoaded)
             if (bench) return@launch // synthetic data: never merged with or uploaded to the account
             if (rangeFromMs > 0L) return@launch // D3: one part of the local trace, no refresh from the account
             val account = SecureStore.loadAccount(this@MapActivity) ?: return@launch // local-only: cache already shown
@@ -1336,6 +1269,7 @@ class MapActivity : AppCompatActivity() {
         val white = android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
         val dark = android.content.res.ColorStateList.valueOf(activeBg)
         binding.fabTrace.visibility = if (traceMode) android.view.View.VISIBLE else android.view.View.GONE // OF-C5
+        binding.fabPhones.visibility = if (traceMode) android.view.View.GONE else android.view.View.VISIBLE // the phones are not drawn over a trace
         binding.fabFocus.backgroundTintList = android.content.res.ColorStateList.valueOf(if (traceMode) inactiveBg else activeBg)
         binding.fabFocus.imageTintList = if (traceMode) dark else white
         binding.fabTrace.backgroundTintList = android.content.res.ColorStateList.valueOf(if (traceMode) activeBg else inactiveBg)
@@ -1375,6 +1309,10 @@ class MapActivity : AppCompatActivity() {
         val tGeo1 = System.currentTimeMillis()
         withContext(Dispatchers.Main) {
             if (!traceMode) return@withContext
+            placeBox?.let { b -> // a place is never shown narrower than the minimum width of a trace
+                b[2] = minWidthM / 111_320.0 / 2
+                b[3] = b[2] / Math.cos(Math.toRadians(b[0])).coerceAtLeast(0.01)
+            }
             traceData = pts
             traceActs = acts
             val tR0 = System.currentTimeMillis()
@@ -1382,12 +1320,11 @@ class MapActivity : AppCompatActivity() {
             val oldPads = traceGeom?.pads
             val keepT = oldPads?.getOrNull(curPad)?.t0
             val keepNewest = oldPads != null && curPad == oldPads.size - 1
-            val frame = !traceFramed
             renderHeatmap(geom)
             val keepPad = if (geom == null) -1 else io.github.vipemee.hopmap.trace.TraceHop.keepSelection(
                 keepT, keepNewest, LongArray(geom.pads.size) { geom.pads[it].t0 }, LongArray(geom.pads.size) { geom.pads[it].t1 })
             setupTraceTimeline(pts, geom?.padRow?.getOrNull(keepPad) ?: -1)
-            if (frame && geom != null) { traceFramed = true; frameTraceFully(geom) }
+            requestTraceFit()
             val tR1 = System.currentTimeMillis()
             // F4-1: where the time goes (counts and milliseconds only).
             if (tOpen > 0L) {
@@ -1494,62 +1431,69 @@ class MapActivity : AppCompatActivity() {
         padsSrc.setGeoJson(geom.padsJson)
     }
 
-    private var framedAt: org.maplibre.android.camera.CameraPosition? = null
+    /** OF-C3: the place asked for from a day (centre lat, lon, half height, half width), shown when the period holds no point of its own. */
+    private var placeBox: DoubleArray? = null
 
     /**
-     * OF-C3: the camera shows the whole part asked for (a trip, a place, a week, a month). The frame is set at once, again when the info
-     * panel has its real height (it hides a part of the map), and checked when the map is at rest: anything but the user's own gesture
-     * that moved the camera meanwhile is undone.
+     * OF-C3: the ONE way to move the camera. [camera] decides; in trace mode every request is logged (reason and zoom, never a
+     * position), so an exported backup tells what moved the map.
      */
-    private fun frameTraceFully(geom: io.github.vipemee.hopmap.trace.TraceGeometry.Result) {
-        userMovedCamera = false
-        frameTrace(geom)
-        binding.llTracePanel.post { if (traceMode && traceGeom === geom && !userMovedCamera) frameTrace(geom) }
+    private fun moveMap(move: TraceCamera.Move, reason: String, zoom: Double, to: org.maplibre.android.camera.CameraUpdate, animate: Boolean = false): Boolean {
+        val m = map ?: return false
+        val ok = camera.allows(move)
+        if (camera.inTrace) LogFile.log(TAG, "camera: $reason ${if (ok) "moves" else "refused"} zoom=${String.format(Locale.US, "%.1f", zoom)}")
+        if (!ok) return false
+        if (animate) m.animateCamera(to) else m.moveCamera(to)
+        return true
+    }
+
+    /** OF-C3: shows the whole trace of this opening, once, when the panel that covers a part of the map has its real place. */
+    private fun requestTraceFit() {
+        if (!camera.inTrace || !camera.fitPending) return
+        binding.root.doOnPreDraw { fitTrace() }
+        binding.root.invalidate()
+    }
+
+    private fun fitTrace() {
+        val m = map ?: return
+        if (!camera.inTrace || !camera.fitPending) return
+        val g = traceGeom
+        val box = if (g != null) doubleArrayOf(g.cLat, g.cLon, g.latHalf, g.lonHalf) else placeBox ?: return
+        val d = mapView.pixelRatio.toDouble()
+        val top = traceFreeTop(); val bottom = traceFreeBottom()
+        val c = TraceFit.camera(box[0], box[1], box[2], box[3], mapView.width / d, mapView.height / d, top / d, bottom / d, 24.0)
+        if (c == null) {
+            LogFile.log(TAG, "camera: fit waits, the map has no size yet")
+            mapView.doOnNextLayout { requestTraceFit() }
+            return
+        }
+        val to = CameraUpdateFactory.newCameraPosition(org.maplibre.android.camera.CameraPosition.Builder()
+            .target(LatLng(c.lat, c.lon)).zoom(c.zoom).bearing(0.0).tilt(0.0).padding(0.0, 0.0, 0.0, 0.0).build())
+        val what = when { g == null -> "place without points"; rangeFromMs > 0L -> "period"; else -> "all" }
+        if (!moveMap(TraceCamera.Move.FIT_TRACE, "fit $what (points=${traceData.size}, map ${mapView.width}x${mapView.height}, free ${top.toInt()}-${bottom.toInt()})", c.zoom, to)) return
+        camera.fitted()
+        // Only a line in the log: what the camera really shows once the map is at rest. Nothing is moved again.
         mapView.addOnDidBecomeIdleListener(object : org.maplibre.android.maps.MapView.OnDidBecomeIdleListener {
             override fun onDidBecomeIdle() {
                 mapView.removeOnDidBecomeIdleListener(this)
-                val want = framedAt ?: return
-                val now = map?.cameraPosition ?: return
-                if (!traceMode || traceGeom !== geom || userMovedCamera) return
-                val a = want.target ?: return
-                val b = now.target ?: return
-                val metres = io.github.vipemee.hopmap.util.Geo.distanceM(a.latitude, a.longitude, b.latitude, b.longitude)
-                val tol = 40 * (map?.projection?.getMetersPerPixelAtLatitude(a.latitude) ?: 1.0)
-                if (Math.abs(want.zoom - now.zoom) > 0.2 || metres > tol) {
-                    LogFile.log(TAG, "trace frame: the camera had moved (zoom ${now.zoom} instead of ${want.zoom}), framed again")
-                    frameTrace(geom)
-                }
+                if (!camera.inTrace) return
+                val nw = m.projection.toScreenLocation(LatLng(box[0] + box[2], box[1] - box[3]))
+                val se = m.projection.toScreenLocation(LatLng(box[0] - box[2], box[1] + box[3]))
+                val inside = nw.x >= 0f && se.x <= mapView.width && nw.y >= top - 2f && se.y <= bottom + 2f
+                LogFile.log(TAG, "camera: at rest zoom=${String.format(Locale.US, "%.1f", m.cameraPosition.zoom)}, whole trace in the free part: $inside")
             }
         })
     }
 
-    private fun frameTrace(geom: io.github.vipemee.hopmap.trace.TraceGeometry.Result) {
-        val m = map ?: return
-        // UI-A3b-8B (owner 2026-12-18): My trace opens on the LAST HOURS OF MOVEMENT (a final long stay is not the frame); zooming out or the slider reach the whole
-        // period. A part opened from Days or a period of Stats frames the whole of it.
-        val day = if (rangeFromMs <= 0L) geom.openFrame else null
-        val f = day ?: doubleArrayOf(geom.cLat, geom.cLon, geom.latHalf, geom.lonHalf)
-        val b = org.maplibre.android.geometry.LatLngBounds.Builder()
-            .include(LatLng(f[0] - f[2], f[1] - f[3]))
-            .include(LatLng(f[0] + f[2], f[1] + f[3]))
-        try {
-            // UI-A3b-9A: the frame sits in the part of the map above the info panel and its buttons. The zoom comes from the
-            // padded fit; the camera keeps NO padding (the hop code reasons in plain screen pixels), the centre is shifted instead.
-            val dp = resources.displayMetrics.density
-            val freeTop = 56f * dp
-            val freeBottom = traceFreeBottom()
-            val below = (mapView.height - freeBottom).toInt().coerceAtLeast(0)
-            val fit = m.getCameraForLatLngBounds(b.build(), intArrayOf((24 * dp).toInt(), freeTop.toInt(), (24 * dp).toInt(), below + (16 * dp).toInt()))
-            val zoom = fit?.zoom ?: 15.0
-            m.moveCamera(CameraUpdateFactory.newCameraPosition(
-                org.maplibre.android.camera.CameraPosition.Builder().target(LatLng(f[0], f[1])).zoom(zoom).padding(0.0, 0.0, 0.0, 0.0).build()))
-            val h = mapView.height.toFloat()
-            val c = io.github.vipemee.hopmap.trace.TraceHop.centreToReveal(mapView.width / 2f, h / 2f, h, freeTop, freeBottom)
-            m.moveCamera(CameraUpdateFactory.newLatLng(m.projection.fromScreenLocation(android.graphics.PointF(c[0], c[1]))))
-        } catch (e: Exception) {
-            m.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(geom.firstLat, geom.firstLon), 13.0))
+    /** The y (map pixels) below the signs and messages at the top of the map. */
+    private fun traceFreeTop(): Float {
+        val b = IntArray(2); mapView.getLocationOnScreen(b)
+        var y = 56f * resources.displayMetrics.density
+        for (v in listOf<android.view.View>(binding.llStatusIcons, binding.tvStatusLine, binding.tvRecordingOff)) if (v.isShown && v.height > 0) {
+            val a = IntArray(2); v.getLocationOnScreen(a)
+            y = maxOf(y, (a[1] - b[1] + v.height).toFloat())
         }
-        framedAt = m.cameraPosition
+        return y.coerceAtMost(mapView.height * 0.4f)
     }
 
     /** UI-A3b: the trace layers go under the marker annotations (the animal, popups), whatever the order they are added in. */
@@ -1582,7 +1526,6 @@ class MapActivity : AppCompatActivity() {
                 minWidthM = minWidthM.toDouble(),
                 design = SecureStore.loadTraceDesign(this),
                 arcVertexBudget = io.github.vipemee.hopmap.auth.MvSettings.get(this, io.github.vipemee.hopmap.auth.MvSettings.TRACE_ARC_VERTICES).toInt(),
-                openWindowMs = (io.github.vipemee.hopmap.auth.MvSettings.get(this, io.github.vipemee.hopmap.auth.MvSettings.TRACE_OPEN_HOURS) * 3_600_000f).toLong(),
                 activityAt = acts::at,
             ),
         )
@@ -1599,8 +1542,6 @@ class MapActivity : AppCompatActivity() {
     private var popupOpen = false
     /** UI-A3b-11: the stored trace last drawn (size, last row, period): the poll redraws only when it changed. */
     private var traceSig: String? = null
-    /** UI-A3b-11: the camera was framed once for this opening of My trace; later redraws keep the camera. */
-    private var traceFramed = false
 
     /** Moves the animal [dir] pads in time: -1 previous, +1 next (a stay is ONE pad, a gap is hopped across). The buttons, the side taps and TalkBack all call this. */
     private fun hopTrace(dir: Int) {
@@ -1646,8 +1587,8 @@ class MapActivity : AppCompatActivity() {
         // camera keeps no padding, so the animal lands in the middle of the free part above the panel, never at an edge.
         // getMetersPerPixelAtLatitude counts density-independent pixels: divide by the density for screen pixels.
         val c = io.github.vipemee.hopmap.trace.TraceHop.centreForPad(pad.lat, pad.lon, h, freeTop, freeBottom, m.projection.getMetersPerPixelAtLatitude(pad.lat) / d)
-        m.animateCamera(CameraUpdateFactory.newCameraPosition(
-            org.maplibre.android.camera.CameraPosition.Builder().target(LatLng(c[0], c[1])).zoom(m.cameraPosition.zoom).padding(0.0, 0.0, 0.0, 0.0).build()))
+        moveMap(TraceCamera.Move.USER_ASKED, "hop or slider to a hidden pad", m.cameraPosition.zoom, CameraUpdateFactory.newCameraPosition(
+            org.maplibre.android.camera.CameraPosition.Builder().target(LatLng(c[0], c[1])).zoom(m.cameraPosition.zoom).padding(0.0, 0.0, 0.0, 0.0).build()), animate = true)
     }
 
     /** UI-A3b-9A: the y (in map pixels) where the trace panel begins (the panel and the buttons below it hide the map). */
@@ -1765,7 +1706,8 @@ class MapActivity : AppCompatActivity() {
             binding.seekTrace.progress = row
             highlightTracePoint(row)
             val ll = traceData.feature(row)?.optJSONObject("geometry")?.optJSONArray("coordinates")?.let { LatLng(it.getDouble(1), it.getDouble(0)) }
-            if (ll != null) m.animateCamera(CameraUpdateFactory.newLatLngZoom(ll, Math.max(m.cameraPosition.zoom, 15.0)))
+            val z = Math.max(m.cameraPosition.zoom, 15.0)
+            if (ll != null) moveMap(TraceCamera.Move.USER_ASKED, "find a moment", z, CameraUpdateFactory.newLatLngZoom(ll, z), animate = true)
             highlightMarker?.let { m.selectMarker(it) }
             fun clock(ms: Long) = io.github.vipemee.hopmap.days.DayText.time(ms, zone)
             fun dayOf(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
@@ -1972,6 +1914,8 @@ class MapActivity : AppCompatActivity() {
 
     private fun drawPoints(points: JSONArray) {
         lastPoints = points
+        // OF-C3: live positions belong to the live view. Drawn over a trace they removed its layers, and took its one camera fit.
+        if (traceMode) return
         val m = map ?: return
         clearPointLayers()
 
@@ -2105,41 +2049,8 @@ class MapActivity : AppCompatActivity() {
             LogFile.log(TAG, "point display error: ${e.message}")
         }
 
-        // Trace mode: polyline + zoom on the WHOLE trace with margin — unless the user
-        // panned/zoomed manually. If all points are very close, the zoom is capped to keep
-        // at least ~300 m of visible width (otherwise the map would be unreadable).
-        if (traceMode && all.isNotEmpty()) {
-            if (all.size > 1) {
-                drawHopArcs(all)
-            }
-            val minLat = all.minOf { it.latitude }
-            val maxLat = all.maxOf { it.latitude }
-            val minLon = all.minOf { it.longitude }
-            val maxLon = all.maxOf { it.longitude }
-            val cLat = (minLat + maxLat) / 2
-            val cLon = (minLon + maxLon) / 2
-            val minSpanDeg = SecureStore.loadTraceMinWidthM(this).toDouble() / 111320.0
-            val latHalf = maxOf((maxLat - minLat) / 2, minSpanDeg / 2)
-            val lonHalf = maxOf((maxLon - minLon) / 2, minSpanDeg / 2 / Math.cos(Math.toRadians(cLat)).coerceAtLeast(0.01))
-            val b = org.maplibre.android.geometry.LatLngBounds.Builder()
-                .include(org.maplibre.android.geometry.LatLng(cLat - latHalf, cLon - lonHalf))
-                .include(org.maplibre.android.geometry.LatLng(cLat + latHalf, cLon + lonHalf))
-            if (CameraPolicy.decide(true, !traceFramed, userMovedCamera) == CameraPolicy.Action.FIT_TRACE) {
-                traceFramed = true
-                try {
-                    m.moveCamera(CameraUpdateFactory.newLatLngBounds(b.build(), 80))
-                } catch (e: Exception) {
-                    m.moveCamera(CameraUpdateFactory.newLatLngZoom(all.last(), 13.0))
-                }
-            }
-        } else if (CameraPolicy.decide(traceMode, false, userMovedCamera) == CameraPolicy.Action.FOLLOW) {
-            // Auto-follow: on each new position, recenter — unless the user
-            // panned/zoomed the map manually (the focus button re-enables follow).
-            val target = lastOwnLatLng ?: all.firstOrNull()
-            if (target != null) {
-                m.moveCamera(CameraUpdateFactory.newLatLngZoom(target, 15.0))
-            }
-        }
+        // Auto-follow: on each new position, recenter, unless the user moved the map (the focus button re-enables it).
+        (lastOwnLatLng ?: all.firstOrNull())?.let { moveMap(TraceCamera.Move.FOLLOW_OWN, "new position", 15.0, CameraUpdateFactory.newLatLngZoom(it, 15.0)) }
         // A4-12: an empty state on the map, not a Toast popping up at every refresh.
         binding.tvEmpty.visibility = if (all.isEmpty()) android.view.View.VISIBLE else android.view.View.GONE
     }
@@ -2227,7 +2138,7 @@ class MapActivity : AppCompatActivity() {
             m.setOnInfoWindowClickListener { marker -> if (marker == ownMarker && ownStatusBadge) { askDismissWarning(); true } else false } // F2
             m.addOnCameraMoveStartedListener { reason ->
                 if (reason == org.maplibre.android.maps.MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
-                    userMovedCamera = true
+                    if (camera.userGesture() && camera.inTrace) LogFile.log(TAG, "camera: moved by the user, zoom=${String.format(Locale.US, "%.1f", m.cameraPosition.zoom)}")
                 }
             }
             // Reading the style from the APK zip on the main thread caused StrictMode
@@ -2242,8 +2153,8 @@ class MapActivity : AppCompatActivity() {
                 if (styleJson != null) {
                     withContext(Dispatchers.Main) {
                         m.setStyle(Style.Builder().fromJson(styleJson)) {
+                            if (pendingTrace) showTrace() // opened from a day or from Stats: first, so that nothing live gets drawn or moves the map
                             refreshPositions()
-                            if (rangeFromMs > 0L || pendingTrace) { pendingTrace = false; showTrace() } // D3: opened from a Days screen; U1: from the Journal's Trace card
                         }
                     }
                 }
