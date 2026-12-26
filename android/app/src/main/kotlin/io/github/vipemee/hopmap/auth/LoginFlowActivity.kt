@@ -218,21 +218,21 @@ class LoginFlowActivity : AppCompatActivity() {
 
     /** Sign-up mode: starts Login Flow v2 after account creation. */
     private fun startLoginFlowFromSignup() {
-        tvStatus.text = "Preparing secure sign-in…"
+        tvStatus.setText(io.github.vipemee.hopmap.R.string.login_status_preparing)
         scope.launch {
             try {
                 val init = MurenaClient.startLoginFlow(MurenaClient.normalizeServerUrl(serverUrl))
                 pollEndpoint = init.pollEndpoint
                 pollToken = init.pollToken
                 withContext(Dispatchers.Main) {
-                    tvStatus.text = "Sign in to your Murena account, then approve access…"
+                    tvStatus.setText(io.github.vipemee.hopmap.R.string.login_status_signin)
                     webView?.loadUrl(init.loginUrl)
                     startPolling()
                 }
             } catch (e: Exception) {
                 LogFile.log(TAG, "signup -> login flow error: ${LogFile.brief(e)}")
                 withContext(Dispatchers.Main) {
-                    tvStatus.text = "Error: ${LogFile.brief(e)}"
+                    tvStatus.text = getString(io.github.vipemee.hopmap.R.string.error_prefix, LogFile.brief(e))
                 }
             }
         }
@@ -267,7 +267,7 @@ class LoginFlowActivity : AppCompatActivity() {
                 withContext(Dispatchers.Main) {
                     Toast.makeText(
                         this@LoginFlowActivity,
-                        "Sign-in authorized for «${result.loginName}»",
+                        getString(io.github.vipemee.hopmap.R.string.login_authorized, result.loginName),
                         Toast.LENGTH_LONG,
                     ).show()
                     setResult(RESULT_OK)
@@ -277,9 +277,7 @@ class LoginFlowActivity : AppCompatActivity() {
                 withContext(Dispatchers.Main) {
                     Toast.makeText(
                         this@LoginFlowActivity,
-                        "No approval received within 3 minutes. " +
-                            "If Murena shows «Access forbidden — state token does not match», " +
-                            "cancel and restart: the WebView starts from a fresh session.",
+                        getString(io.github.vipemee.hopmap.R.string.login_no_approval),
                         Toast.LENGTH_LONG,
                     ).show()
                     tvStatus.setText(io.github.vipemee.hopmap.R.string.login_status_failed)

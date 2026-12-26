@@ -1,5 +1,7 @@
 package io.github.vipemee.hopmap.pairing
 
+import io.github.vipemee.hopmap.util.Tr
+import io.github.vipemee.hopmap.R
 import android.content.Context
 import android.os.Build
 import io.github.vipemee.hopmap.auth.SecureStore
@@ -61,20 +63,20 @@ object Pairing {
     /** Parses `hopmap-pair:v2?id=<32 hex>&vk=<b64u>&s=<b64u>&exp=<unix s>`; throws on anything else. */
     fun parseQr(raw: String): Qr {
         require(raw.startsWith(QR_PREFIX)) {
-            if (raw.startsWith("hopmap-pair:")) "This desktop app uses an old pairing method: update it"
-            else "Not a HopMap pairing code"
+            if (raw.startsWith("hopmap-pair:")) Tr.s(R.string.pair_old_method)
+            else Tr.s(R.string.pair_not_code)
         }
         val params = raw.removePrefix(QR_PREFIX).split('&').associate {
             val k = it.substringBefore('=')
             k to it.substringAfter('=', "")
         }
         val idHex = params["id"].orEmpty().lowercase()
-        require(Regex("^[0-9a-f]{32}$").matches(idHex)) { "Invalid pairing code (id)" }
-        val vk = b64uDecode(params["vk"]) ?: throw IllegalArgumentException("Invalid pairing code (key)")
-        require(vk.size == 32) { "Invalid pairing code (key)" }
-        val s = b64uDecode(params["s"]) ?: throw IllegalArgumentException("Invalid pairing code (secret)")
-        require(s.size == 16) { "Invalid pairing code (secret)" }
-        val exp = params["exp"]?.toLongOrNull() ?: throw IllegalArgumentException("Invalid pairing code (expiry)")
+        require(Regex("^[0-9a-f]{32}$").matches(idHex)) { Tr.s(R.string.pair_bad_id) }
+        val vk = b64uDecode(params["vk"]) ?: throw IllegalArgumentException(Tr.s(R.string.pair_bad_key))
+        require(vk.size == 32) { Tr.s(R.string.pair_bad_key) }
+        val s = b64uDecode(params["s"]) ?: throw IllegalArgumentException(Tr.s(R.string.pair_bad_secret))
+        require(s.size == 16) { Tr.s(R.string.pair_bad_secret) }
+        val exp = params["exp"]?.toLongOrNull() ?: throw IllegalArgumentException(Tr.s(R.string.pair_bad_expiry))
         return Qr(hexDecode(idHex), idHex, vk, s, exp)
     }
 
@@ -83,8 +85,8 @@ object Pairing {
      * desktop clock that differs from the phone's.
      */
     fun checkExpiry(qr: Qr, nowSec: Long, maxTtlSec: Long, skewSec: Long) {
-        if (nowSec > qr.exp + skewSec) throw IllegalStateException("This pairing code has expired: start again on the computer")
-        if (qr.exp - nowSec > maxTtlSec + skewSec) throw IllegalStateException("This pairing code is valid for too long: refused")
+        if (nowSec > qr.exp + skewSec) throw IllegalStateException(Tr.s(R.string.pair_expired))
+        if (qr.exp - nowSec > maxTtlSec + skewSec) throw IllegalStateException(Tr.s(R.string.pair_too_long))
     }
 
     // ---------------------------------------------------------------- crypto (pure, unit-tested)
@@ -239,14 +241,14 @@ object Pairing {
      */
     @Throws(Exception::class)
     fun start(context: Context, rawQr: String): Pending {
-        if (Build.VERSION.SDK_INT < 33) throw Exception("Pairing needs Android 13 or newer (X25519)")
+        if (Build.VERSION.SDK_INT < 33) throw Exception(Tr.s(R.string.pair_needs_android13))
         val qr = parseQr(rawQr)
         checkExpiry(
             qr, System.currentTimeMillis() / 1000,
             SecureStore.loadPairingMaxTtlSec(context), SecureStore.loadPairingClockSkewMs(context) / 1000,
         )
         val account = SecureStore.loadAccount(context)
-            ?: throw Exception("Sign in with a Murena account first (the WebDAV folder carries the pairing)")
+            ?: throw Exception(Tr.s(R.string.pair_needs_account))
         val dav = WebDavClient()
         val creds = DavCredentials.Account(account.loginName, account.appPassword)
         val root = pairingRoot(dav, creds, account.server)
@@ -257,7 +259,7 @@ object Pairing {
         try {
             dav.putConditional(url, resp.json.toString().toByteArray(Charsets.UTF_8), creds, ifMatch = null)
         } catch (e: WebDavClient.PreconditionFailedException) {
-            throw Exception("This pairing code was already used: start again on the computer")
+            throw Exception(Tr.s(R.string.pair_code_used))
         }
         LogFile.log(TAG, "pairing v2: response written (id ${qr.idHex.take(8)}…), waiting for the code check")
         return Pending(resp.sas, url, resp.p, qr.idHex)
@@ -269,7 +271,7 @@ object Pairing {
      */
     @Throws(Exception::class)
     fun confirm(context: Context, pending: Pending) {
-        val account = SecureStore.loadAccount(context) ?: throw Exception("Not signed in")
+        val account = SecureStore.loadAccount(context) ?: throw Exception(Tr.s(R.string.pair_not_signed_in))
         val dav = WebDavClient()
         val creds = DavCredentials.Account(account.loginName, account.appPassword)
         val base = dav.findAccountBase(account.server, creds)

@@ -73,7 +73,7 @@ internal class CalendarPanel(private val ctx: Context, private val openDay: (Str
 
     private fun setLegendOpen(open: Boolean) {
         legendBody.visibility = if (open) View.VISIBLE else View.GONE
-        legendHeader.text = ctx.getString(R.string.cal_legend_show) + if (open) "  (hide)" else "  (show)"
+        legendHeader.text = ctx.getString(R.string.cal_legend_show) + "  " + ctx.getString(if (open) R.string.cal_legend_hide_suffix else R.string.cal_legend_show_suffix)
         prefs.edit().putBoolean(KEY_LEGEND_OPEN, open).apply()
     }
 

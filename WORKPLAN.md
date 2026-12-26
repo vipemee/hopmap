@@ -14,6 +14,16 @@ How findings were verified:
 
 ---
 
+# French version (owner decision 2026-12-26, branch i18n-french; phone and desktop viewer together)
+
+French follows the device language, English otherwise; no in-app language setting (Android's per-app language picker lists en and fr). Logs, export keys, file formats and contract values stay in English. No contract change.
+
+- [x] FR1. Visible words of the code moved into resources, count strings made plurals; dates, numbers and units follow the locale. Done in 0.1.0-beta40-dev1: build and unit tests OK; not run on a device (FR3).
+- [x] FR2. values-fr, locales_config, and a test that fails on a missing French name or different format arguments (I18nTest). Done in 0.1.0-beta40-dev1.
+- [ ] FR3. Owner device test in French, on the first beta that carries it (checklist.md section 0, fr1 to fr5).
+
+---
+
 # PRIORITY 0 - Ride back not recorded after a short stop (beta39 field bug, 2026-12-26, branch after-trip-watch)
 
 Cause (owner's export, no positions copied): the fast downgrade ended the trip after under 2 minutes of standstill, the next check was 900 s away and significant motion never fired on the ride back. Owner decision: do both AT1 and AT2.

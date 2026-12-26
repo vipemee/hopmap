@@ -210,7 +210,7 @@ class TourActivity : AppCompatActivity() {
         body.addView(name, full())
         val i = SecureStore.loadOwnStyle(this)
         body.addView(TextView(this).apply {
-            text = getString(R.string.set_my_icon_row, AnimalStyles.style(i).name)
+            text = getString(R.string.set_my_icon_row, getString(AnimalStyles.style(i).nameRes))
             textSize = 16f; gravity = Gravity.CENTER_VERTICAL; minHeight = dp(64); compoundDrawablePadding = dp(12)
             setCompoundDrawablesRelativeWithIntrinsicBounds(android.graphics.drawable.BitmapDrawable(resources, AnimalStyles.bitmap(i, resources.displayMetrics.density * 1.2f)), null, null, null)
             setBackgroundResource(selectableBackground()); isClickable = true; isFocusable = true

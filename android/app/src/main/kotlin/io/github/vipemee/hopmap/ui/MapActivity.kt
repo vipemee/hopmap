@@ -523,12 +523,12 @@ class MapActivity : AppCompatActivity() {
                     LogFile.log(TAG, "sharing enabled OK")
                 } else {
                     LogFile.log(TAG, "location permission DENIED")
-                    Toast.makeText(this, "Location permission denied", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, R.string.location_denied, Toast.LENGTH_LONG).show()
                 }
             } catch (e: Exception) {
                 // Never let the permission callback kill the activity: log the full trace.
                 LogFile.log(TAG, "permission callback crashed: ${e.stackTraceToString()}")
-                Toast.makeText(this, "Could not start sharing (see hopmap.log)", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, R.string.sharing_start_failed, Toast.LENGTH_LONG).show()
             }
         }
 
@@ -874,6 +874,16 @@ class MapActivity : AppCompatActivity() {
         return io.github.vipemee.hopmap.sync.StatusSentence.compose(st, System.currentTimeMillis(), providerHint = p.optString("provider", "").ifEmpty { null })
     }
 
+    /** The word values of a status sentence are contract values: translated only here, for display. */
+    private fun statusWord(v: String): String = when (v) {
+        "network" -> getString(R.string.src_network)
+        "fused" -> getString(R.string.src_fused)
+        "approximate" -> getString(R.string.src_approximate)
+        "still" -> getString(R.string.state_still)
+        "moving" -> getString(R.string.state_moving)
+        else -> v
+    }
+
     private fun formatClock(ms: Long): String =
         java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(ms))
 
@@ -884,9 +894,9 @@ class MapActivity : AppCompatActivity() {
             when (it) {
                 is io.github.vipemee.hopmap.sync.StatusSentence.Arg.Time -> formatClock(it.ms)
                 is io.github.vipemee.hopmap.sync.StatusSentence.Arg.Duration ->
-                    if (it.ms >= 60_000L) "${it.ms / 60_000L} min" else "${it.ms / 1000L} s"
+                    if (it.ms >= 60_000L) getString(R.string.dur_min, it.ms / 60_000L) else getString(R.string.dur_sec, it.ms / 1000L)
                 is io.github.vipemee.hopmap.sync.StatusSentence.Arg.Num -> it.n.toInt()
-                is io.github.vipemee.hopmap.sync.StatusSentence.Arg.Text -> it.s
+                is io.github.vipemee.hopmap.sync.StatusSentence.Arg.Text -> statusWord(it.s)
             }
         }
         return getString(id, *args.toTypedArray())
@@ -1248,7 +1258,7 @@ class MapActivity : AppCompatActivity() {
                 redrawTrace(io.github.vipemee.hopmap.trace.TraceData.of(trace))
                 withContext(Dispatchers.Main) {
                     if (!traceMode) return@withContext
-                    Toast.makeText(this@MapActivity, getString(R.string.trace_points, trace.length()), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MapActivity, resources.getQuantityString(R.plurals.trace_points, trace.length(), trace.length()), Toast.LENGTH_SHORT).show()
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e // F3: leaving the trace or closing the screen cancels this job: not an error, no message
@@ -1786,7 +1796,7 @@ class MapActivity : AppCompatActivity() {
         val icon = (io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(f.toString()).takeIf { it > 0L }?.let { traceActs.at(it) })?.let { activityIcon(it) } ?: motionIcon(p)
         val ts = formatLocalTs(io.github.vipemee.hopmap.location.PositionPolicy.displayTimestamp(p).ifEmpty { "?" })
         val acc = p?.optDouble("accuracy_m", Double.NaN)?.takeIf { !it.isNaN() && it > 0 }
-        val accLabel = if (acc != null) String.format(Locale.US, "±%.0f m", acc) else null
+        val accLabel = if (acc != null) getString(R.string.accuracy_plus_minus, acc) else null
         highlightPolygon?.let { m.removePolygon(it) }
         neighbourMarker?.let { m.removeMarker(it) }
         neighbourMarker = null
@@ -1897,7 +1907,7 @@ class MapActivity : AppCompatActivity() {
             val parser = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
                 .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
             val date = parser.parse(isoUtc) ?: return isoUtc
-            java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+            java.text.SimpleDateFormat(getString(R.string.fmt_date_time), Locale.getDefault())
                 .apply { timeZone = java.util.TimeZone.getDefault() }
                 .format(date)
         } catch (e: Exception) {
@@ -1907,7 +1917,7 @@ class MapActivity : AppCompatActivity() {
 
     /** UI-A3b: an epoch-ms time in the same local format as [formatLocalTs]. */
     private fun formatLocalMs(ms: Long): String =
-        java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).apply { timeZone = java.util.TimeZone.getDefault() }.format(java.util.Date(ms))
+        java.text.SimpleDateFormat(getString(R.string.fmt_date_time), Locale.getDefault()).apply { timeZone = java.util.TimeZone.getDefault() }.format(java.util.Date(ms))
 
     @Volatile private var ownLoginHash: String? = null
     @Volatile private var ownMemberId: String? = null
@@ -1990,7 +2000,7 @@ class MapActivity : AppCompatActivity() {
                 if (p != null) {
                     val acc = p.optDouble("accuracy_m", Double.NaN)
                     if (!acc.isNaN()) {
-                        snippet.append(String.format(Locale.US, "±%.0f m", acc))
+                        snippet.append(getString(R.string.accuracy_plus_minus, acc))
                     }
                     // "Last seen" age from the point's displayed datetime: a stale point
                     // (offline, no GPS) is distinguishable from a live one.

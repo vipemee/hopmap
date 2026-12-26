@@ -10,6 +10,8 @@ import java.time.YearMonth
 
 /** U2: dot buckets, grouping by family, fixed slots, month layout (month starts, 28 to 31 days, DST days) and labels. */
 class CalendarModelTest {
+    init { io.github.vipemee.hopmap.i18n.TestStrings.install() }
+
 
     private fun day(date: String, steps: Long?, vararg modes: Pair<String, Long>) = DaySummary(
         date, 0, 1, 0L, true, false, steps, Totals(modes.sumOf { it.second }, 0, 0, 1000),

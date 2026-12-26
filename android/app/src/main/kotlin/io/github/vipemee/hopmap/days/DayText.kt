@@ -1,5 +1,7 @@
 package io.github.vipemee.hopmap.days
 
+import io.github.vipemee.hopmap.util.Tr
+import io.github.vipemee.hopmap.R
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -11,10 +13,10 @@ import java.util.Locale
  * change any word; the strings of the proposal are kept as they are written there.
  */
 object DayText {
-    private val HM: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
+    private val HM: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.US) // 24 h in every language
 
     fun distance(m: Long): String =
-        if (m < 1000) "$m m" else String.format(Locale.US, "%.1f km", m / 1000.0)
+        if (m < 1000) Tr.s(R.string.unit_m, m) else Tr.s(R.string.unit_km, m / 1000.0)
 
     /** Below these a value is "tiny" (GPS jitter, a few steps): it reads "about 2 m", "under 1 min". */
     private const val TINY_M = 10L
@@ -22,47 +24,47 @@ object DayText {
 
     /** A distance that reads naturally when small: "under 1 m", "about 2 m", then the exact text. */
     fun distanceApprox(m: Long): String = when {
-        m < 1 -> "under 1 m"
-        m < TINY_M -> "about $m m"
+        m < 1 -> Tr.s(R.string.dist_under_1m)
+        m < TINY_M -> Tr.s(R.string.dist_about_m, m)
         else -> distance(m)
     }
 
     /** "40 min", "2 h 10", "2 h"; under a minute "under 1 min". */
     fun duration(s: Long): String {
-        if (s < 60) return "under 1 min"
+        if (s < 60) return Tr.s(R.string.dur_under_min)
         val min = s / 60
-        if (min < 60) return "$min min"
+        if (min < 60) return Tr.s(R.string.dur_min, min)
         val h = min / 60
         val r = min % 60
-        return if (r == 0L) "$h h" else "$h h $r"
+        return if (r == 0L) Tr.s(R.string.dur_hour, h) else Tr.s(R.string.dur_hour_min, h, r)
     }
 
-    fun steps(n: Long): String = String.format(Locale.US, "%,d steps", n)
+    fun steps(n: Long): String = Tr.q(R.plurals.steps_count, n.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), n)
 
     fun time(ms: Long, zone: ZoneId): String = HM.format(Instant.ofEpochMilli(ms).atZone(zone))
 
     /** "Today", "Yesterday", or "Mon 9 Dec". */
-    fun dayTitle(date: String, today: LocalDate, locale: Locale = Locale.getDefault()): String {
+    fun dayTitle(date: String, today: LocalDate, locale: Locale = Tr.locale): String {
         val d = LocalDate.parse(date)
         return when (d) {
-            today -> "Today"
-            today.minusDays(1) -> "Yesterday"
+            today -> Tr.s(R.string.date_today)
+            today.minusDays(1) -> Tr.s(R.string.date_yesterday)
             else -> DateTimeFormatter.ofPattern("EEE d MMM", locale).format(d)
         }
     }
 
     fun modeLabel(mode: String): String = when (mode) {
-        "walk" -> "Walk"
-        "run" -> "Run"
-        "bike" -> "Bike"
-        "vehicle" -> "Vehicle"
-        "car" -> "Car"
-        "train" -> "Train"
-        "bus" -> "Bus"
-        "tram" -> "Tram"
-        "other_vehicle" -> "Other vehicle"
-        "other" -> "Other"
-        else -> "Other" // an unknown mode string is shown as "Other" (contract section 2), never an error
+        "walk" -> Tr.s(R.string.activity_walk)
+        "run" -> Tr.s(R.string.activity_run)
+        "bike" -> Tr.s(R.string.activity_bike)
+        "vehicle" -> Tr.s(R.string.activity_vehicle)
+        "car" -> Tr.s(R.string.activity_car)
+        "train" -> Tr.s(R.string.activity_train)
+        "bus" -> Tr.s(R.string.activity_bus)
+        "tram" -> Tr.s(R.string.activity_tram)
+        "other_vehicle" -> Tr.s(R.string.activity_other_vehicle)
+        "other" -> Tr.s(R.string.activity_other)
+        else -> Tr.s(R.string.activity_other) // an unknown mode string is shown as "Other" (contract section 2), never an error
     }
 
     /** The activity of a trip: just the word (UI-A2: no "?"; [tripBold] tells whether the user changed or validated it). */
@@ -72,42 +74,42 @@ object DayText {
     fun tripBold(t: Trip): Boolean = t.modeUser != null
 
     fun gapReason(code: String?): String = when (code) {
-        "location_off" -> "location was switched off"
-        "permission_missing" -> "location permission was missing"
-        "recording_off" -> "recording was off"
-        "process_restarted" -> "the app was restarted"
-        "alarm_late", "service_overdue", "timer_late" -> "the phone was asleep"
-        "no_fix" -> "no position found"
-        "no_gps_fix" -> "there was no GPS signal"
-        else -> "reason unknown"
+        "location_off" -> Tr.s(R.string.gap_location_off)
+        "permission_missing" -> Tr.s(R.string.gap_permission_missing)
+        "recording_off" -> Tr.s(R.string.gap_recording_off)
+        "process_restarted" -> Tr.s(R.string.gap_process_restarted)
+        "alarm_late", "service_overdue", "timer_late" -> Tr.s(R.string.gap_asleep)
+        "no_fix" -> Tr.s(R.string.gap_no_fix)
+        "no_gps_fix" -> Tr.s(R.string.gap_no_gps)
+        else -> Tr.s(R.string.gap_unknown)
     }
 
     /** Second line of a day card: "4.1 km - 40 min in transit" (OF-C2: no "at least", also when a gap was recorded). */
     fun dayDetail(d: DaySummary): String {
         // A day with only noise (a few metres, under a minute) is not a trip.
-        if (d.totals.distanceM < TINY_M && d.totals.movingS < TINY_S) return "no trip"
-        return distanceApprox(d.totals.distanceM) + " - " + duration(d.totals.movingS) + " in transit"
+        if (d.totals.distanceM < TINY_M && d.totals.movingS < TINY_S) return Tr.s(R.string.day_no_trip)
+        return Tr.s(R.string.day_in_transit, distanceApprox(d.totals.distanceM), duration(d.totals.movingS))
     }
 
     /** What the top bar says: the recording period. */
-    fun period(retentionDays: Int): String = if (retentionDays <= 0) "all recorded days" else "last $retentionDays days"
+    fun period(retentionDays: Int): String = if (retentionDays <= 0) Tr.s(R.string.period_all) else Tr.q(R.plurals.period_last_days, retentionDays, retentionDays)
 
     /** Right side of a timeline row: "40 min - 4.1 km". */
     fun tripRight(t: Trip): String =
         duration(t.movingS) + " - " + distanceApprox(t.distanceM)
 
     fun tripNumbers(t: Trip): String {
-        val mean = if (t.movingS >= TINY_S) " - " + String.format(Locale.US, "%.0f km/h avg", t.meanKmh) else ""
+        val mean = if (t.movingS >= TINY_S) " - " + Tr.s(R.string.speed_avg, t.meanKmh) else ""
         return distanceApprox(t.distanceM) + " - " + duration(t.movingS) + mean
     }
 
     // ---- D7: Stats screen words
 
     /** "last 30 days" (the number of days is the real one), "today" for a single day. */
-    fun statsPeriod(spanDays: Int): String = if (spanDays <= 1) "today" else "last $spanDays days"
+    fun statsPeriod(spanDays: Int): String = if (spanDays <= 1) Tr.s(R.string.stats_period_today) else Tr.q(R.plurals.period_last_days, spanDays, spanDays)
 
     /** Whole km/h in lists (docs/DAYS.md section 6.1: a merged percentile is exact to one bin only). */
-    fun kmh(v: Double): String = String.format(Locale.US, "%.0f km/h", v)
+    fun kmh(v: Double): String = Tr.s(R.string.speed_kmh, v)
 
     /** The activity of a Stats row: just the word (UI-A2); [statsBold] says whether every trip of it was set by the user. */
     fun statsLabel(m: ModeStats): String = modeLabel(m.mode)
@@ -119,21 +121,21 @@ object DayText {
         duration(m.seconds) + " - " + distanceApprox(m.metres)
 
     /** One tap deeper: trips, mean speed while moving, typical, fast, slow. Never a maximum. */
-    fun statsDetail(m: ModeStats): String = String.format(
-        Locale.US, "Trips %d - Mean speed %.1f km/h\nTypical %s - Fast %s - Slow %s",
+    fun statsDetail(m: ModeStats): String = Tr.s(
+        R.string.stats_detail,
         m.trips, m.meanKmh, kmh(m.typicalKmh), kmh(m.fastKmh), kmh(m.slowKmh),
     )
 
-    fun statsSteps(mean: Long, best: Long): String = String.format(Locale.US, "mean %,d a day - best %,d", mean, best)
+    fun statsSteps(mean: Long, best: Long): String = Tr.s(R.string.stats_steps_line, mean, best)
 
     /** The line under the statistics: only when some trips are the app's own guess. */
     fun statsLimits(s: PeriodStats): String? {
         if (s.guessedTrips <= 0) return null
-        return (if (s.guessedTrips == 1) "1 trip is" else "${s.guessedTrips} trips are") + " guessed: tap a trip in Days to correct it."
+        return Tr.q(R.plurals.stats_guessed, s.guessedTrips, s.guessedTrips)
     }
 
     fun tripSpeeds(t: Trip): String =
-        String.format(Locale.US, "Typical %.0f km/h - Fast %.0f km/h - Slow %.0f km/h", t.p50Kmh, t.p95Kmh, t.p5Kmh)
+        Tr.s(R.string.trip_speeds, t.p50Kmh, t.p95Kmh, t.p5Kmh)
 }
 
 /** One row of the day timeline. [fromMs]..[toMs] is the part shown on the map when the row is tapped. */
@@ -162,7 +164,7 @@ object DayTimeline {
         fun range(s: Long, e: Long) = DayText.time(s, zone) + " - " + (if (e >= dayEnd) "24:00" else DayText.time(e, zone))
         val rows = ArrayList<Pair<Long, TimelineRow>>()
         fun stayRow(s: Stay, start: Long) = TimelineRow(
-            TimelineRow.Kind.STAY, names[s.place] ?: "Place ${s.place}", range(start, s.end), start, minOf(s.end, dayEnd), null, s.place,
+            TimelineRow.Kind.STAY, names[s.place] ?: Tr.s(R.string.place_unnamed, s.place), range(start, s.end), start, minOf(s.end, dayEnd), null, s.place,
             if (start == s.start && !s.cont && TripMerge.removable(day, s, tolMs)) s else null,
         )
         // The item of the day before that is still going on after midnight: its tail, from 00:00.

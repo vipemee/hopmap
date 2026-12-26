@@ -327,7 +327,7 @@ class GroupAdminActivity : AppCompatActivity() {
      */
     private fun sendInviteEmail(emails: Array<String>, groupName: String, link: String) {
         if (link.isEmpty()) {
-            Toast.makeText(this, "No invite link for this group (recreate the group).", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, R.string.no_invite_link, Toast.LENGTH_LONG).show()
             return
         }
         val text = getString(R.string.email_body, groupName, link)
@@ -418,7 +418,7 @@ class GroupAdminActivity : AppCompatActivity() {
     private fun scanJoinRequests(session: io.github.vipemee.hopmap.mls.GroupSession) {
         val creds = SecureStore.loadAccount(this)
         if (creds == null) {
-            Toast.makeText(this, "Sign in first (Account menu)", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.sign_in_first, Toast.LENGTH_SHORT).show()
             return
         }
         binding.btnScanKeyPackages.isEnabled = false
@@ -440,18 +440,18 @@ class GroupAdminActivity : AppCompatActivity() {
                 if (result.count > 0) io.github.vipemee.hopmap.sync.GroupSync.publishLastKnownNow(this@GroupAdminActivity, dav, engine, session)
                 withContext(Dispatchers.Main) {
                     refreshExpectedEmails()
-                    binding.tvStatus.text = getString(R.string.join_requests_done, result.count)
-                    Toast.makeText(this@GroupAdminActivity, getString(R.string.join_requests_done, result.count), Toast.LENGTH_SHORT).show()
+                    binding.tvStatus.text = resources.getQuantityString(R.plurals.join_requests_done, result.count, result.count)
+                    Toast.makeText(this@GroupAdminActivity, resources.getQuantityString(R.plurals.join_requests_done, result.count, result.count), Toast.LENGTH_SHORT).show()
                     loadMembers(session)
                     refreshJoinRequestsButton(session) // disable the button when nothing is pending
                 }
             } catch (e: MlsEngineUnavailableException) {
                 withContext(Dispatchers.Main) {
-                    binding.tvStatus.text = "MLS engine unavailable: ${e.message}"
+                    binding.tvStatus.text = getString(R.string.mls_unavailable, e.message.orEmpty())
                 }
             } catch (e: Exception) {
                 LogFile.log(TAG, "scanJoinRequests error: ${e.message}")
-                withContext(Dispatchers.Main) { binding.tvStatus.text = "Error: ${e.message}" }
+                withContext(Dispatchers.Main) { binding.tvStatus.text = getString(R.string.error_prefix, e.message.orEmpty()) }
             } finally {
                 withContext(Dispatchers.Main) { binding.btnScanKeyPackages.isEnabled = true }
             }
@@ -502,7 +502,7 @@ class GroupAdminActivity : AppCompatActivity() {
                 }
             } catch (e: Exception) {
                 LogFile.log(TAG, "removeMember error: ${e.message}")
-                withContext(Dispatchers.Main) { binding.tvStatus.text = "Error: ${e.message}" }
+                withContext(Dispatchers.Main) { binding.tvStatus.text = getString(R.string.error_prefix, e.message.orEmpty()) }
             } finally {
                 withContext(Dispatchers.Main) { removingMember = false }
             }
@@ -530,7 +530,7 @@ class GroupAdminActivity : AppCompatActivity() {
                         }
                     } catch (e: Exception) {
                         LogFile.log(TAG, "deleteGroup error: ${e.message}")
-                        withContext(Dispatchers.Main) { binding.tvStatus.text = "Error: ${e.message}" }
+                        withContext(Dispatchers.Main) { binding.tvStatus.text = getString(R.string.error_prefix, e.message.orEmpty()) }
                     }
                 }
             }

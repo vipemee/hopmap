@@ -1,5 +1,7 @@
 package io.github.vipemee.hopmap.days
 
+import io.github.vipemee.hopmap.util.Tr
+import io.github.vipemee.hopmap.R
 import java.time.LocalDate
 
 /**
@@ -16,13 +18,13 @@ object JournalPreview {
         val parts = ArrayList<String>()
         if (d != null && real(d)) parts += DayText.distanceApprox(d.totals.distanceM)
         d?.steps?.takeIf { it > 0 }?.let { parts += DayText.steps(it) }
-        return if (parts.isEmpty()) "Today: nothing recorded yet" else "Today: " + parts.joinToString(", ")
+        return if (parts.isEmpty()) Tr.s(R.string.journal_today_nothing) else Tr.s(R.string.journal_today_line, parts.joinToString(", "))
     }
 
     /** Stats card: time in transit over the last 7 days (today included). */
     fun stats(days: List<DaySummary>, today: LocalDate): String {
         val from = today.minusDays(6).toString()
         val s = days.filter { it.date >= from && it.date <= today.toString() && real(it) }.sumOf { it.totals.movingS }
-        return if (s < 60L) "Last 7 days: no trip" else "Last 7 days: " + DayText.duration(s) + " in transit"
+        return if (s < 60L) Tr.s(R.string.journal_week_no_trip) else Tr.s(R.string.journal_week_line, DayText.duration(s))
     }
 }

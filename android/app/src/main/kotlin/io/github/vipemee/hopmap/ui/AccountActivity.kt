@@ -50,7 +50,7 @@ class AccountActivity : AppCompatActivity() {
                 val creds = SecureStore.loadAccount(this)
                 if (creds != null) {
                     binding.tvStatus.text =
-                        "App password received for « ${creds.loginName} ». Verifying…"
+                        getString(R.string.account_password_received, creds.loginName)
                     verifySession(creds)
                     // Back up the local trace (recorded without account) to Murena Workspace.
                     // Local storage stays the primary store; Murena is a copy.
@@ -73,7 +73,7 @@ class AccountActivity : AppCompatActivity() {
                     }
                 }
             } else {
-                binding.tvStatus.text = "Sign-in cancelled or not approved."
+                binding.tvStatus.text = getString(R.string.account_signin_cancelled)
             }
         }
 
@@ -108,9 +108,9 @@ class AccountActivity : AppCompatActivity() {
                 binding.etServer.setText(MurenaClient.normalizeServerUrl(saved.server))
             } catch (ignored: Exception) {
             }
-            binding.tvStatus.text = "Signed in as « ${saved.loginName} »."
+            binding.tvStatus.text = getString(R.string.account_signed_in_as, saved.loginName)
         } else {
-            binding.tvStatus.text = "Not signed in."
+            binding.tvStatus.text = getString(R.string.account_not_signed_in)
         }
         refreshAccountUi()
     }
@@ -149,7 +149,7 @@ class AccountActivity : AppCompatActivity() {
                             if (revoked) R.string.logout_done else R.string.logout_done_not_revoked,
                             Toast.LENGTH_LONG,
                         ).show()
-                        binding.tvStatus.text = "Not signed in."
+                        binding.tvStatus.text = getString(R.string.account_not_signed_in)
                         refreshAccountUi()
                     }
                 }
@@ -175,7 +175,7 @@ class AccountActivity : AppCompatActivity() {
         }
         binding.etServer.setText(server)
         binding.btnConnect.isEnabled = false
-        binding.tvStatus.text = "Requesting sign-in to $server…"
+        binding.tvStatus.text = getString(R.string.account_requesting, server)
         uiScope.launch(Dispatchers.IO) {
             try {
                 val init = MurenaClient.startLoginFlow(server)
@@ -186,13 +186,13 @@ class AccountActivity : AppCompatActivity() {
                     putExtra(LoginFlowActivity.EXTRA_POLL_TOKEN, init.pollToken)
                 }
                 withContext(Dispatchers.Main) {
-                    binding.tvStatus.text = "Approve the sign-in in the secure window…"
+                    binding.tvStatus.text = getString(R.string.account_approve_window)
                     loginLauncher.launch(intent)
                 }
             } catch (e: Exception) {
                 LogFile.log(TAG, "login flow init error: ${e.message}")
                 withContext(Dispatchers.Main) {
-                    binding.tvStatus.text = "Sign-in error: ${e.message}"
+                    binding.tvStatus.text = getString(R.string.account_signin_error, e.message.orEmpty())
                     binding.btnConnect.isEnabled = true
                 }
             }
@@ -209,7 +209,7 @@ class AccountActivity : AppCompatActivity() {
         }
         binding.etServer.setText(server)
         binding.btnSignup.isEnabled = false
-        binding.tvStatus.text = "Creating account on $server…"
+        binding.tvStatus.text = getString(R.string.account_creating, server)
         val intent = Intent(this, LoginFlowActivity::class.java).apply {
             putExtra(LoginFlowActivity.EXTRA_SERVER, server)
             putExtra(LoginFlowActivity.EXTRA_SIGNUP_MODE, true)
@@ -225,13 +225,13 @@ class AccountActivity : AppCompatActivity() {
                 dav.findAccountBase(server, DavCredentials.Account(creds.loginName, creds.appPassword))
                 LogFile.log(TAG, "signed in (server ${runCatching { java.net.URL(server).host }.getOrDefault("?")})")
                 withContext(Dispatchers.Main) {
-                    binding.tvStatus.text = "Signed in to $server as « ${creds.loginName} »."
-                    Toast.makeText(this@AccountActivity, "Sign-in successful", Toast.LENGTH_SHORT).show()
+                    binding.tvStatus.text = getString(R.string.account_signed_in_to, server, creds.loginName)
+                    Toast.makeText(this@AccountActivity, getString(R.string.account_signin_ok), Toast.LENGTH_SHORT).show()
                 }
             } catch (e: Exception) {
                 LogFile.log(TAG, "verify error: ${e.message}")
                 withContext(Dispatchers.Main) {
-                    binding.tvStatus.text = "Invalid session: ${e.message}"
+                    binding.tvStatus.text = getString(R.string.account_invalid_session, e.message.orEmpty())
                     binding.btnConnect.isEnabled = true
                 }
             }

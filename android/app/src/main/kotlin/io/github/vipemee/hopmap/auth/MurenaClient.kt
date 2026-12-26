@@ -1,5 +1,7 @@
 package io.github.vipemee.hopmap.auth
 
+import io.github.vipemee.hopmap.util.Tr
+import io.github.vipemee.hopmap.R
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -75,7 +77,7 @@ object MurenaClient {
     fun normalizeServerUrl(input: String?): String {
         var url = input?.trim() ?: ""
         if (url.isEmpty()) {
-            throw IOException("Empty server URL")
+            throw IOException(Tr.s(R.string.server_url_empty))
         }
         if (!url.contains("://")) {
             url = "https://$url"
@@ -83,10 +85,10 @@ object MurenaClient {
         val u = try {
             URL(url)
         } catch (e: Exception) {
-            throw IOException("Invalid URL: $input")
+            throw IOException(Tr.s(R.string.server_url_invalid, input.orEmpty()))
         }
         if (!"https".equals(u.protocol, ignoreCase = true)) {
-            throw IOException("HTTPS mandatory: credentials never transit in cleartext.")
+            throw IOException(Tr.s(R.string.server_url_https))
         }
         var s = u.toString()
         while (s.endsWith("/")) {

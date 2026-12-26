@@ -9,6 +9,8 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 /** D4: GPX export on synthetic trips. */
 class GpxTest {
+    init { io.github.vipemee.hopmap.i18n.TestStrings.install() }
+
     private val utc: ZoneId = ZoneId.of("UTC")
     private val p = DayParams()
 

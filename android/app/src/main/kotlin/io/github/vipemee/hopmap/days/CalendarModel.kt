@@ -1,5 +1,7 @@
 package io.github.vipemee.hopmap.days
 
+import io.github.vipemee.hopmap.util.Tr
+import io.github.vipemee.hopmap.R
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -102,12 +104,12 @@ object CalendarModel {
 
     /** The spoken label of a cell: "12 December: Walk 1 h 10, Car 25 min, 8,412 steps". */
     fun label(c: Cell, today: LocalDate, dateText: String): String {
-        val name = when (c.date) { today -> "Today, $dateText"; today.minusDays(1) -> "Yesterday, $dateText"; else -> dateText }
+        val name = when (c.date) { today -> Tr.s(R.string.cal_today_date, dateText); today.minusDays(1) -> Tr.s(R.string.cal_yesterday_date, dateText); else -> dateText }
         return when (c.state) {
-            State.RECORDED -> name + ": " + (c.dots.map { dotText(it) } + listOfNotNull(c.summary?.steps?.takeIf { it > 0 }?.let { DayText.steps(it) })).joinToString(", ")
-            State.EMPTY -> name + ": no trip" + (c.summary?.steps?.takeIf { it > 0 }?.let { ", " + DayText.steps(it) } ?: "")
-            State.NONE -> "$name: not recorded"
-            State.OUTSIDE -> "$name: outside the recorded period"
+            State.RECORDED -> Tr.s(R.string.cal_day_content, name, (c.dots.map { dotText(it) } + listOfNotNull(c.summary?.steps?.takeIf { it > 0 }?.let { DayText.steps(it) })).joinToString(", "))
+            State.EMPTY -> Tr.s(R.string.cal_day_no_trip, name) + (c.summary?.steps?.takeIf { it > 0 }?.let { ", " + DayText.steps(it) } ?: "")
+            State.NONE -> Tr.s(R.string.cal_day_not_recorded, name)
+            State.OUTSIDE -> Tr.s(R.string.cal_day_outside, name)
         }
     }
 }

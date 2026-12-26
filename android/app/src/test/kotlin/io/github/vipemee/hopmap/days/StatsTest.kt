@@ -10,6 +10,8 @@ import java.util.Random
 
 /** D7-4: statistics merged from the day summaries (synthetic months, nothing real). */
 class StatsTest {
+    init { io.github.vipemee.hopmap.i18n.TestStrings.install() }
+
 
     /** The tolerance of docs/DAYS.md section 6.1: a merged percentile is within one bin (1.0 km/h) of the exact one. */
     private val toleranceKmh = 1.0

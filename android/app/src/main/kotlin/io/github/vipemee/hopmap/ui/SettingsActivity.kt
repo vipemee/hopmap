@@ -150,7 +150,7 @@ class SettingsActivity : AppCompatActivity() {
             } else {
                 val kb = (SecureStore.loadOwnTraceRows(this).sumOf { it.length.toLong() } / 1024L).toInt()
                 androidx.appcompat.app.AlertDialog.Builder(this)
-                    .setMessage(getString(R.string.phases_confirm, days, kb))
+                    .setMessage(resources.getQuantityString(R.plurals.phases_confirm, days, days, kb))
                     .setPositiveButton(android.R.string.ok) { _, _ ->
                         SecureStore.savePhasesRelabelRequested(this, true)
                         SecureStore.saveViewerResealedAt(this, 0L)
@@ -177,7 +177,7 @@ class SettingsActivity : AppCompatActivity() {
         binding.tvIcon.apply {
             fun refresh() {
                 val i = SecureStore.loadOwnStyle(this@SettingsActivity)
-                text = getString(R.string.set_my_icon_row, AnimalStyles.style(i).name)
+                text = getString(R.string.set_my_icon_row, getString(AnimalStyles.style(i).nameRes))
                 setCompoundDrawablesRelativeWithIntrinsicBounds(
                     android.graphics.drawable.BitmapDrawable(resources, AnimalStyles.bitmap(i, resources.displayMetrics.density * 0.9f)), null, null, null,
                 )
@@ -551,7 +551,7 @@ class SettingsActivity : AppCompatActivity() {
             binding.tvStatus.text = getString(R.string.export_backup_done, f.name)
         } catch (e: Exception) {
             LogFile.log(TAG, "shareBackup error: ${e.message}")
-            Toast.makeText(this, "Export failed: ${e.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.export_failed, e.message.orEmpty()), Toast.LENGTH_LONG).show()
         }
     }
 

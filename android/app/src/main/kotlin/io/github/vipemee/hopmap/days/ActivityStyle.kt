@@ -1,5 +1,8 @@
 package io.github.vipemee.hopmap.days
 
+import io.github.vipemee.hopmap.util.Tr
+import io.github.vipemee.hopmap.R
+
 /**
  * U3: the ONE source of the colour of an activity. Every display (trip card, timeline rows, Stats bars, the activity
  * picker, later the calendar and the viewer) takes it from here; the table is written in docs/DAYS.md section 12 item 33 so
@@ -14,13 +17,15 @@ package io.github.vipemee.hopmap.days
 object ActivityStyle {
 
     /** A family of activities with one colour; [slot] is the fixed position (0..5), [light] and [dark] are opaque ARGB. */
-    enum class Family(val slot: Int, val id: String, val title: String, val light: Int, val dark: Int) {
-        WALK(0, "walk", "Walk", 0xFF008662.toInt(), 0xFF08A177.toInt()),           // bluish green
-        RUN(1, "run", "Run", 0xFF833A00.toInt(), 0xFFDD7C2F.toInt()),              // vermillion
-        BIKE(2, "bike", "Bike", 0xFF004C76.toInt(), 0xFF7FB8D8.toInt()),           // blue
-        CAR(3, "car", "Car", 0xFFA97500.toInt(), 0xFFECB73F.toInt()),              // orange
-        PUBLIC(4, "public", "Public transport", 0xFF915677.toInt(), 0xFFCF80AB.toInt()), // reddish purple
-        OTHER(5, "other", "Other", 0xFF4E4E4E.toInt(), 0xFFBFBFBF.toInt());        // grey
+    enum class Family(val slot: Int, val id: String, val titleRes: Int, val light: Int, val dark: Int) {
+        WALK(0, "walk", R.string.activity_walk, 0xFF008662.toInt(), 0xFF08A177.toInt()),           // bluish green
+        RUN(1, "run", R.string.activity_run, 0xFF833A00.toInt(), 0xFFDD7C2F.toInt()),              // vermillion
+        BIKE(2, "bike", R.string.activity_bike, 0xFF004C76.toInt(), 0xFF7FB8D8.toInt()),           // blue
+        CAR(3, "car", R.string.activity_car, 0xFFA97500.toInt(), 0xFFECB73F.toInt()),              // orange
+        PUBLIC(4, "public", R.string.activity_public, 0xFF915677.toInt(), 0xFFCF80AB.toInt()), // reddish purple
+        OTHER(5, "other", R.string.activity_other, 0xFF4E4E4E.toInt(), 0xFFBFBFBF.toInt());        // grey
+
+        val title: String get() = Tr.s(titleRes)
 
         fun color(night: Boolean): Int = if (night) dark else light
     }

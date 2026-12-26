@@ -13,6 +13,8 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 /** D1, D2, D4 on synthetic days: invented coordinates in an arbitrary place, never real data. */
 class DaysTest {
+    init { io.github.vipemee.hopmap.i18n.TestStrings.install() }
+
 
     private val utc: ZoneId = ZoneId.of("UTC")
     private val p = DayParams()

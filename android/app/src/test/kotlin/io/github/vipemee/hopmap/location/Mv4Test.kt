@@ -11,6 +11,8 @@ import io.github.vipemee.hopmap.location.PositionAcceptance.Verdict
 
 /** MV4: no GPS signal. The 23 minute hole of the beta32 log, rebuilt as synthetic cycles (times and verdicts only, no coordinates). */
 class Mv4Test {
+    init { io.github.vipemee.hopmap.i18n.TestStrings.install() }
+
 
 
     @Test

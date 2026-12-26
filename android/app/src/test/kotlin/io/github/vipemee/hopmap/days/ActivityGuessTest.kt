@@ -10,6 +10,8 @@ import java.time.ZoneId
 
 /** D6-1, D6-2, D6-3 on synthetic trips (invented coordinates). */
 class ActivityGuessTest {
+    init { io.github.vipemee.hopmap.i18n.TestStrings.install() }
+
 
     private val utc: ZoneId = ZoneId.of("UTC")
     private val p = DayParams()

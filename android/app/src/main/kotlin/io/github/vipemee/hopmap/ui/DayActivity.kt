@@ -264,10 +264,10 @@ class DayActivity : AppCompatActivity() {
         // The speeds (typical, fast, slow; never a maximum) only when the owner taps the numbers.
         numbers.setOnClickListener { detail = !detail; numbers.text = if (detail) DayText.tripSpeeds(t) else DayText.tripNumbers(t) }
         box.addView(numbers)
-        if (t.parts > 1) box.addView(TextView(this).apply { text = getString(R.string.trip_merged, t.parts); textSize = 14f; alpha = 0.7f; setPadding(0, 0, 0, dp(8)) })
+        if (t.parts > 1) box.addView(TextView(this).apply { text = resources.getQuantityString(R.plurals.trip_merged, t.parts, t.parts); textSize = 14f; alpha = 0.7f; setPadding(0, 0, 0, dp(8)) })
         // OF-C10: a removed place can always be brought back from the trip that covers it.
         for (s in current()?.hiddenStays.orEmpty()) if (s.start > t.start && s.end < t.end) box.addView(Button(this).apply {
-            text = getString(R.string.place_restore, names[s.place] ?: "Place ${s.place}", DayText.time(s.start, zone) + " - " + DayText.time(s.end, zone))
+            text = getString(R.string.place_restore, names[s.place] ?: getString(R.string.place_unnamed, s.place), DayText.time(s.start, zone) + " - " + DayText.time(s.end, zone))
             setOnClickListener { sheet.dismiss(); removePlace(s, false) }
         })
         val mapBtn = Button(this).apply { text = getString(R.string.trip_show_map); setOnClickListener { sheet.dismiss(); showOnMap(t.start, t.end, DayText.tripLabel(t)) } }

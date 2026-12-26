@@ -1,5 +1,6 @@
 package io.github.vipemee.hopmap.ui
 
+import io.github.vipemee.hopmap.R
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -16,7 +17,7 @@ import android.graphics.RectF
  */
 data class AnimalStyle(
     val kind: String,
-    val name: String,
+    val nameRes: Int,
     val fill: Int,
     val stroke: Int,
 )
@@ -24,14 +25,14 @@ data class AnimalStyle(
 object AnimalStyles {
 
     val STYLES: List<AnimalStyle> = listOf(
-        AnimalStyle("frog", "Frog", Color.parseColor("#3CB371"), Color.parseColor("#1D6B42")),
-        AnimalStyle("toad", "Toad", Color.parseColor("#D99A2B"), Color.parseColor("#8A5A07")),
-        AnimalStyle("tadpole", "Tadpole", Color.parseColor("#4A90C2"), Color.parseColor("#1F5F8B")),
-        AnimalStyle("treefrog", "Tree frog", Color.parseColor("#B565D9"), Color.parseColor("#6D2F8C")),
-        AnimalStyle("frog", "Red frog", Color.parseColor("#E06C5A"), Color.parseColor("#9A3426")),
-        AnimalStyle("toad", "Teal toad", Color.parseColor("#2FB5A5"), Color.parseColor("#16786D")),
-        AnimalStyle("tadpole", "Pink tadpole", Color.parseColor("#E07AA8"), Color.parseColor("#9C3D6C")),
-        AnimalStyle("treefrog", "Slate tree frog", Color.parseColor("#7B8FA3"), Color.parseColor("#3F5266")),
+        AnimalStyle("frog", R.string.animal_frog, Color.parseColor("#3CB371"), Color.parseColor("#1D6B42")),
+        AnimalStyle("toad", R.string.animal_toad, Color.parseColor("#D99A2B"), Color.parseColor("#8A5A07")),
+        AnimalStyle("tadpole", R.string.animal_tadpole, Color.parseColor("#4A90C2"), Color.parseColor("#1F5F8B")),
+        AnimalStyle("treefrog", R.string.animal_tree_frog, Color.parseColor("#B565D9"), Color.parseColor("#6D2F8C")),
+        AnimalStyle("frog", R.string.animal_red_frog, Color.parseColor("#E06C5A"), Color.parseColor("#9A3426")),
+        AnimalStyle("toad", R.string.animal_teal_toad, Color.parseColor("#2FB5A5"), Color.parseColor("#16786D")),
+        AnimalStyle("tadpole", R.string.animal_pink_tadpole, Color.parseColor("#E07AA8"), Color.parseColor("#9C3D6C")),
+        AnimalStyle("treefrog", R.string.animal_slate_tree_frog, Color.parseColor("#7B8FA3"), Color.parseColor("#3F5266")),
     )
 
     fun style(index: Int): AnimalStyle = STYLES[Math.floorMod(index, STYLES.size)]

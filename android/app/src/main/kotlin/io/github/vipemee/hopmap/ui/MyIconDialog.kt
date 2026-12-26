@@ -32,7 +32,7 @@ object MyIconDialog {
                 alpha = if (isTaken) 0.45f else 1f
             }
             line.addView(ImageView(activity).apply { setImageBitmap(AnimalStyles.bitmap(i, density * 1.2f, dimmed = isTaken)) })
-            val name = AnimalStyles.style(i).name
+            val name = activity.getString(AnimalStyles.style(i).nameRes)
             val note = when {
                 i == current -> activity.getString(R.string.my_icon_current)
                 isTaken -> activity.getString(R.string.my_icon_taken)
@@ -57,7 +57,7 @@ object MyIconDialog {
         }
         if (gid.isNotEmpty() && !StyleAssignment.isGranted(current, table)) {
             val seen = table[StyleKeys.SELF] ?: current
-            box.addView(TextView(activity).apply { text = activity.getString(R.string.my_icon_not_granted, AnimalStyles.style(seen).name); textSize = 13f; setPadding(0, pad / 2, 0, 0) })
+            box.addView(TextView(activity).apply { text = activity.getString(R.string.my_icon_not_granted, activity.getString(AnimalStyles.style(seen).nameRes)); textSize = 13f; setPadding(0, pad / 2, 0, 0) })
         }
         box.addView(TextView(activity).apply { setText(R.string.my_icon_note); textSize = 13f; setPadding(0, pad / 2, 0, 0) })
         dialog.show()

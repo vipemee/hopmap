@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">HopMap</string>
+    <string name="app_name" translatable="false">HopMap</string>
 
     <!-- Per-group history retention (ADR 9): default 30 days, 0 = unlimited. -->
     <string-array name="retention_labels">
@@ -242,7 +242,6 @@
     <string name="day_nothing">Nothing recorded this day.</string>
     <string name="trip_show_map">Show on map</string>
     <string name="trip_export_gpx">Export GPX</string>
-    <string name="trip_merged">%d trips of the same activity shown as one</string>
     <string name="day_export_gpx">Export this day as GPX</string>
     <string name="gpx_nothing">Nothing to export: this part has no recorded points.</string>
     <string name="gpx_parts">Exported in %1$d parts (there is a gap in the recording).</string>
@@ -350,7 +349,6 @@
     <string name="phases_help">The phone labels each point of your trace (walk, run, bike, vehicle, rest, parking) and sends the labels, sealed, only to your own desktop viewer. When a new version of the analysis comes, days already sent keep their old labels until you tap here.</string>
     <string name="phases_reanalyse">Re-analyse and share</string>
     <string name="phases_nothing">Nothing to re-analyse: every day already carries the current analysis.</string>
-    <string name="phases_confirm">%1$d day(s) were sent with an older analysis. They get new labels and your desktop copy (about %2$d KB) is uploaded once, at the next upload. Nothing is sent without this tap.</string>
     <string name="phases_queued">Re-analysis queued: it goes out at the next upload.</string>
     <string name="set_phases_upload">Send activity labels to the desktop viewer</string>
     <string name="set_phases_upload_help">When on, the phone labels each point of your trace (walk, run, bike, vehicle, rest, parking) and sends the labels, sealed, only to your own desktop viewer. When off, the viewer shows plain points. Labels hold no position.</string>
@@ -379,8 +377,6 @@
     <string name="invite_notify_email">Notify by e-mail</string>
     <string name="invite_done">Done</string>
     <string name="invite_failed">The invitation could not be delivered. %1$s</string>
-    <string name="invites_delivered">%1$d invitation(s) delivered: they appear in HopMap when the members open it.</string>
-    <string name="invites_failed">%1$d invitation(s) could not be delivered — add those members again from the group admin page.</string>
     <string name="join_check_now">Check now</string>
     <string name="join_cancel">Cancel join request</string>
     <string name="join_cancel_confirm">Cancel this join request? The invitation can only be used once: the admin will have to invite you again.</string>
@@ -420,7 +416,6 @@
     <string name="pending_matched">✓ %1$s (expected)</string>
     <string name="pending_unknown">\? %1$s… (not an expected e-mail)</string>
     <string name="join_requires_account">Joining a group requires a Murena account — sign in first (Account menu), then open the invitation link received by e-mail.</string>
-    <string name="join_requests_done">%1$d join request(s) processed.</string>
     <string name="exclude_member">Exclude member</string>
     <string name="delete_group">Delete group</string>
     <string name="leave_group">Leave group</string>
@@ -508,7 +503,6 @@
     <string name="set_pad_trace">Pad the desktop-app trace file to a multiple of (bytes)</string>
     <string name="set_login_hosts">Extra sign-in hosts allowed (comma separated; \".example.org\" allows its sub-domains)</string>
     <string name="verify_members_link">Verify members…</string>
-    <string name="verify_key_changed_banner">Warning: the security key of %1$d member(s) changed. Verify the group again.</string>
     <string name="verify_title">Verify \"%1$s\"</string>
     <string name="verify_group_code">Group check code: %1$s (epoch %2$d)</string>
     <string name="verify_you">You</string>
@@ -544,7 +538,6 @@
     <string name="menu_trace">My trace</string>
     <string name="menu_account">Account…</string>
     <string name="menu_refresh">Refresh positions</string>
-    <string name="trace_points">%1$d point(s) on your trace</string>
     <string name="positions_pending">%1$d pending (offline)</string>
     <string name="focus_my_position">Center on my position / view my trace</string>
     <string name="live_position">Live position (refresh + focus)</string>
@@ -799,4 +792,178 @@
     <!-- U4: steps chip -->
     <string name="steps_chip_desc">Steps today: %1$s. Tap to open today.</string>
     <string name="set_steps_chip">Show today\'s steps on the map</string>
+
+    <!-- Words that were in the code (i18n). values-fr must carry every name of this file (I18nTest). -->
+    <string name="unit_m">%1$d m</string>
+    <string name="unit_km">%1$.1f km</string>
+    <string name="dist_under_1m">under 1 m</string>
+    <string name="dist_about_m">about %1$d m</string>
+    <string name="dur_under_min">under 1 min</string>
+    <string name="dur_min">%1$d min</string>
+    <string name="dur_hour">%1$d h</string>
+    <string name="dur_hour_min">%1$d h %2$d</string>
+    <string name="dur_sec">%1$d s</string>
+    <string name="date_today">Today</string>
+    <string name="date_yesterday">Yesterday</string>
+    <string name="activity_walk">Walk</string>
+    <string name="activity_run">Run</string>
+    <string name="activity_bike">Bike</string>
+    <string name="activity_vehicle">Vehicle</string>
+    <string name="activity_car">Car</string>
+    <string name="activity_train">Train</string>
+    <string name="activity_bus">Bus</string>
+    <string name="activity_tram">Tram</string>
+    <string name="activity_other_vehicle">Other vehicle</string>
+    <string name="activity_other">Other</string>
+    <string name="activity_public">Public transport</string>
+    <string name="gap_location_off">location was switched off</string>
+    <string name="gap_permission_missing">location permission was missing</string>
+    <string name="gap_recording_off">recording was off</string>
+    <string name="gap_process_restarted">the app was restarted</string>
+    <string name="gap_asleep">the phone was asleep</string>
+    <string name="gap_no_fix">no position found</string>
+    <string name="gap_no_gps">there was no GPS signal</string>
+    <string name="gap_unknown">reason unknown</string>
+    <string name="day_no_trip">no trip</string>
+    <string name="day_in_transit">%1$s - %2$s in transit</string>
+    <string name="period_all">all recorded days</string>
+    <string name="speed_avg">%1$.0f km/h avg</string>
+    <string name="speed_kmh">%1$.0f km/h</string>
+    <string name="stats_period_today">today</string>
+    <string name="stats_detail">Trips %1$d - Mean speed %2$.1f km/h\nTypical %3$s - Fast %4$s - Slow %5$s</string>
+    <string name="stats_steps_line">mean %1$,d a day - best %2$,d</string>
+    <string name="trip_speeds">Typical %1$.0f km/h - Fast %2$.0f km/h - Slow %3$.0f km/h</string>
+    <string name="place_unnamed">Place %1$d</string>
+    <string name="cal_today_date">Today, %1$s</string>
+    <string name="cal_yesterday_date">Yesterday, %1$s</string>
+    <string name="cal_day_content">%1$s: %2$s</string>
+    <string name="cal_day_no_trip">%1$s: no trip</string>
+    <string name="cal_day_not_recorded">%1$s: not recorded</string>
+    <string name="cal_day_outside">%1$s: outside the recorded period</string>
+    <string name="journal_today_line">Today: %1$s</string>
+    <string name="journal_today_nothing">Today: nothing recorded yet</string>
+    <string name="journal_week_no_trip">Last 7 days: no trip</string>
+    <string name="journal_week_line">Last 7 days: %1$s in transit</string>
+    <string name="gpx_back_to">Back to %1$s</string>
+    <string name="size_bytes">%1$d B</string>
+    <string name="size_kb">%1$d kB</string>
+    <string name="size_mb">%1$.1f MB</string>
+    <string name="animal_frog">Frog</string>
+    <string name="animal_toad">Toad</string>
+    <string name="animal_tadpole">Tadpole</string>
+    <string name="animal_tree_frog">Tree frog</string>
+    <string name="animal_red_frog">Red frog</string>
+    <string name="animal_teal_toad">Teal toad</string>
+    <string name="animal_pink_tadpole">Pink tadpole</string>
+    <string name="animal_slate_tree_frog">Slate tree frog</string>
+    <string name="account_password_received">App password received for « %1$s ». Verifying…</string>
+    <string name="account_signin_cancelled">Sign-in cancelled or not approved.</string>
+    <string name="account_signed_in_as">Signed in as « %1$s ».</string>
+    <string name="account_not_signed_in">Not signed in.</string>
+    <string name="account_requesting">Requesting sign-in to %1$s…</string>
+    <string name="account_approve_window">Approve the sign-in in the secure window…</string>
+    <string name="account_signin_error">Sign-in error: %1$s</string>
+    <string name="account_creating">Creating account on %1$s…</string>
+    <string name="account_signed_in_to">Signed in to %1$s as « %2$s ».</string>
+    <string name="account_signin_ok">Sign-in successful</string>
+    <string name="account_invalid_session">Invalid session: %1$s</string>
+    <string name="login_authorized">Sign-in authorized for «%1$s»</string>
+    <string name="login_no_approval">No approval received within 3 minutes. If Murena shows «Access forbidden — state token does not match», cancel and restart: the WebView starts from a fresh session.</string>
+    <string name="error_prefix">Error: %1$s</string>
+    <string name="server_url_empty">Empty server URL</string>
+    <string name="server_url_invalid">Invalid URL: %1$s</string>
+    <string name="server_url_https">HTTPS mandatory: credentials never transit in cleartext.</string>
+    <string name="no_invite_link">No invite link for this group (recreate the group).</string>
+    <string name="sign_in_first">Sign in first (Account menu)</string>
+    <string name="mls_unavailable">MLS engine unavailable: %1$s</string>
+    <string name="group_needs_account">Group creation requires a Murena account.</string>
+    <string name="join_checking">Checking admin approval…</string>
+    <string name="group_joined_named">Group « %1$s » joined</string>
+    <string name="join_still_waiting">Still waiting for admin approval.</string>
+    <string name="group_gone_revoked">The group no longer exists (deleted by its admin). Join request revoked.</string>
+    <string name="group_gone">The group no longer exists (deleted by its admin).</string>
+    <string name="group_create_needs_account">Creating a group requires a Murena account (you become its admin). Sign in via the Account menu (person icon, top bar).</string>
+    <string name="group_name_missing">Give the group a name</string>
+    <string name="invite_link_invalid">Invalid invite link (expected: hopmap://join#…)</string>
+    <string name="already_member">You are already a member of this group (%1$s).</string>
+    <string name="join_via_link">Joining via the invitation link…</string>
+    <string name="join_waiting_admin">Waiting for admin approval</string>
+    <string name="join_error">Join error: %1$s</string>
+    <string name="role_admin">administrator</string>
+    <string name="role_member">member</string>
+    <string name="group_not_shared_yet">This group has not been shared with your Murena account yet — ask the admin to add your e-mail to the group.</string>
+    <string name="access_rejected">Access rejected — sign in again with your Murena account.</string>
+    <string name="group_folder_unreachable">Group folder unreachable (HTTP %1$d)</string>
+    <string name="invite_link_old">This invitation link is incomplete or from an older version: ask the group admin for a new one.</string>
+    <string name="join_no_welcome">KeyPackage published, but no Welcome received after %1$d s. Ask the admin to open the app («Process join requests» button).</string>
+    <string name="group_fallback_name">Group %1$s</string>
+    <string name="no_murena_account_share">No Murena account «%1$s» on this server — the member must have an account there, and you must enter exactly their Murena login.</string>
+    <string name="pair_old_method">This desktop app uses an old pairing method: update it</string>
+    <string name="pair_not_code">Not a HopMap pairing code</string>
+    <string name="pair_bad_id">Invalid pairing code (id)</string>
+    <string name="pair_bad_key">Invalid pairing code (key)</string>
+    <string name="pair_bad_secret">Invalid pairing code (secret)</string>
+    <string name="pair_bad_expiry">Invalid pairing code (expiry)</string>
+    <string name="pair_expired">This pairing code has expired: start again on the computer</string>
+    <string name="pair_too_long">This pairing code is valid for too long: refused</string>
+    <string name="pair_needs_android13">Pairing needs Android 13 or newer (X25519)</string>
+    <string name="pair_needs_account">Sign in with a Murena account first (the WebDAV folder carries the pairing)</string>
+    <string name="pair_code_used">This pairing code was already used: start again on the computer</string>
+    <string name="pair_not_signed_in">Not signed in</string>
+    <string name="cal_legend_hide_suffix">(hide)</string>
+    <string name="cal_legend_show_suffix">(show)</string>
+    <string name="stats_row_steps">Steps</string>
+    <string name="export_failed">Export failed: %1$s</string>
+    <string name="error_unknown">unknown error</string>
+    <string name="location_denied">Location permission denied</string>
+    <string name="sharing_start_failed">Could not start sharing (see hopmap.log)</string>
+    <string name="accuracy_plus_minus">±%1$.0f m</string>
+    <string name="fmt_date_time">yyyy-MM-dd HH:mm:ss</string>
+    <string name="src_network">network</string>
+    <string name="src_fused">fused</string>
+    <string name="src_approximate">approximate</string>
+    <string name="state_still">still</string>
+    <string name="state_moving">moving</string>
+    <string name="notif_recording_title">HopMap — location recording active</string>
+    <string name="notif_recording_text">Your encrypted (MLS) position is recorded on Murena and/or shared with your group.</string>
+    <plurals name="steps_count">
+        <item quantity="one">%1$,d step</item>
+        <item quantity="other">%1$,d steps</item>
+    </plurals>
+    <plurals name="period_last_days">
+        <item quantity="one">last %1$d day</item>
+        <item quantity="other">last %1$d days</item>
+    </plurals>
+    <plurals name="stats_guessed">
+        <item quantity="one">%1$d trip is guessed: tap a trip in Days to correct it.</item>
+        <item quantity="other">%1$d trips are guessed: tap a trip in Days to correct it.</item>
+    </plurals>
+    <plurals name="trip_merged">
+        <item quantity="one">%1$d trip of the same activity shown as one</item>
+        <item quantity="other">%1$d trips of the same activity shown as one</item>
+    </plurals>
+    <plurals name="trace_points">
+        <item quantity="one">%1$d point on your trace</item>
+        <item quantity="other">%1$d points on your trace</item>
+    </plurals>
+    <plurals name="phases_confirm">
+        <item quantity="one">%1$d day was sent with an older analysis. It gets new labels and your desktop copy (about %2$d KB) is uploaded once, at the next upload. Nothing is sent without this tap.</item>
+        <item quantity="other">%1$d days were sent with an older analysis. They get new labels and your desktop copy (about %2$d KB) is uploaded once, at the next upload. Nothing is sent without this tap.</item>
+    </plurals>
+    <plurals name="invites_delivered">
+        <item quantity="one">%1$d invitation delivered: it appears in HopMap when the member opens it.</item>
+        <item quantity="other">%1$d invitations delivered: they appear in HopMap when the members open it.</item>
+    </plurals>
+    <plurals name="invites_failed">
+        <item quantity="one">%1$d invitation could not be delivered — add that member again from the group admin page.</item>
+        <item quantity="other">%1$d invitations could not be delivered — add those members again from the group admin page.</item>
+    </plurals>
+    <plurals name="join_requests_done">
+        <item quantity="one">%1$d join request processed.</item>
+        <item quantity="other">%1$d join requests processed.</item>
+    </plurals>
+    <plurals name="verify_key_changed_banner">
+        <item quantity="one">Warning: the security key of %1$d member changed. Verify the group again.</item>
+        <item quantity="other">Warning: the security key of %1$d members changed. Verify the group again.</item>
+    </plurals>
 </resources>

@@ -8,6 +8,8 @@ import java.time.ZoneId
 
 /** B-2: tiny values read naturally. OF-C2: no figure is called "at least" any more, with or without a gap. */
 class DayTextTest {
+    init { io.github.vipemee.hopmap.i18n.TestStrings.install() }
+
     private val utc: ZoneId = ZoneId.of("UTC")
 
     private fun trip(movingS: Long, distanceM: Long, gap: Boolean) = Trip(

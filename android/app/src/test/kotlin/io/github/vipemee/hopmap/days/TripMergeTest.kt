@@ -10,6 +10,8 @@ import java.time.ZoneId
 
 /** D6-5: consecutive trips of the same effective activity are shown as one (synthetic data only). */
 class TripMergeTest {
+    init { io.github.vipemee.hopmap.i18n.TestStrings.install() }
+
     private val utc: ZoneId = ZoneId.of("UTC")
     private val p = DayParams()
     private val tol = p.stayMinS * 1000

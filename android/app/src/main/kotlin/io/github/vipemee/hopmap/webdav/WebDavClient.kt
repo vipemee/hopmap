@@ -601,8 +601,7 @@ class WebDavClient(private val http: OkHttpClient = defaultHttp()) {
                     val msg = meta.optString("message", body.take(200))
                     if (msg.contains("valid account", ignoreCase = true)) {
                         throw IOException(
-                            "No Murena account «$shareWith» on this server — the member must have " +
-                                "an account there, and you must enter exactly their Murena login."
+                            io.github.vipemee.hopmap.util.Tr.s(io.github.vipemee.hopmap.R.string.no_murena_account_share, shareWith)
                         )
                     }
                     throw IOException("OCS share refused: $msg")

@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** D9: the plain error line of a failed task ("That did not work: <reason>"); the reason is never empty. */
-internal fun progressErrorLine(template: String, reason: String?): String = String.format(template, reason?.takeIf { it.isNotBlank() } ?: "unknown error")
+internal fun progressErrorLine(template: String, reason: String?, unknown: String = "unknown error"): String = String.format(template, reason?.takeIf { it.isNotBlank() } ?: unknown)
 
 /**
  * D9: THE waiting indicator of every task that can take a while. A task shorter than the `progress_show_after_ms` setting
@@ -74,7 +74,7 @@ internal class TaskProgress(private val activity: Activity, private val scope: C
     }
 
     fun fail(@StringRes text: Int, e: Exception) {
-        Toast.makeText(activity, progressErrorLine(activity.getString(R.string.progress_failed), e.message), Toast.LENGTH_LONG).show()
+        Toast.makeText(activity, progressErrorLine(activity.getString(R.string.progress_failed), e.message, activity.getString(R.string.error_unknown)), Toast.LENGTH_LONG).show()
     }
 
     private fun build(@StringRes text: Int, cancellable: Boolean, onCancel: () -> Unit): AlertDialog {

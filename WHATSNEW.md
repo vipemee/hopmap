@@ -2,6 +2,14 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## Unreleased (vs 0.1.0-beta40)
+
+### New features
+- HopMap is available in French. It follows the language of the phone (English for any other language). On Android 13 and newer the language of HopMap alone can also be chosen in the phone's settings.
+
+### Improvements
+- Counts read correctly in the singular ("1 step", "1 trip"), and numbers follow the format of the phone's language.
+
 ## 0.1.0-beta40 (vs 0.1.0-beta39), pre-release
 
 ### Fixes

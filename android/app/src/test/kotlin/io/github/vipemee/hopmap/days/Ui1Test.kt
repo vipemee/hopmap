@@ -8,6 +8,8 @@ import java.time.ZoneOffset
 
 /** UI-A1 (a plain "Vehicle" in the correction list) and UI-A2 (no "?", bold only when the user set the activity). Synthetic trips. */
 class Ui1Test {
+    init { io.github.vipemee.hopmap.i18n.TestStrings.install() }
+
 
     private val utc = ZoneOffset.UTC
     private val p = DayParams()

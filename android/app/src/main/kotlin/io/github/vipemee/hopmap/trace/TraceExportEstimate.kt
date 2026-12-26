@@ -1,5 +1,7 @@
 package io.github.vipemee.hopmap.trace
 
+import io.github.vipemee.hopmap.util.Tr
+import io.github.vipemee.hopmap.R
 import android.content.Context
 import io.github.vipemee.hopmap.auth.SecureStore
 
@@ -21,8 +23,8 @@ object TraceExportEstimate {
     }
 
     fun label(bytes: Long): String = when {
-        bytes < 1_000 -> "$bytes B"
-        bytes < 1_000_000 -> "${bytes / 1000} kB"
-        else -> String.format(java.util.Locale.US, "%.1f MB", bytes / 1_000_000.0)
+        bytes < 1_000 -> Tr.s(R.string.size_bytes, bytes)
+        bytes < 1_000_000 -> Tr.s(R.string.size_kb, bytes / 1000)
+        else -> Tr.s(R.string.size_mb, bytes / 1_000_000.0)
     }
 }

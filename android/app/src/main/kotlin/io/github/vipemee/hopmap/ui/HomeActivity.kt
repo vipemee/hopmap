@@ -89,7 +89,7 @@ class HomeActivity : AppCompatActivity() {
         val hasAccount = SecureStore.loadAccount(this) != null
         binding.btnCreateGroup.alpha = if (hasAccount) 1f else 0.5f
         if (!hasAccount) {
-            binding.tvStatus.text = "Group creation requires a Murena account."
+            binding.tvStatus.text = getString(R.string.group_needs_account)
         }
 
         binding.btnCreateGroup.setOnClickListener { createGroup() }
@@ -145,7 +145,7 @@ class HomeActivity : AppCompatActivity() {
         for (g in groups) {
             container.addView(android.widget.TextView(this).apply {
                 val mark = if (g.groupId == active) "▶ " else ""
-                text = "$mark${g.groupName.ifEmpty { g.groupId.take(8) }} (${g.role})"
+                text = "$mark${g.groupName.ifEmpty { g.groupId.take(8) }} (${roleLabel(g.role)})"
                 textSize = 15f
                 setPadding(8, 12, 8, 12)
                 isClickable = true
@@ -178,7 +178,7 @@ class HomeActivity : AppCompatActivity() {
                 val changed = engine?.let { io.github.vipemee.hopmap.mls.MemberKeyCheck.check(this, it, g.groupId) }.orEmpty()
                 if (changed.isNotEmpty()) {
                     container.addView(android.widget.TextView(this).apply {
-                        text = getString(R.string.verify_key_changed_banner, changed.size)
+                        text = resources.getQuantityString(R.plurals.verify_key_changed_banner, changed.size, changed.size)
                         textSize = 13f
                         setTextColor(0xFFB3261E.toInt())
                         setPadding(24, 0, 8, 4)
@@ -242,7 +242,7 @@ class HomeActivity : AppCompatActivity() {
      */
     private fun sendInviteEmail(emails: Array<String>, groupName: String, link: String) {
         if (link.isEmpty()) {
-            Toast.makeText(this, "No invite link for this group (recreate the group).", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, R.string.no_invite_link, Toast.LENGTH_LONG).show()
             return
         }
         val text = getString(R.string.email_body, groupName, link)
@@ -326,7 +326,7 @@ class HomeActivity : AppCompatActivity() {
                         }
                     } catch (e: Exception) {
                         LogFile.log(TAG, "leaveGroup error: ${e.message}")
-                        withContext(Dispatchers.Main) { binding.tvStatus.text = "Error: ${e.message}" }
+                        withContext(Dispatchers.Main) { binding.tvStatus.text = getString(R.string.error_prefix, e.message.orEmpty()) }
                     }
                 }
             }
@@ -439,7 +439,7 @@ class HomeActivity : AppCompatActivity() {
         val pending = SecureStore.loadPendingJoin(this) ?: return
         val invite = InviteLink.parse(pending.inviteLink) ?: return
         pendingJoinCheckRunning = true
-        binding.tvStatus.text = "Checking admin approval…"
+        binding.tvStatus.text = getString(R.string.join_checking)
         uiScope.launch(Dispatchers.IO) {
             try {
                 val engine = MlsEngines.fresh() // A0-5: never the active group's engine
@@ -461,12 +461,12 @@ class HomeActivity : AppCompatActivity() {
                     io.github.vipemee.hopmap.sync.GroupSync.publishLastKnownNow(this@HomeActivity, dav, engine, session)
                     GroupRepository(dav, engine).deleteOwnDeviceInvite(base, session.groupId, account) // invitation used
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(this@HomeActivity, "Group « ${session.groupName} » joined", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this@HomeActivity, getString(R.string.group_joined_named, session.groupName), Toast.LENGTH_SHORT).show()
                         askGroupSharingThenOpenMap(session)
                     }
                 } else {
                     withContext(Dispatchers.Main) {
-                        binding.tvStatus.text = "Still waiting for admin approval."
+                        binding.tvStatus.text = getString(R.string.join_still_waiting)
                     }
                 }
             } catch (e: Exception) {
@@ -475,8 +475,8 @@ class HomeActivity : AppCompatActivity() {
                 if (e.message?.contains("404") == true) {
                     SecureStore.clearPendingJoin(this@HomeActivity)
                     withContext(Dispatchers.Main) {
-                        binding.tvStatus.text = "The group no longer exists (deleted by its admin). Join request revoked."
-                        Toast.makeText(this@HomeActivity, "The group no longer exists (deleted by its admin).", Toast.LENGTH_LONG).show()
+                        binding.tvStatus.text = getString(R.string.group_gone_revoked)
+                        Toast.makeText(this@HomeActivity, R.string.group_gone, Toast.LENGTH_LONG).show()
                     }
                 } else {
                     // A4-12: no longer swallowed — the request is kept and retried, but the user sees why it stalls.
@@ -532,14 +532,14 @@ class HomeActivity : AppCompatActivity() {
         if (creds == null) {
             Toast.makeText(
                 this,
-                "Creating a group requires a Murena account (you become its admin). Sign in via the Account menu (person icon, top bar).",
+                R.string.group_create_needs_account,
                 Toast.LENGTH_LONG,
             ).show()
             return
         }
         val name = binding.etGroupName.text.toString().trim()
         if (name.isEmpty()) {
-            Toast.makeText(this, "Give the group a name", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.group_name_missing, Toast.LENGTH_SHORT).show()
             return
         }
         // Optional members entered at creation (Murena logins or e-mails, comma separated):
@@ -689,8 +689,8 @@ class HomeActivity : AppCompatActivity() {
                 withContext(Dispatchers.Main) {
                     renderGroups()
                     Toast.makeText(this@HomeActivity, getString(R.string.group_created_ok, name), Toast.LENGTH_SHORT).show()
-                    if (invited > 0) Toast.makeText(this@HomeActivity, getString(R.string.invites_delivered, invited), Toast.LENGTH_LONG).show()
-                    if (inviteFailures > 0) Toast.makeText(this@HomeActivity, getString(R.string.invites_failed, inviteFailures), Toast.LENGTH_LONG).show()
+                    if (invited > 0) Toast.makeText(this@HomeActivity, resources.getQuantityString(R.plurals.invites_delivered, invited, invited), Toast.LENGTH_LONG).show()
+                    if (inviteFailures > 0) Toast.makeText(this@HomeActivity, resources.getQuantityString(R.plurals.invites_failed, inviteFailures, inviteFailures), Toast.LENGTH_LONG).show()
                     openMap()
                 }
             } catch (e: MlsEngineUnavailableException) {
@@ -698,7 +698,7 @@ class HomeActivity : AppCompatActivity() {
                 withContext(Dispatchers.Main) {
                     SecureStore.clearPendingGroupCreation(this@HomeActivity)
                     renderGroups()
-                    binding.tvStatus.text = getString(R.string.group_created_failed, "MLS engine unavailable: ${e.message}")
+                    binding.tvStatus.text = getString(R.string.group_created_failed, getString(R.string.mls_unavailable, e.message.orEmpty()))
                     Toast.makeText(this@HomeActivity, getString(R.string.group_created_failed, e.message ?: ""), Toast.LENGTH_LONG).show()
                 }
             } catch (e: Exception) {
@@ -725,7 +725,7 @@ class HomeActivity : AppCompatActivity() {
     private fun joinGroup(link: String) {
         val invite = InviteLink.parse(link)
         if (invite == null) {
-            Toast.makeText(this, "Invalid invite link (expected: hopmap://join#…)", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, R.string.invite_link_invalid, Toast.LENGTH_LONG).show()
             return
         }
         val creds = SecureStore.loadAccount(this)
@@ -736,11 +736,11 @@ class HomeActivity : AppCompatActivity() {
         // Guard: don't join your own group (the admin is already a member).
         SecureStore.loadGroupSession(this)?.let { current ->
             if (current.groupId == invite.groupId) {
-                Toast.makeText(this, "You are already a member of this group (${current.role}).", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, getString(R.string.already_member, roleLabel(current.role)), Toast.LENGTH_LONG).show()
                 return
             }
         }
-        binding.tvStatus.text = "Joining via the invitation link…"
+        binding.tvStatus.text = getString(R.string.join_via_link)
         uiScope.launch(Dispatchers.IO) {
             var engine: MlsEngine? = null
             try {
@@ -756,13 +756,13 @@ class HomeActivity : AppCompatActivity() {
                 io.github.vipemee.hopmap.sync.GroupSync.publishLastKnownNow(this@HomeActivity, dav, engine, session)
                 GroupRepository(dav, engine).deleteOwnDeviceInvite(base, session.groupId, account) // invitation used
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(this@HomeActivity, "Group « ${session.groupName} » joined", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@HomeActivity, getString(R.string.group_joined_named, session.groupName), Toast.LENGTH_SHORT).show()
                     askGroupSharingThenOpenMap(session)
                 }
             } catch (e: MlsEngineUnavailableException) {
                 LogFile.log(TAG, "joinGroup: MLS engine unavailable")
                 withContext(Dispatchers.Main) {
-                    binding.tvStatus.text = "MLS engine unavailable: ${e.message}"
+                    binding.tvStatus.text = getString(R.string.mls_unavailable, e.message.orEmpty())
                 }
             } catch (e: JoinPendingException) {
                 // KeyPackage published but no Welcome yet: persist the request
@@ -774,16 +774,19 @@ class HomeActivity : AppCompatActivity() {
                 }
                 withContext(Dispatchers.Main) {
                     binding.tvStatus.text = e.message
-                    Toast.makeText(this@HomeActivity, "Waiting for admin approval", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@HomeActivity, R.string.join_waiting_admin, Toast.LENGTH_LONG).show()
                     startPendingJoinWatch()
                 }
             } catch (e: Exception) {
                 LogFile.log(TAG, "joinGroup error: ${e.message}")
                 withContext(Dispatchers.Main) {
                     invite.groupId.lowercase().let { dismissedInvites += it }
-                    binding.tvStatus.text = "Join error: ${e.message}"
+                    binding.tvStatus.text = getString(R.string.join_error, e.message.orEmpty())
                 }
             }
         }
     }
+
+    private fun roleLabel(role: io.github.vipemee.hopmap.mls.GroupRole): String =
+        getString(if (role == io.github.vipemee.hopmap.mls.GroupRole.ADMIN) R.string.role_admin else R.string.role_member)
 }

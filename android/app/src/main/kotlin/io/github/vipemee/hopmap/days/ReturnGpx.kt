@@ -1,5 +1,8 @@
 package io.github.vipemee.hopmap.days
 
+import io.github.vipemee.hopmap.util.Tr
+import io.github.vipemee.hopmap.R
+
 /**
  * D8-3: GPX of the way back = the stored filtered trace reversed. Built from the same segments as D4 (a flagged gap or a
  * long silence starts a new segment, points are never joined across it); the segments come in reverse order and each is
@@ -22,5 +25,5 @@ object ReturnGpx {
     }
 
     fun gpx(fixes: List<Fix>, label: String, hardGapS: Long, tolM: Double): String =
-        GpxWriter.write(listOf(GpxWriter.Track("Back to " + label, reversedSegments(fixes, hardGapS, tolM))), withTime = false)
+        GpxWriter.write(listOf(GpxWriter.Track(Tr.s(R.string.gpx_back_to, label), reversedSegments(fixes, hardGapS, tolM))), withTime = false)
 }

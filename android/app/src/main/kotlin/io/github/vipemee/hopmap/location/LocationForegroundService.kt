@@ -644,8 +644,8 @@ class LocationForegroundService : Service() {
         // is now silent, non-ongoing and minimal: it appears when recording is (re)activated
         // and can be dismissed — it no longer nags persistently.
         return NotificationCompat.Builder(this, channelId)
-            .setContentTitle("HopMap — location recording active")
-            .setContentText("Your encrypted (MLS) position is recorded on Murena and/or shared with your group.")
+            .setContentTitle(getString(io.github.vipemee.hopmap.R.string.notif_recording_title))
+            .setContentText(getString(io.github.vipemee.hopmap.R.string.notif_recording_text))
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setOngoing(false)
             .setOnlyAlertOnce(true)

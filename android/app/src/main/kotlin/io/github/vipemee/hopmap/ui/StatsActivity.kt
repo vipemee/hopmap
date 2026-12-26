@@ -111,7 +111,7 @@ class StatsActivity : AppCompatActivity() {
         val total = s.modes.sumOf { it.seconds }.coerceAtLeast(1)
         for (m in s.modes) list.addView(modeRow(m, s, total))
         if (s.stepsMeanPerDay != null && s.stepsBestDay != null) {
-            list.addView(plainRow("Steps", DayText.statsSteps(s.stepsMeanPerDay, s.stepsBestDay)))
+            list.addView(plainRow(getString(R.string.stats_row_steps), DayText.statsSteps(s.stepsMeanPerDay, s.stepsBestDay)))
         }
         // OF-C4: the trace of the period on the map ("All" is the whole trace that the Journal's Trace card used to open).
         list.addView(MaterialButton(this).apply {

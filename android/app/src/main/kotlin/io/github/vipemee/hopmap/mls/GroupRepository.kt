@@ -1,5 +1,7 @@
 package io.github.vipemee.hopmap.mls
 
+import io.github.vipemee.hopmap.util.Tr
+import io.github.vipemee.hopmap.R
 import io.github.vipemee.hopmap.auth.MurenaClient
 import io.github.vipemee.hopmap.util.LogFile
 import io.github.vipemee.hopmap.webdav.DavCredentials
@@ -379,8 +381,7 @@ class GroupRepository(
                 return own
             }
             throw IOException(
-                "This group has not been shared with your Murena account yet — " +
-                    "ask the admin to add your e-mail to the group."
+                Tr.s(R.string.group_not_shared_yet)
             )
         }
         val mount = if (share.fileTarget.startsWith('/')) share.fileTarget else "/${share.fileTarget}"
@@ -416,17 +417,17 @@ class GroupRepository(
         // 1. Check access to the mounted share
         val code = dav.propfind(root, creds, 0)
         if (code == 401 || code == 403) {
-            throw MurenaClient.AuthException("Access rejected — sign in again with your Murena account.")
+            throw MurenaClient.AuthException(Tr.s(R.string.access_rejected))
         }
         if (code != 200 && code != 207) {
-            throw IOException("Group folder unreachable (HTTP $code)")
+            throw IOException(Tr.s(R.string.group_folder_unreachable, code))
         }
 
         // 2. KeyPackage published under sha256(account email) — the admin verifies the joiner
         //    by correlating this hash with the email they entered. BEFORE any waiting: if the
         //    MLS engine is not plugged in, we fail here, before writing anything server-side.
         val secret = invite.joinSecret
-            ?: throw IOException("This invitation link is incomplete or from an older version: ask the group admin for a new one.")
+            ?: throw IOException(Tr.s(R.string.invite_link_old))
         val keyPackage = engine.prepareJoin(memberId)
         val emailKey = memberHash(invite.groupId, accountEmail)
         // A1-4: authenticated with the secret only this invitee received, so no other member
@@ -453,8 +454,7 @@ class GroupRepository(
         }
         if (joined == null) {
             throw JoinPendingException(
-                "KeyPackage published, but no Welcome received after ${pollAttempts * pollIntervalMs / 1000} s. " +
-                    "Ask the admin to open the app («Process join requests» button)."
+                Tr.s(R.string.join_no_welcome, pollAttempts * pollIntervalMs / 1000)
             )
         }
 
@@ -487,7 +487,7 @@ class GroupRepository(
         } catch (e: Exception) {
             LogFile.log(TAG, "config.bin unreadable after joining (${LogFile.brief(e)}) - placeholder group name used")
             GroupConfig(
-                groupId = groupId, name = "Group " + groupId.take(8), retentionDays = fallbackRetentionDays,
+                groupId = groupId, name = Tr.s(R.string.group_fallback_name, groupId.take(8)), retentionDays = fallbackRetentionDays,
                 createdBy = "", createdAt = isoNow(),
             )
         }

@@ -15,6 +15,8 @@ import java.time.ZoneId
  * still be listed as "Place 1 all day": one stay, no trip.
  */
 class StillDaysTest {
+    init { io.github.vipemee.hopmap.i18n.TestStrings.install() }
+
     private val zone: ZoneId = ZoneId.of("Europe/Paris")
     private val p = DayParams()
     private fun ms(iso: String) = Instant.parse(iso).toEpochMilli()

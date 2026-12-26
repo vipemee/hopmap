@@ -5,6 +5,8 @@ import org.junit.Test
 import java.time.LocalDate
 
 class JournalPreviewTest {
+    init { io.github.vipemee.hopmap.i18n.TestStrings.install() }
+
     private val today = LocalDate.of(2026, 12, 12)
     private fun day(date: String, movingS: Long, m: Long, steps: Long? = null) = DaySummary(
         date, 0, 1, 0L, true, false, steps, Totals(movingS, 0, 0, m), emptyMap(), emptyList(), emptyList(),

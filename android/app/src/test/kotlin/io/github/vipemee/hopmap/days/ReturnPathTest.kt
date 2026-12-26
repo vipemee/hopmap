@@ -10,6 +10,8 @@ import kotlin.math.abs
 
 /** D8-5: the way back, on synthetic coordinates (about 111 km per degree of latitude). */
 class ReturnPathTest {
+    init { io.github.vipemee.hopmap.i18n.TestStrings.install() }
+
     private val lon0 = 5.0
     private val lat0 = 45.0
     private val mPerDeg = 111_320.0
