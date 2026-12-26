@@ -18,14 +18,129 @@
 <p>Per-release novelties, by category. Newest first.</p>
 
 
-<h2>Unreleased <span class="version">(branch st1-u7, dev builds 0.1.0-beta33-devN)</span></h2>
+<h2>0.1.0-beta40 <span class="version">(vs 0.1.0-beta39)</span></h2>
+
+<div class="fix">
+<h3>Fixes</h3>
+<ul>
+  <li>The way back after a short stop is no longer lost: after a walk or a ride ends, the phone checks every 90 s for 20 minutes before going back to the normal stopped delay (every 2 minutes in Eco). Indoors, without a fix, it slows to every 3 minutes. During those 20 minutes Android's alarm icon stays visible.</li>
+</ul>
+</div>
 
 <div class="improvement">
 <h3>Improvements</h3>
 <ul>
-  <li><b>The status is told when you touch the marker, with a warning badge for problems (ST1).</b> No more status line on the map: the sentence about this phone (&quot;Here, still since 14:10 (checked 14:25, GPS).&quot;) appears only in the popup of the marker you touch, and the same for a group member's marker. A small amber badge with &quot;!&quot; shows on the marker when something needs attention (no network, no GPS, uploads failing, location off, permission missing, recording off, battery saver, a late status); nothing is drawn when all is well. TalkBack reads the sentence from the map itself.</li>
-  <li><b>&quot;Here&quot; or &quot;Probably here&quot;.</b> On time: &quot;Here, still since 14:10 (checked 14:25, GPS).&quot; When the announced next check is late: &quot;Probably here, still since 14:10; last check 14:25.&quot; The position source is shown when known. The &quot;Someone is watching&quot; chip stays on the map.</li>
-  <li><b>My icon: choose your look, shared with the group (U7).</b> Settings &gt; My icon lists the eight looks as drawn on the map, marks the current one and greys the ones already used in your group. The choice applies at once and travels as an optional property of your position; if two people choose the same look, the member who joined first keeps it. Old apps ignore it.</li>
+  <li>While stopped, the phone's motion-detect sensor (when there is one) can now also start a check, at most once per 3 minutes. The log says which sensor woke the app.</li>
+  <li>Advanced settings: the duration and pace of the checks after a trip, and a switch for the motion-detect sensor.</li>
+</ul>
+</div>
+
+<h2>0.1.0-beta39 <span class="version">(vs 0.1.0-beta38)</span></h2>
+
+<div class="fix">
+<h3>Fixes</h3>
+<ul>
+  <li><b>The map shows the whole trip, place or period.</b> A tap on a place or a trip in a day, or &quot;Show the trace&quot; in Stats, now shows all of it, clear of the buttons and the panel. Before, the map went to your present position instead. It then stays where it is until you move it: a new position does not move it any more.</li>
+  <li><b>The map shows the whole trip, place or period.</b> Stats &gt; All shows the whole trace, no longer only the last hours of movement (the setting for those hours is gone).</li>
+  <li><b>The map shows the whole trip, place or period.</b> Technical: the log says why the camera moved and with which zoom, without any position.</li>
+</ul>
+</div>
+
+<h2>0.1.0-beta38 <span class="version">(vs 0.1.0-beta37)</span></h2>
+
+<div class="fix">
+<h3>Fixes</h3>
+<ul>
+  <li><b>Recording on time.</b> When a check is due and the app sleeps, the alarm now wakes it at once instead of waiting up to 2 minutes; the alarm while stopped is exact when Android allows it.</li>
+  <li><b>Recording on time.</b> After a movement that turns out to be nothing yet (walking to the car), three quick checks follow, so the start of a ride is caught earlier. Two points one second apart are no longer both kept.</li>
+  <li><b>Recording on time.</b> A walk is no longer cut by one late check or one zero speed reading. Without step data, a slow ride is no longer called a run.</li>
+</ul>
+</div>
+
+<div class="improvement">
+<h3>Improvements</h3>
+<ul>
+  <li><b>Simpler settings.</b> Two modes: Accurate (15 s in a vehicle, 1 min walking, 15 min stopped) and Eco (2 min, 5 min, 1 h). The basic settings are the mode, your icon, your username, the device name and a normal switch for counting steps, which asks for the permission when it is missing.</li>
+  <li><b>Simpler settings.</b> If you had chosen your own ranges, they are kept as &quot;Custom&quot; with the same average pace.</li>
+  <li><b>Simpler settings.</b> Advanced: one target delay per movement, one sharing delay for all movements (5 minutes unless you had chosen another), watch requests, diagnostic backup, delete all my trace. Every other setting is under Debug.</li>
+  <li><b>Simpler settings.</b> Sharing with the group: a vehicle is now shared every 5 minutes by default (was 1 minute).</li>
+  <li><b>Simpler settings.</b> &quot;Associated device&quot; is its own menu. The note about steps left About.</li>
+  <li><b>Journal and map.</b> Days opens with today selected. &quot;At least&quot; is gone everywhere.</li>
+  <li><b>Journal and map.</b> The Trace card left the Journal; Stats shows the trace of the period you look at.</li>
+  <li><b>Journal and map.</b> A trip, a place or a period is shown whole on the map. The trace button is only there while a trace is displayed, and brings you back to where you came from.</li>
+  <li><b>Journal and map.</b> Every point of a trip shows the activity of the trip, also after your correction.</li>
+  <li><b>Journal and map.</b> A small cross removes a place between two trips of the same activity and joins them (it can be brought back). A pencil names a place; the name is used at every later visit and is kept beyond the recording period.</li>
+  <li><b>Journal and map.</b> The card of an icon only says what is useful. A hidden warning hides its message; it stays in the menu &quot;Warnings&quot; while it is true.</li>
+</ul>
+</div>
+
+<div class="feature">
+<h3>New features</h3>
+<ul>
+  <li><b>Username.</b> The name you choose is shown on the map in place of the animal's name, to you and to your group. It travels end-to-end encrypted with your position, and only if you typed one. Older versions ignore it.</li>
+  <li><b>Username.</b> A tap on an icon also shows the Murena account, when this phone knows it: yours, and the member who invited you or whom you invited.</li>
+  <li><b>Guided tour.</b> A new interactive tour: alone or with others, with or without an account, who can see what, battery, finding a lost phone, your name and icon, and every authorisation with its reason. It ends on the real buttons of the map.</li>
+</ul>
+</div>
+
+<h2>0.1.0-beta37 <span class="version">(vs 0.1.0-beta36)</span></h2>
+
+<div class="fix">
+<h3>Fixes</h3>
+<ul>
+  <li><b>Recording-off banner readable.</b> The red &quot;Recording is OFF since ...&quot; banner now has its own light amber background with dark red text and a red outline, readable in the light and the dark theme (it was red on a dark chip).</li>
+  <li><b>Viewer copy: a blocked delta number no longer blocks every later delta.</b> If the phone died after a delta upload worked but before its number was saved, the next try used the same name, got &quot;already exists&quot; and every later delta failed the same way. The number now moves on to the next free one (the viewer tolerates gaps), up to a setting (default 20).</li>
+  <li><b>Crash and ANR stacks are no longer cut to 400 characters.</b> A crash, a failed start-up and the &quot;main thread blocked&quot; dump are written as one line with a larger cap (4000 characters, setting) and keep it in the diagnostic export, so most of the stack is there.</li>
+  <li><b>Device transfer no longer copies the encrypted data.</b> On Android 12+ a phone-to-phone transfer or cloud backup copied the encrypted files without their Keystore keys, which could stop the new phone from starting cleanly. Nothing is copied now (rules file).</li>
+  <li><b>Trace view: a new point no longer moves the map.</b> In &quot;My trace&quot; the camera is fitted to the trace once, when you open it (or tap the trace button again to ask for it). A newly recorded point, a refresh or a poll only adds to the line and never changes the centre or the zoom, whether or not you panned. Recentring on your own position stays in the live view only.</li>
+  <li><b>Gap reason kept when the first fix is rejected.</b> The reason of a recording gap (&quot;phone was off&quot;, &quot;service killed&quot;, ...) is now cleared only when the point that carries it is accepted. Before, a rejected first fix after the gap (kept in the raw trace only) used it up, and the next filtered point, which Days and the viewer read, had no reason.</li>
+  <li><b>Group history purge.</b> The cleanup of old group history folders never deleted anything (the folder name was read as empty because the address ends with a slash). It now reads the day like the solo purge does; covered by a unit test.</li>
+  <li><b>Recording switched off without notice (BF1).</b> While recording is off the map shows a red banner &quot;Recording is OFF since &lt;date time&gt;. Tap to turn on.&quot; (tap = turn on). A manual refresh while recording is off says that nothing is recorded. Switching recording off with the round button stops at once and shows an 8 s UNDO snackbar (owner answer bf-q1 = B; no dialog). Every start and stop is written to the diagnostic log and the event log with its cause (button, auto_start, ...). Reminder notification after 2 hours with recording off (owner answer bf-q2 = B): setting <code>recording_reminder_hours</code>, default 2, 0 = no reminder; turning recording on (or UNDO) cancels it.</li>
+  <li><b>Motion wake-up with only a coarse fix (BF2).</b> A cycle started by significant motion (or by its own retry) that gets no acceptable fix is retried after 45 s with a 30 s GPS wait, at most 3 times per motion trigger, instead of waiting the stopped interval. Settings <code>motion_retry_max</code> (3, 0 = off), <code>motion_retry_delay_ms</code>, <code>motion_retry_wait_s</code>. The hourly counters line shows <code>motion_retries=</code>.</li>
+  <li><b>History uploads after &quot;Delete all my trace&quot; (BF3).</b> Already fixed by F3 in beta36 (hist/ and the day folder are recreated, one attempt). New here: when the solo root is gone too, the parent chain is created as well.</li>
+  <li><b>The trace can no longer be lost after one Keystore error (CR-B1).</b> When the stored key of the trace database could not be read at start, a new key was written over it and the whole trace became unreadable for good. Now the stored key is never replaced: the database is not opened and is retried at the next access; only a Keystore key that is certainly gone lets a new key be made, and the old one is kept aside. Nothing is uploaded from an unreadable store (the viewer copy is not replaced by an empty trace).</li>
+  <li><b>&quot;Delete all my trace&quot; deletes the upload queue too (CR-B2).</b> The queued points were uploaded again after the deletion. The queue, the point held back by thinning, the acceptance and speed windows (last accepted coordinates) and the last status go with the trace.</li>
+  <li><b>&quot;Delete all my trace&quot; on Murena, step by step (CR-B3).</b> One failed step (for example the history folder) no longer stops the others. What could not be deleted is remembered and retried at the next upload, and nothing else is uploaded before it is done. The history folder goes with one request.</li>
+  <li><b>Unpair follows the contract (CR-B16, 3A).</b> Unpair writes a sealed &quot;unpaired&quot; marker for the desktop app, deletes the viewer copy and its delta files, and starts the viewer copy state from zero. &quot;Delete all my trace&quot; keeps the pairing: the desktop copy becomes an empty trace instead of disappearing, so the desktop app no longer forgets the phone. A new pairing starts a fresh base (also cures CR-B7: no day-long wait for deltas after a re-pairing). Contract: docs/UPLOAD-LAYOUT.md section 5.1.</li>
+  <li><b>No ciphertext leaves when the MLS state was not saved (CR-B5).</b> A failed save of the encryption state was ignored, so a restart could reuse a key and nonce. Now the encryption fails instead (decryption stays tolerant).</li>
+  <li><b>The low battery warning ends (CR-B4, second half).</b> It is cleared when the phone charges or is back at 20 % (Advanced setting), even if the &quot;battery OK&quot; broadcast was missed. (The shutdown half was fixed in beta36, F2.)</li>
+  <li><b>One alarm per upload slot, not two (CR-B9).</b> The safety-net alarm set while a slot runs no longer fires again 1 second later.</li>
+  <li><b>The alarm cycle is not put to sleep halfway (CR-B10).</b> A partial wake lock with a hard limit (Advanced setting, 120 s) keeps the CPU on until the cycle ends. New permission: WAKE_LOCK (normal permission, no prompt).</li>
+  <li><b>Plaintext exports are deleted (CR-S1).</b> The diagnostic backup (the whole trace in clear) and shared GPX files are deleted 10 minutes after the share (Advanced setting) at the next start or return to Settings, and at once by &quot;Delete all my trace&quot;.</li>
+</ul>
+</div>
+
+<div class="improvement">
+<h3>Improvements</h3>
+<ul>
+  <li><b>Comments corrected.</b> Internal, no visible change: the class docs of the location service, boot receiver, sync receiver, significant-motion watcher and solo sync no longer mention WorkManager, a thread that is not used, or the old day-file layout.</li>
+  <li><b>One distance function.</b> Internal clean-up, no visible change: the great-circle distance existed three times (location filter, position policy, days); it is now one <code>util.Geo</code> object, with a unit test. <code>PositionFilter</code> no longer owns it, so it can be removed later (A2-7, A5).</li>
+  <li><b>Less work per position upload.</b> The phone no longer encrypts a position it does not send: the shared-group history copy is only sealed when history is uploaded, and the current position is only sealed when it is newer than the last published one. Fewer MLS operations (each also saves the group state), so slightly less battery. Nothing changes on the server.</li>
+  <li><b>Battery: the viewer copy reads only the days it needs.</b> A viewer delta and the rebuild of one history day no longer decrypt and parse the whole 30-day trace every 15 minutes: only the UTC days that can hold new points are read. The result is the same (unit tested against the whole-trace version). The full viewer base, written rarely, still reads everything.</li>
+  <li><b>Build: unused JitPack repository removed.</b> The Gradle build no longer lists jitpack.io; nothing used it (the MLS library is on Maven Central).</li>
+  <li><b>Smaller stored position JSON.</b> The GeoJSON of a fix is stored and padded compact instead of pretty-printed.</li>
+  <li><b>Battery: the main-thread watchdog only runs while a screen is visible.</b> The ANR watchdog no longer wakes a thread and the main looper every second in alarm and service processes that never show a screen. It runs while an activity is visible (and always in debug builds).</li>
+  <li><b>My trace opens on your last movement (UI-A3b, 8B; dev2 opened on the latest day, 3A).</b> The map frames the last hours of movement (3 hours before your last move, Advanced setting) and the place where you then stayed, so a stay of several days no longer opens on one lone pad; the frame sits above the info panel. Zoom out to see everything; the time slider and Find a moment still reach every point. A period opened from Days still shows that whole period. Tests: TracePondTest (7).</li>
+  <li><b>The animal is never hidden behind the panel (UI-A3b, 9A).</b> A pad behind the info panel or the buttons counts as off-screen: a hop, a tap on a pad or the slider pans the map so the animal shows above the panel. Test: TraceHopTest (4).</li>
+  <li><b>No more log flood when My trace opens (10A).</b> Opening My trace downloaded every upload file of <code>hist/</code> and wrote one line per point &quot;undecryptable ... (local cache used)&quot; (about 480 lines on the dev phone, also in beta34): this phone cannot decrypt the points it encrypted itself (MLS forward secrecy: a sender keeps no key for its own messages), so the reading was useless. It is now off by default (Advanced setting &quot;also download the server history&quot;), and when on it writes one summary line per refresh and does not fetch an upload file again once it proved unreadable. Faster opening, less data and battery. Nothing on the phone is lost: the local trace holds every point.</li>
+  <li><b>The frog stays where you hopped (UI-A3b-11, owner feedback on dev3).</b> While My trace was open, the map poll (every 20 s) drew the trace again and put the frog back on the newest pad and the camera back on the opening frame. Now the trace is drawn again only when it changed; the selected pad is kept by its time (a user on the newest pad follows a new point, the others stay where they are) and the camera stays where you left it. In My trace the poll no longer downloads this phone's own position file (pos.bin, about 1 KB every 20 s), which only the live map shows. When a hop pans the map, the frog lands in the middle of the part above the panel, not at an edge (dev5: the map scale is per density-independent pixel; dev4 put the frog too high). Tests: TraceHopTest (6).</li>
+  <li><b>Unpair keeps your history on Murena (q14 A).</b> Unpair only ends the desktop pairing; the encrypted history (<code>hist/</code>) is deleted only by &quot;Delete all my trace&quot; (contract: docs/UPLOAD-LAYOUT.md 5.1, docs/PAIRING-V2.md 9).</li>
+</ul>
+</div>
+
+<div class="feature">
+<h3>New features</h3>
+<ul>
+  <li><b>The phone labels your trace for the desktop viewer.</b> The phone now decides, on the device, what you were doing at each point of your trace: walk, run, bike, vehicle, rest or parking, and groups the points into phases (a walk, a drive, a stay). It sends these labels, sealed, only to your own desktop viewer (in the trace copy, and in the day summaries when you switched them on); the viewer no longer has to guess. Labels carry no position and no address. An older viewer ignores them, and an older trace has none.</li>
+  <li><b>The phone labels your trace for the desktop viewer.</b> The newest phase of a trace is shown as &quot;not final&quot; until the next one starts; older ones are final.</li>
+  <li><b>The phone labels your trace for the desktop viewer.</b> Settings has a new &quot;Re-analyse and share&quot; button. When a later version of the analysis labels your days differently, days already sent keep their old labels until you tap it (you see how many days and about how many KB). Today there is nothing to re-analyse.</li>
+  <li><b>The phone labels your trace for the desktop viewer.</b> Settings has a switch &quot;Send activity labels to the desktop viewer&quot; (default on; dev16). When off, the viewer gets plain points.</li>
+  <li><b>The phone labels your trace for the desktop viewer.</b> Technical: labels cost about 4 bytes per point on a real export of 86 points (1.3 percent of the trace copy; a group is written only when the phase changes, so denser traces cost less per point); a switch <code>phases_upload_enabled</code> (default on) turns them off.</li>
+  <li><b>Choose your device name.</b> Settings has a new &quot;Device name&quot; field. Type a plain name (for example &quot;Vincent's S10&quot;) and tap Save: the desktop viewer shows it after the next upload. Leave it empty to use the maker and model. The name stays on the phone and is sent only sealed, to your own viewer.</li>
+  <li><b>Your phone has a name in the desktop viewer.</b> The phone now tells your own desktop viewer its name, by default the maker and model (for example &quot;Samsung SM-G973F&quot;), instead of leaving the viewer to show an id. The name travels sealed, in the same files as the trace copy and the status, so the server cannot read it, and it is written again after &quot;Delete all my trace&quot;. Nothing is sent to a group. Older viewers ignore it.</li>
+  <li><b>My trace looks like the viewer, and the animal hops (UI-A3b).</b> The trace screen now draws the viewer's pond instead of a blue line: a lily pad per point, fading with age, in the pad colours of your animal (Settings &gt; My icon, the frog by default); ONE bigger pad per stay; dashed hop arcs between successive pads (the viewer's curve), coloured by activity with the shared palette (walk green, vehicle orange, still or unknown grey); the grey long dash across a data hole stays. Your animal sits on the selected pad. A tap on the left half of the map hops it back one pad, on the right half forward, with a short hop along the arc; a tap on a pad hops straight there; the map follows when the pad is off-screen. The buttons, the time slider, Find a moment and the info line stay; a first hint says &quot;Tap the left or right side of the map to hop&quot;. Pans, zooms and taps on a marker or a popup are never hops.</li>
+  <li><b>My trace is one tap away (UI-A3b).</b> A new trace button next to the live-position button on the map (before, My trace was only in Journal &gt; Trace).</li>
+  <li>New Advanced settings (with Reset): the hop duration (450 ms), the share of the map width that hops (50 %, 33 % gives thirds), and the most arc points of a long trace (40000). Tests: TracePondTest (6), TraceHopTest (3).</li>
 </ul>
 </div>
 

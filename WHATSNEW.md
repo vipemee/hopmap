@@ -473,6 +473,48 @@ Measured on the dev phone (synthetic store, 30 days, 24,180 filtered points, nev
 - **Hourly usage counters (F1-3)** in the diagnostic log and in the export: location cycles (continuous / borrowed / fresh), GNSS-on minutes, alarm wake-ups, HTTP requests by kind with bytes, minutes per movement state. In memory, written once an hour by the first event after the hour: no timer, no extra wake-up. Used to measure where the battery goes (commands in WORKPLAN.md, F1-4).- **Release workflow prints the APK signing certificate fingerprint** (apksigner), so the signing key can be checked in the Actions log.
 - **Release workflow prints the APK signing certificate fingerprint** (apksigner), so the signing key can be checked in the Actions log.
 
+## 0.1.0-beta29 (vs 0.1.0-beta28)
+
+### Fixes
+- **A member joining a group no longer gets stuck on "Still waiting for admin approval".** The group name file (config.bin) is re-encrypted when a member is approved, and an unreadable one no longer blocks the join.
+- **Other members' positions now show on the map.** A position can be decrypted only once, so decrypted positions are kept (also across restarts) instead of being lost when two syncs read the same file.
+- **Your position is re-published when a new member joins,** and the "not newer" guard is now kept per group (it was shared with solo mode, which made group publishes skip silently).
+- **No more lock-in on the join-waiting screen:** the map no longer bounces back to it on every resume, and Home offers "Check now" and "Cancel join request" and re-checks by itself.
+- **Stale invitations** of deleted groups are cleaned up and never offered again; a failing invitation no longer hides the next one.
+### Improvements
+- **Your other device on the same account shows as its own dot** ("Your other device") instead of being merged into one.
+- Decrypt errors in the diagnostic log now keep the first failure.
+
+## 0.1.0-beta28 (vs 0.1.0-beta27)
+
+### Fixes
+- **Inviting a member no longer depends on a clickable e-mail link.** The invitation reaches the invitee through the server and HopMap shows the accept/refuse dialog by itself when it opens.
+- **Group creation no longer silently skips members it cannot find:** every address is looked up first and you confirm who will receive the group before anything is created.
+- Account lookup also retries on the part before the "@" when the server does not index e-mail addresses.
+### Improvements
+- **Clear lookup errors** (no connection / sign-in expired / no match) instead of a single "no account" message, and a progress message during the lookup.
+- **Picker when several accounts match** the typed address.
+- **Member status in the admin page:** joined / folder shared, waiting / share failed, with the name you typed instead of a hash.
+- The invitation e-mail is now optional ("Notify by e-mail"); the group name is not stored on the server.
+### New features
+- **Second phone on the same Murena account:** invite your own address to join a group from your other device (no share needed).
+
+## 0.1.0-beta27 (vs 0.1.0-beta26)
+
+### Fixes
+- **Friendly error messages and visible pending-join errors**, plus a map empty state.
+- **One MLS engine and saved state per group.**
+- **Map polling reuses unchanged member positions** (ETag); the heartbeat keeps the last real fix time apart.
+### Improvements
+- **Location:** reuse recent fixes from other apps instead of starting the GPS; continuous GNSS while in a vehicle; trip starts confirmed at the candidate's pace; optional fixed upload schedule.
+- **Settings:** advanced block, save on commit, validation and reset. Tour and account-benefits texts corrected.
+- **Nextcloud:** warning that deleted copies stay in Trash and Versions.
+### New features
+- **Security:** safety numbers, key-change warning and strict MLS policy; authenticated join requests and explicit per-group sharing; group positions bound to the MLS sender; per-group member pseudonyms, salted login hashes, size padding; sign-in host allow-list and log redaction; encrypted SQLite store for trace, events and offline queue.
+- **Pairing v2** on the phone.
+- **Exclude members from a named list**, with confirmation.
+- **Renamed to HopMap** (new application id `io.github.vipemee.hopmap`: installs next to FindMe, no data migration).
+
 ## 0.1.0-beta26 (vs 0.1.0-beta25)
 
 ### Fixes
