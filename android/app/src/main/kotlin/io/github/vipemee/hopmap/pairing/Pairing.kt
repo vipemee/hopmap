@@ -11,6 +11,7 @@ import io.github.vipemee.hopmap.sync.ViewerCopyPlan
 import io.github.vipemee.hopmap.util.LogFile
 import io.github.vipemee.hopmap.webdav.DavCredentials
 import io.github.vipemee.hopmap.webdav.WebDavClient
+import io.github.vipemee.pond.LoginFlow
 import org.json.JSONObject
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
@@ -250,7 +251,7 @@ object Pairing {
         val account = SecureStore.loadAccount(context)
             ?: throw Exception(Tr.s(R.string.pair_needs_account))
         val dav = WebDavClient()
-        val creds = DavCredentials.Account(account.loginName, account.appPassword)
+        val creds = DavCredentials.Account(account.login, account.appPassword)
         val root = pairingRoot(dav, creds, account.server)
         dav.mkcol("${root.substringBeforeLast('/')}", creds)
         dav.mkcol(root, creds)
@@ -273,7 +274,7 @@ object Pairing {
     fun confirm(context: Context, pending: Pending) {
         val account = SecureStore.loadAccount(context) ?: throw Exception(Tr.s(R.string.pair_not_signed_in))
         val dav = WebDavClient()
-        val creds = DavCredentials.Account(account.loginName, account.appPassword)
+        val creds = DavCredentials.Account(account.login, account.appPassword)
         val base = dav.findAccountBase(account.server, creds)
         val passphrase = passphraseOf(pending.p)
         val solo = SoloSync.prepare(context, dav, account, base, SecureStore.getOrCreateMemberId(context))
@@ -294,7 +295,7 @@ object Pairing {
         pending.p.fill(0)
         runCatching {
             val account = SecureStore.loadAccount(context) ?: return
-            WebDavClient().delete(pending.respUrl, DavCredentials.Account(account.loginName, account.appPassword))
+            WebDavClient().delete(pending.respUrl, DavCredentials.Account(account.login, account.appPassword))
         }
         SecureStore.logEvent(context, "pairing_aborted", "id=${pending.idHex.take(8)}…")
         LogFile.log(TAG, "pairing v2 aborted by the user (response deleted, nothing published)")
@@ -308,11 +309,11 @@ object Pairing {
      * copy state. hist/ stays (open owner question). The marker and the base deletion must succeed, else nothing is forgotten.
      */
     @Throws(Exception::class)
-    fun unpair(context: Context) {
+    fun unpair(context: Context, account: LoginFlow.Account? = SecureStore.loadAccount(context)) {
         val passphrase = SecureStore.loadViewerPassphrase(context)
-        SecureStore.loadAccount(context)?.let { account ->
+        if (account != null) {
             val dav = WebDavClient()
-            val creds = DavCredentials.Account(account.loginName, account.appPassword)
+            val creds = DavCredentials.Account(account.login, account.appPassword)
             val base = dav.findAccountBase(account.server, creds)
             val solo = SoloSync.prepare(context, dav, account, base, SecureStore.getOrCreateMemberId(context))
             if (passphrase != null) solo.publishUnpairMarker(context, passphrase)

@@ -23,15 +23,10 @@ import io.github.vipemee.hopmap.util.DeviceName
 import io.github.vipemee.hopmap.R
 import org.json.JSONArray
 import org.json.JSONObject
-import io.github.vipemee.hopmap.auth.MurenaClient
 import io.github.vipemee.hopmap.auth.SecureStore
+import io.github.vipemee.hopmap.group.GroupSync
+import io.github.vipemee.pond.ui.AnimalStyles
 import io.github.vipemee.hopmap.databinding.ActivitySettingsBinding
-import io.github.vipemee.hopmap.mls.GroupConfig
-import io.github.vipemee.hopmap.mls.GroupRepository
-import io.github.vipemee.hopmap.mls.GroupRole
-import io.github.vipemee.hopmap.mls.MlsEngineUnavailableException
-import io.github.vipemee.hopmap.mls.MlsEngines
-import io.github.vipemee.hopmap.sync.GroupSync
 import io.github.vipemee.hopmap.sync.SoloSync
 import io.github.vipemee.hopmap.util.LogFile
 import io.github.vipemee.hopmap.webdav.DavCredentials
@@ -128,7 +123,6 @@ class SettingsActivity : AppCompatActivity() {
                     }
                     val days = values[position]
                     SecureStore.saveUserRetentionDays(this@SettingsActivity, days)
-                    applyRetentionToSession(days)
                     binding.tvStatus.text = getString(R.string.history_depth) + " : " + labels[position]
                 }
 
@@ -189,7 +183,7 @@ class SettingsActivity : AppCompatActivity() {
             SecureStore.saveOwnUsername(this, v)
             if (v.isEmpty()) getString(R.string.username_cleared) else getString(R.string.username_saved, v)
         }
-        val login = SecureStore.loadAccount(this)?.loginName
+        val login = SecureStore.loadAccount(this)?.login
         binding.tvUsernameAccount.text = if (login != null) getString(R.string.username_account, login) else getString(R.string.username_no_account)
         // DN2: the name shown in the owner's own desktop viewer; empty = default "Maker Model".
         binding.etDeviceName.hint = DeviceName.default(android.os.Build.MANUFACTURER, android.os.Build.MODEL)
@@ -453,7 +447,7 @@ class SettingsActivity : AppCompatActivity() {
             put("loginPollMaxAttempts", SecureStore.loadLoginPollMaxAttempts(this@SettingsActivity))
             put("recordingActive", SecureStore.loadSharingActive(this@SettingsActivity))
             put("hasMurenaAccount", SecureStore.loadAccount(this@SettingsActivity) != null)
-            put("hasGroup", SecureStore.loadGroupSession(this@SettingsActivity) != null)
+            put("hasGroup", GroupSync.active(this@SettingsActivity) != null)
         }
 
         // Diagnostic log: the last N LINES (F1-2), each capped; not the last N characters.
@@ -469,7 +463,7 @@ class SettingsActivity : AppCompatActivity() {
 
         return JSONObject().apply {
             put("app", JSONObject().put("name", "HopMap").put("version", versionName).put("versionCode", versionCode))
-            put("exportedAt", GroupRepository.isoNow())
+            put("exportedAt", io.github.vipemee.hopmap.sync.SoloSync.isoNow())
             if ("device" in selected) put("device", device)
             if ("sensors" in selected) {
                 put("sensors", sensorInfo)
@@ -581,7 +575,7 @@ class SettingsActivity : AppCompatActivity() {
                                 val dav = io.github.vipemee.hopmap.webdav.WebDavClient()
                                 val base = dav.findAccountBase(
                                     account.server,
-                                    io.github.vipemee.hopmap.webdav.DavCredentials.Account(account.loginName, account.appPassword),
+                                    io.github.vipemee.hopmap.webdav.DavCredentials.Account(account.login, account.appPassword),
                                 )
                                 val failed = SoloSync.prepare(ctx, dav, account, base, SecureStore.getOrCreateMemberId(ctx)).deleteAllServerSide(ctx)
                                 serverNote = if (failed.isEmpty()) getString(R.string.delete_all_trace_server_done) else getString(R.string.delete_all_trace_server_pending)
@@ -1059,23 +1053,4 @@ class SettingsActivity : AppCompatActivity() {
             SecureStore.saveLoginPollMaxAttempts(this, it.toInt())
         }
     }
-
-    /** Applies the history depth to the active group session (server-side purge). */
-    private fun applyRetentionToSession(days: Int) {
-        val session = SecureStore.loadGroupSession(this) ?: return
-        SecureStore.saveGroupSession(this, session.copy(retentionDays = days))
-        // Also updates the local copy of the group config.
-        SecureStore.loadGroupConfig(this)?.let { json ->
-            try {
-                val config = GroupConfig.fromJson(json)
-                if (config.groupId == session.groupId) {
-                    SecureStore.saveGroupConfig(this, config.copy(retentionDays = days).toJson())
-                }
-            } catch (e: Exception) {
-                LogFile.log(TAG, "applyRetention local config: ${e.message}")
-            }
-        }
-    }
-
-    /** Shows the group members — from the local config (fallback: config.bin MLS). */
 }

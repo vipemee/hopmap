@@ -12,10 +12,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import io.github.vipemee.hopmap.auth.SecureStore
-import io.github.vipemee.hopmap.mls.GroupRepository
-import io.github.vipemee.hopmap.mls.InviteLink
-import io.github.vipemee.hopmap.mls.MlsEngines
-import io.github.vipemee.hopmap.mls.MlsKmpEngine
+import io.github.vipemee.hopmap.group.GroupSync
 import io.github.vipemee.hopmap.util.LogFile
 import io.github.vipemee.hopmap.webdav.DavCredentials
 import io.github.vipemee.hopmap.webdav.WebDavClient
@@ -24,8 +21,8 @@ import io.github.vipemee.hopmap.webdav.WebDavClient
  * Periodic background sync (ADR 14 adapted: no push in MVP) via AlarmManager
  * (framework — no androidx.work dependency): setAndAllowWhileIdle always, plus setAlarmClock (exact, fires
  * in Doze, shows the alarm icon) only while walking or in a vehicle and when the setting allows it (AlarmPolicy),
- * network constraint checked on wake-up. The receiver downloads the modified
- * MLS positions (ETags), applies the messages relayed in mls/, purges the cooperative
+ * network constraint checked on wake-up. The receiver syncs the groups (members, keys, modified
+ * positions), purges the cooperative
  * history, and — when sharing is active — records a fresh position (daemon mode).
  *
  * The wake-up interval is NOT fixed: it is the interval matching the detected movement
@@ -132,7 +129,7 @@ class SyncReceiver : BroadcastReceiver() {
                 } else if (UploadPacer.enabled(appContext)) {
                     // A1-12: record only; the point waits for the next upload slot.
                     SecureStore.saveLastCycleTs(appContext, now)
-                    publishCurrentIfSharing(appContext, null, null, defer = true)
+                    publishCurrentIfSharing(appContext, null, defer = true)
                     val state = io.github.vipemee.hopmap.location.MovementState.fromLabel(SecureStore.loadMovementClass(appContext))
                     val interval = io.github.vipemee.hopmap.location.AdaptiveInterval.next(appContext, state, SecureStore.loadIntervalTargets(appContext)).let { WatchMode.capInterval(appContext, it) }
                     SecureStore.saveLastIntervalMs(appContext, interval)
@@ -170,8 +167,8 @@ class SyncReceiver : BroadcastReceiver() {
     }
 
     /**
-     * One daemon cycle: refresh the movement state, then sync (offline queue, pending join,
-     * group positions, solo purge) and — when sharing is active — record a fresh position.
+     * One daemon cycle: refresh the movement state, then sync (offline queue, solo purge, groups)
+     * and — when sharing is active — record a fresh position.
      */
     private suspend fun runDaemonCycle(appContext: Context) {
         SecureStore.saveLastCycleTs(appContext, System.currentTimeMillis())
@@ -183,130 +180,33 @@ class SyncReceiver : BroadcastReceiver() {
         } catch (e: Exception) {
             LogFile.log(TAG, "SyncReceiver movement sample error: ${LogFile.brief(e)}")
         }
-        run {
-            val engine = try {
-                // Cold start from the alarm: HopMapApp restores the MLS state on a background
-                // thread that may not be done yet — wait for it (bounded, user setting).
-                MlsEngines.await(SecureStore.loadEngineInitTimeoutMs(appContext))
-            } catch (e: Exception) {
-                // MLS engine not plugged in yet: log it and let the next cycle retry.
-                LogFile.log(TAG, "SyncReceiver: MLS engine unavailable (${LogFile.brief(e)})")
-                return@run
-            }
-            val session = SecureStore.loadGroupSession(appContext)
-            if (session == null) {
-                // Not a group member yet: a join request may have been approved
-                // by the admin in the meantime — try to process the Welcome relayed in mls/.
-                try {
-                    val pending = SecureStore.loadPendingJoin(appContext)
-                    val invite = pending?.let { InviteLink.parse(it.inviteLink) }
-                    if (pending != null && invite != null) {
-                        val accountCreds = SecureStore.loadAccount(appContext)
-                        if (accountCreds != null) {
-                            val joinEngine = MlsEngines.fresh() // A0-5: never the active group's engine
-                            joinEngine.importPendingBundle(pending.bundle)
-                            val dav = WebDavClient()
-                            val account = DavCredentials.Account(accountCreds.loginName, accountCreds.appPassword)
-                            val base = dav.findAccountBase(accountCreds.server, account)
-                            val joined = GroupRepository(dav, joinEngine)
-                                .tryCompletePendingJoin(
-                                    invite,
-                                    SecureStore.groupMemberId(appContext, invite.groupId), // A1-12: same per-group id as the KeyPackage
-                                    accountCreds.loginName,
-                                    account,
-                                    accountCreds.server,
-                                    base,
-                                    SecureStore.loadUserRetentionDays(appContext),
-                                )
-                            if (joined != null) {
-                                MlsEngines.register(joinEngine) // A0-5
-                                SecureStore.saveGroupSession(appContext, joined)
-                                SecureStore.addGroupSession(appContext, joined)
-                                SecureStore.clearPendingJoin(appContext)
-                                GroupRepository.invitationKey(invite)?.let {
-                                    SecureStore.addDismissedInvites(appContext, listOf(it)) // used
-                                }
-                                LogFile.log(TAG, "join approved in the background, group ${joined.groupId.take(8)} joined")
-                                GroupSync.publishLastKnownNow(appContext, dav, joinEngine, joined)
-                            }
-                        }
-                    }
-                } catch (e: Exception) {
-                    LogFile.log(TAG, "SyncReceiver pending join error: ${LogFile.brief(e)}")
-                }
-                // Still no group: if a Murena account is configured, do the cooperative purge
-                // of the solo trace (the wake-up triggers no GPS read unless sharing is active).
-                if (SecureStore.loadGroupSession(appContext) == null) {
-                    try {
-                        val account = SecureStore.loadAccount(appContext)
-                        if (account != null) {
-                            val base = WebDavClient().findAccountBase(
-                                account.server,
-                                DavCredentials.Account(account.loginName, account.appPassword),
-                            )
-                            val solo = SoloSync.prepare(
-                                appContext, WebDavClient(), account, base,
-                                SecureStore.getOrCreateMemberId(appContext),
-                            )
-                            // Flushed raw points go to the history only — never overwrite the displayed position.
-                            PositionOutbox.flushBatched(appContext, SecureStore.loadFixedUploadBatchMax(appContext)) { pts -> solo.publishSlot(appContext, pts, null) } // MV5
-                            solo.purgeRetention(SecureStore.loadUserRetentionDays(appContext))
-                            io.github.vipemee.hopmap.pairing.Pairing.resealViewerIfDue(appContext, solo)
-                            // Daemon mode: if sharing is active, the wake-up also
-                            // grabs a GPS position and publishes it (the app doesn't need to be open).
-                            publishCurrentIfSharing(appContext, solo, null)
-                        }
-                    } catch (e: Exception) {
-                        LogFile.log(TAG, "SyncReceiver solo error: ${LogFile.brief(e)}")
-                    }
-                }
-                return@run
-            }
-            try {
-                val sync = GroupSync.forSession(WebDavClient(), MlsEngines.forGroup(session.groupId), session, SecureStore.loadAccount(appContext)) // A0-5
-                // Offline queue: re-send pending positions as soon as the
-                // network is back, even if the app is closed.
-                // Flushed raw points go to the history only — never overwrite the displayed position.
-                PositionOutbox.flush(appContext) { pending ->
-                    sync.publishPosition(appContext, pending, currentGeojson = SecureStore.loadOwnLastPosition(appContext) ?: pending)
-                }
-                // Daemon mode: same, the current position is published even with the app closed.
-                val account = SecureStore.loadAccount(appContext)
-                if (account != null) {
-                    try {
-                        val base = WebDavClient().findAccountBase(
-                            account.server,
-                            DavCredentials.Account(account.loginName, account.appPassword),
-                        )
-                        val solo = SoloSync.prepare(appContext, WebDavClient(), account, base, SecureStore.getOrCreateMemberId(appContext))
-                        publishCurrentIfSharing(appContext, solo, sync)
-                        io.github.vipemee.hopmap.pairing.Pairing.resealViewerIfDue(appContext, solo)
-                    } catch (e: Exception) {
-                        LogFile.log(TAG, "SyncReceiver daemon solo error: ${LogFile.brief(e)}")
-                    }
-                } else {
-                    publishCurrentIfSharing(appContext, null, sync)
-                }
-                val points = sync.syncPositions(appContext)
-                sync.purgeRetention()
-                LogFile.log(TAG, "SyncReceiver OK (${points.length()} position(s))")
-            } catch (e: Exception) {
-                LogFile.log(TAG, "SyncReceiver error: ${LogFile.brief(e)}")
-            }
+        val account = SecureStore.loadAccount(appContext) ?: return
+        try {
+            val base = WebDavClient().findAccountBase(account.server, DavCredentials.Account(account.login, account.appPassword))
+            val solo = SoloSync.prepare(appContext, WebDavClient(), account, base, SecureStore.getOrCreateMemberId(appContext))
+            // Flushed raw points go to the history only — never overwrite the displayed position.
+            PositionOutbox.flushBatched(appContext, SecureStore.loadFixedUploadBatchMax(appContext)) { pts -> solo.publishSlot(appContext, pts, null) } // MV5
+            solo.purgeRetention(SecureStore.loadUserRetentionDays(appContext))
+            io.github.vipemee.hopmap.pairing.Pairing.resealViewerIfDue(appContext, solo)
+            // Daemon mode: if sharing is active, the wake-up also
+            // grabs a GPS position and publishes it (the app doesn't need to be open).
+            publishCurrentIfSharing(appContext, solo)
+        } catch (e: Exception) {
+            LogFile.log(TAG, "SyncReceiver solo error: ${LogFile.brief(e)}")
         }
+        GroupSync.round(appContext)?.let { LogFile.log(TAG, "SyncReceiver group error: ${LogFile.brief(it)}") }
     }
 
     /**
      * Daemon mode: if location sharing is active, grabs a fresh position and
-     * publishes it in the account's private folder ([solo], always) and in the shared folder of the
-     * group ([group], latest position only). Called on each alarm wake-up:
+     * publishes it in the account's private folder ([solo], always) and to the groups the user
+     * shares with (latest position only). Called on each alarm wake-up:
      * the app keeps recording even when closed (the foreground service remains the main
      * mechanism while the app is open).
      */
     private fun publishCurrentIfSharing(
         context: android.content.Context,
         solo: SoloSync?,
-        group: GroupSync?,
         defer: Boolean = false,
     ) {
         if (!SecureStore.loadSharingActive(context)) return
@@ -493,11 +393,7 @@ class SyncReceiver : BroadcastReceiver() {
                 LogFile.log(TAG, "daemon solo queued: ${LogFile.brief(e)}")
                 NetBackoff.noteFailure(context, e)
             }
-            try {
-                group?.publishPosition(context, geojson, currentGeojson = current)
-            } catch (e: Exception) {
-                LogFile.log(TAG, "daemon group failed: ${LogFile.brief(e)}")
-            }
+            GroupSync.publish(context, current)
             LogFile.log(TAG, "daemon: position published (app closed)")
         } catch (e: Exception) {
             LogFile.log(TAG, "daemon: no position available: ${LogFile.brief(e)}")

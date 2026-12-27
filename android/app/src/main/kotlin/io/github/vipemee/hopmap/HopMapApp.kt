@@ -4,10 +4,13 @@ import android.app.Application
 import android.os.Looper
 import android.os.StrictMode
 import io.github.vipemee.hopmap.auth.SecureStore
-import io.github.vipemee.hopmap.mls.MlsEngines
-import io.github.vipemee.hopmap.mls.MlsKmpEngine
+import io.github.vipemee.hopmap.group.GroupSync
+import io.github.vipemee.hopmap.group.HopMapHost
 import io.github.vipemee.hopmap.sync.SyncScheduler
 import io.github.vipemee.hopmap.util.LogFile
+import io.github.vipemee.pond.Pond
+import io.github.vipemee.pond.PondOwner
+import kotlin.concurrent.thread
 
 /**
  * HopMap app entry point.
@@ -16,7 +19,10 @@ import io.github.vipemee.hopmap.util.LogFile
  * (MLS, RFC 9420) — the server cannot read any position — secrets stored encrypted
  * via the Android Keystore (EncryptedSharedPreferences, adapted from ShareMyLoc).
  */
-class HopMapApp : Application() {
+open class HopMapApp : Application(), PondOwner {
+
+    /** The account and the shared groups. Read from the disk at the first use, in the start-up thread below. */
+    override val pond by lazy { Pond(HopMapHost(this)) }
 
     override fun onCreate() {
         super.onCreate()
@@ -60,19 +66,17 @@ class HopMapApp : Application() {
             )
         }
         // App context for the HTTP clients, so their timeouts are user settings (AGENTS.md rule).
-        io.github.vipemee.hopmap.auth.MurenaClient.appContext = this
         io.github.vipemee.hopmap.webdav.WebDavClient.appContext = this
         // Main-thread watchdog (CR-I4): only while an activity is visible, or always in debug builds.
         io.github.vipemee.hopmap.util.MainWatchdog.install(this, BuildConfig.DEBUG)
         // SecureStore = EncryptedSharedPreferences = Android Keystore disk I/O: NEVER on the
         // main thread (startup ANR — see hopmap.log StrictMode DiskRead/DiskWrite bursts at
-        // process start). MLS engine restore + sync alarm therefore run on a background thread;
-        // MlsEngines.engine/soloEngine are @Volatile, safe to publish from here.
-        Thread {
+        // process start). It is opened, with the groups and the sync alarm, on a background thread.
+        thread(name = START_THREAD) {
             try {
-                // One-time: groups joined before per-group consent existed keep receiving
-                // positions (must run before any new join is saved, A1-7).
-                SecureStore.isGroupSharingEnabled(this, "")
+                // A sign-out cut short, then once the groups of the versions before pond-kit.
+                if (SecureStore.isSignOutPending(this)) SecureStore.clearAccountData(this)
+                SecureStore.forgetOldGroups(this)
                 // F1: log line cap and counter interval come from the settings (off the main thread).
                 LogFile.setLineMaxChars(SecureStore.loadLogLineMaxChars(this)); LogFile.setBlockMaxChars(SecureStore.loadLogBlockMaxChars(this))
                 io.github.vipemee.hopmap.util.UsageStats.global.intervalMs = SecureStore.loadStatsIntervalMs(this)
@@ -99,52 +103,18 @@ class HopMapApp : Application() {
                     val n = io.github.vipemee.hopmap.util.ExportFiles.deleteOlderThan(java.io.File(cacheDir, "exports"), System.currentTimeMillis(), SecureStore.loadExportKeepMs(this))
                     if (n > 0) LogFile.log("HopMapApp", "$n shared export file(s) deleted (CR-S1)")
                 }
-                // MLS engine (mls-kmp, RFC 9420) + restore of the encrypted persisted group state.
-                // The MLS state is only restored if it matches the group of the saved session
-                // (otherwise decryption of the active group's blobs would fail).
-                // A0-5: one state PER GROUP. One-time migration of the old single state: it is
-                // filed under the group it belongs to (it used to be discarded on a mismatch).
-                SecureStore.loadMlsState(this)?.let { state ->
-                    try {
-                        val legacy = MlsEngines.newGroupEngine(this)
-                        legacy.importState(state)
-                        legacy.groupId?.let { gid ->
-                            if (SecureStore.loadMlsStateFor(this, gid) == null) SecureStore.saveMlsStateFor(this, gid, state)
-                            LogFile.log("HopMapApp", "MLS state moved to its group (${gid.take(8)}…)")
-                        }
-                        SecureStore.clearLegacyMlsState(this)
-                    } catch (e: Exception) {
-                        LogFile.log("HopMapApp", "legacy MLS state migration failed: ${e.message}")
-                    }
+                try {
+                    LogFile.log("HopMapApp", "groups: ${pond.views.size}")
+                    GroupSync.removeWithdrawn(this)
+                } catch (e: Exception) {
+                    LogFile.log("HopMapApp", "groups unreadable: ${LogFile.brief(e)}") // recording goes on without them
                 }
-                MlsEngines.init(this, MlsEngines.newGroupEngine(this))
-                SecureStore.loadGroupSession(this)?.let { s ->
-                    val e = MlsEngines.forGroup(s.groupId)
-                    LogFile.log("HopMapApp", "MLS state restored (group ${s.groupId.take(8)}…, epoch ${e.epoch})")
-                }
-                // Solo-mode MLS engine (ADR 15): restore of the persisted state, if any.
-                // Same lock as SoloSync.prepare: only one of them initialises the solo engine.
-                synchronized(MlsEngines.soloInitLock) {
-                    if (MlsEngines.soloEngine == null) {
-                        val solo = MlsEngines.newSoloEngine(this)
-                        SecureStore.loadSoloMlsState(this)?.let { state ->
-                            try {
-                                solo.importState(state)
-                                LogFile.log("HopMapApp", "solo MLS state restored (group ${solo.groupId?.take(8)}…)")
-                            } catch (e: Exception) {
-                                LogFile.log("HopMapApp", "solo MLS state restore failed: ${e.message}")
-                            }
-                        }
-                        MlsEngines.soloEngine = solo
-                    }
-                }
-                // Sync alarm at startup: also needed when no group session is active
-                // (join request pending admin approval).
+                // Sync alarm at startup.
                 SyncScheduler.enqueue(this)
             } catch (e: Exception) {
                 LogFile.logBlock("HopMapApp", "background init failed: ${e.stackTraceToString()}")
             }
-        }.start()
+        }
     }
 
     /** True when the process was started for an activity (foreground importance), not a receiver/service. */
@@ -184,5 +154,9 @@ class HopMapApp : Application() {
         } catch (e: Exception) {
             LogFile.log("ExitInfo", "exit info unavailable: ${e.message}")
         }
+    }
+
+    companion object {
+        const val START_THREAD = "hopmap-start"
     }
 }

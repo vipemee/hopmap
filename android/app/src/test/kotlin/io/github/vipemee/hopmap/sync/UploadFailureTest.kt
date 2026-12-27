@@ -66,7 +66,7 @@ class UploadFailureTest {
         assertEquals(Kind.SERVER_REFUSED, UploadFailure.classify(java.io.IOException("PUT HTTP 500")))
         assertEquals(Kind.SERVER_REFUSED, UploadFailure.classify(WebDavClient.PreconditionFailedException("PUT HTTP 412")))
         assertEquals(Kind.SERVER_REFUSED, UploadFailure.classify(WebDavClient.NotFoundException("GET HTTP 404")))
-        assertEquals(Kind.SERVER_REFUSED, UploadFailure.classify(io.github.vipemee.hopmap.auth.MurenaClient.AuthException("HTTP 401")))
+        assertEquals(Kind.SERVER_REFUSED, UploadFailure.classify(io.github.vipemee.hopmap.webdav.WebDavClient.AuthException("HTTP 401")))
         assertFalse(UploadFailure.meansOffline(Kind.SERVER_REFUSED))
         assertEquals("refused", UploadFailure.statusDetail(Kind.SERVER_REFUSED))
         assertEquals(Kind.OTHER, UploadFailure.classify(IllegalStateException("bug")))

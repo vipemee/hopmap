@@ -22,7 +22,6 @@ class GuardPathTest {
             "/remote.php/webdav/Shared/$gid/mls/",
             "/remote.php/webdav/$gid (2)/config.bin",
             "/nextcloud/remote.php/webdav/HopMap/",
-            "/public.php/webdav/pos/x.bin",
         )) assertTrue(p, WebDavClient.isAllowedDavPath(p))
     }
 
@@ -31,6 +30,7 @@ class GuardPathTest {
         for (p in listOf(
             "",
             "/remote.php/webdav/HopMapX/a",
+            "/public.php/webdav/pos/x.bin",
             "/remote.php/webdav/Documents/secret.pdf",
             "/remote.php/webdav/HopMap/../Documents/secret.pdf",
             "/remote.php/webdav/HopMap/./x",

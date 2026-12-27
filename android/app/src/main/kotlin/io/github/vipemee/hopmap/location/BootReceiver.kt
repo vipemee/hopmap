@@ -16,7 +16,7 @@ import io.github.vipemee.hopmap.util.LogFile
  *
  * The sharing foreground service is NOT restarted here: since Android 12, a foreground service
  * cannot be started from the background (BOOT_COMPLETED is not an
- * exemption). It is restarted by HomeActivity the next time the app is opened if
+ * exemption). It is restarted by MapActivity the next time the app is opened if
  * sharing was active (SecureStore.loadSharingActive).
  */
 class BootReceiver : BroadcastReceiver() {

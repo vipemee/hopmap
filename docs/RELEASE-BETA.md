@@ -16,6 +16,9 @@ intended for testers (e.g. the developer's second phone) via **GitHub Releases
 - JDK 17 (`JAVA_HOME=C:/dev/java/jdk17`), Android SDK (`ANDROID_HOME=C:/android_sdk`,
   platforms `android-37` + build-tools installed).
 - `android/local.properties` contains `sdk.dir=C:/android_sdk` (gitignored file).
+- The library [`pond-kit`](https://github.com/vipemee/pond-kit) (account and groups), built with the app: its folder
+  next to this repository, or `-PpondKitDir=<path>`. The release workflow takes the tag named by `POND_KIT_REF`:
+  push that tag before the one of HopMap.
 - The `gradlew` script of this repository does not initialize `APP_HOME`: run gradle with
   `APP_HOME` set explicitly.
 

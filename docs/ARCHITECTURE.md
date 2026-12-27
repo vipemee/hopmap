@@ -1,7 +1,7 @@
 # HopMap Architecture — MVP (Murena Workspace backend)
 
 Group location sharing, end-to-end encrypted, **without a dedicated server**: storage and relay go
-through **Murena Workspace (Nextcloud)** via WebDAV + public links, as in the previous ShareMyLoc
+through **Murena Workspace (Nextcloud)** via WebDAV + folders shared between accounts, as in the previous ShareMyLoc
 project. No personal hosting is needed for the MVP.
 
 - Principles: see [README.md](../README.md)
@@ -17,12 +17,9 @@ project. No personal hosting is needed for the MVP.
 │  App Android   │ ◄──────────────────────► │  Murena Workspace           │
 │  (Kotlin,      │   MLS-encrypted blobs    │  (Nextcloud, murena.io      │
 │   io.github.vipemee.hopmap│  + metadata only        │   or self-hosted instance)  │
-└────────────────┘                          │  folder shared via public   │
-                                            │  editable link (WebDAV)     │
+└────────────────┘                          │  folder shared with the     │
+                                            │  accounts of the members    │
                                             └─────────────────────────────┘
-        ▲
-        │ lien d'invitation hopmap://join#... (QR) — membres sans compte Murena
-        │ (token du lien public en identifiant WebDAV, aucun compte requis)
 ```
 
 **Golden rule: zero-knowledge.** Murena only stores and sees **MLS-encrypted blobs** and
@@ -41,21 +38,15 @@ Each HopMap group = one **MLS group**, as decided (ADR 6).
   `speed_mps`, `bearing_deg`, `provider`), stored in `pos/<membre>.bin` (current location,
   overwritten) and `hist/YYYY-MM-DD/<membre>.bin` (day's history).
 - Revocation: removal Commit MLS → new epoch → the excluded member can no longer decrypt anything.
-  The admin additionally deletes the excluded member's files (WebDAV DELETE, the public link has
-  permission 15).
+  The admin's phone also revokes the share and deletes the excluded member's files.
 - MLS authenticates each message: a member cannot forge another member's location.
 
 ## 3. Authentication and roles
 
-Two profiles, no Murena account password ever entered in the app:
-
-1. **Creator / admin**: Murena account, sign-in via **Login Flow v2** (isolated WebView, reused
-   from ShareMyLoc) → **revocable app password**, used as Basic Auth on WebDAV to create the
-   group folder and the **editable public share** via the OCS API (`shareType=3`,
-   `permissions=15` = read+write+create+delete, optional link password).
-2. **Members**: **no account required**. The invitation link `hopmap://join#...` (QR code) contains
-   the server URL, the public link token and optionally the link password. On the public WebDAV
-   endpoint (`/public.php/webdav/`), the **token acts as the identifier** in Basic Auth.
+Everyone who shares with a group has a Murena account; its password is never entered in the app. Sign-in uses
+**Login Flow v2** → **revocable app password**, used as Basic Auth. The creator shares the group folder with the
+accounts of the members, whose invitation appears in their app. The code is the library `pond-kit`, shared
+with FrogTick (BACKEND-WEBDAV.md §3).
 
 The app password is stored encrypted on the Android side (`EncryptedSharedPreferences` +
 Android Keystore MasterKey, reused from ShareMyLoc). It can be revoked at any time in the Murena
@@ -70,7 +61,7 @@ endpoint roots used for connectivity probing. All HopMap data lives under `HopMa
 
 > Local accounts (email + password): impossible without a dedicated server (ADR 8) → postponed to
 > the "dedicated server" mode in V2. In the MVP, authentication goes exclusively through Murena
-> (creator) or through the public link (members).
+> accounts.
 
 ## 4. Android client (Kotlin, `io.github.vipemee.hopmap`)
 
@@ -109,7 +100,7 @@ No server-side purge possible (no server) → **cooperative retention on the cli
 ## 6. "Find my phone" web app (V2)
 
 Nextcloud does not send CORS headers on its WebDAV/OCS endpoints: a browser therefore cannot call
-the public link directly. The V2 web app therefore requires the **dedicated server mode** (§9,
+them directly. The V2 web app therefore requires the **dedicated server mode** (§9,
 which adds CORS and real push), or a CORS proxy configured by the user themselves (at their own
 risk: the proxy sees the metadata). In the MVP without a dedicated server, the fallback for
 finding a phone is another group member's Android app.
@@ -130,7 +121,7 @@ finding a phone is another group member's Android app.
 - **Transport**: HTTPS mandatory (WebView and OkHttp: system authorities only, cleartext blocked
   on the Android side).
 - **Known limits of the Murena backend**: instance throughput/quotas (Murena free tier), possible
-  disabling of editable public links by the instance admin, no push.
+  sharing between accounts disabled by the instance admin, no push.
 - **Sealed blob risk (ADR 16)**: `HopMap/solo/keystore.sealed` (trace encrypted with a key derived
   from the Murena password) is hosted on the Murena server. An attacker compromising this server
   can attempt an **offline brute-force of the Murena password** against this blob — the same risk
@@ -143,8 +134,8 @@ finding a phone is another group member's Android app.
 
 ## 8. Roadmap
 
-- **MVP**: Murena auth (Login Flow v2) for the creator, public link for members, MLS groups
-  (link/QR invitation), live Android sharing (adaptive foreground service), encrypted 30-day
+- **MVP**: Murena auth (Login Flow v2) for every member, MLS groups
+  (folder shared with their accounts), live Android sharing (adaptive foreground service), encrypted 30-day
   history with cooperative purge, MapLibre map, exclusion = MLS Commit + DELETE.
 - **V2**: "find my phone" web app (requires the dedicated server), self-hosted dedicated server
   (Node/TS + PostgreSQL + WebSocket + ntfy push — bootstrap code in `server/`, `docker/`),

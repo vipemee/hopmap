@@ -2,18 +2,14 @@ package io.github.vipemee.hopmap.sync
 
 import android.content.Context
 import android.util.Base64
-import io.github.vipemee.hopmap.auth.MurenaClient
 import io.github.vipemee.hopmap.auth.SecureStore
-import io.github.vipemee.hopmap.mls.GroupConfig
-import io.github.vipemee.hopmap.mls.GroupRepository
-import io.github.vipemee.hopmap.mls.GroupRole
-import io.github.vipemee.hopmap.mls.MemberInfo
-import io.github.vipemee.hopmap.mls.MlsEngine
-import io.github.vipemee.hopmap.mls.MlsEngines
-import io.github.vipemee.hopmap.mls.MlsKmpEngine
 import io.github.vipemee.hopmap.util.LogFile
 import io.github.vipemee.hopmap.webdav.DavCredentials
 import io.github.vipemee.hopmap.webdav.WebDavClient
+import io.github.vipemee.pond.Groups
+import io.github.vipemee.pond.LoginFlow
+import io.github.vipemee.pond.MlsEngine
+import io.github.vipemee.pond.MlsKmpEngine
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -35,7 +31,7 @@ import java.util.TimeZone
  *
  * Zero knowledge preserved: the encryption is that of a single-member MLS group
  * (created locally via [MlsKmpEngine.createGroup], state persisted separately in
- * [SecureStore.saveSoloMlsState] via [MlsEngines.soloEngine]). The Murena server cannot
+ * [SecureStore.saveSoloMlsState]). The Murena server cannot
  * read anything.
  */
 class SoloSync private constructor(
@@ -53,6 +49,8 @@ class SoloSync private constructor(
     companion object {
 
         private const val TAG = "SoloSync"
+        /** HopMap's folder in the account; the shared groups are there too. */
+        const val ROOT_FOLDER = "HopMap"
         const val SOLO_FOLDER = "solo"
         const val VIEWER_DELTA_FOLDER = "viewer-delta"
 
@@ -68,7 +66,50 @@ class SoloSync private constructor(
          * and would otherwise write the same pos.bin.
          */
         fun soloBase(webdavBase: String, memberId: String): String =
-            webdavBase.trimEnd('/') + "/${GroupRepository.ROOT_FOLDER}/$SOLO_FOLDER/$memberId"
+            webdavBase.trimEnd('/') + "/$ROOT_FOLDER/$SOLO_FOLDER/$memberId"
+
+        fun isoNow(): String = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
+            .apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date())
+
+        private var soloEngine: MlsKmpEngine? = null
+
+        /** One engine per process: two would use the same message keys twice. Its state is stored after every change (A0-3). */
+        @Synchronized
+        private fun engine(context: Context): MlsEngine = soloEngine ?: run {
+            val app = context.applicationContext
+            val fresh = MlsKmpEngine(persister = { SecureStore.saveSoloMlsState(app, it) })
+            SecureStore.loadSoloMlsState(app)?.let { state ->
+                try {
+                    fresh.importState(state)
+                    LogFile.log(TAG, "solo MLS state restored (group ${fresh.groupId?.take(8)}…)")
+                } catch (e: Exception) {
+                    LogFile.log(TAG, "solo MLS state unreadable: ${LogFile.brief(e)}")
+                }
+            }
+            soloEngine = fresh
+            fresh
+        }
+
+        /** Signed out: the next account gets a new solo group. */
+        @Synchronized
+        fun forgetEngine() {
+            soloEngine = null
+        }
+
+        /** config.bin: a group of one. */
+        internal fun config(groupId: String, memberId: String, retentionDays: Int, now: String): String = JSONObject()
+            .put("version", 1).put("groupId", groupId).put("name", "solo").put("retentionDays", retentionDays)
+            .put("createdBy", memberId).put("createdAt", now)
+            .put("members", JSONArray().put(JSONObject().put("memberId", memberId).put("role", "ADMIN").put("addedAt", now)))
+            .toString()
+
+        /** The folders of [root] and its config.bin. A folder that exists is no error. */
+        private fun makeTree(context: Context, dav: WebDavClient, engine: MlsEngine, creds: DavCredentials.Account, webdavBase: String, root: String, memberId: String) {
+            val top = webdavBase.trimEnd('/') + "/$ROOT_FOLDER"
+            for (folder in listOf(top, "$top/$SOLO_FOLDER", root, "$root/hist")) dav.mkcol(folder, creds)
+            val config = config(engine.groupId!!, memberId, SecureStore.loadUserRetentionDays(context), isoNow())
+            dav.put("$root/config.bin", engine.encryptApplicationMessage(config.toByteArray(Charsets.UTF_8)), creds)
+        }
 
         private fun dayStamp(): String =
             SimpleDateFormat("yyyy-MM-dd", Locale.US)
@@ -78,38 +119,21 @@ class SoloSync private constructor(
         /**
          * Prepares solo mode for a Murena account: restores the persisted solo MLS state, or
          * creates the solo group (epoch 0) + the WebDAV tree + encrypted config.bin.
-         * Returns a ready-to-publish/read [SoloSync]. The solo engine is also exposed via
-         * [MlsEngines.soloEngine].
+         * Returns a ready-to-publish/read [SoloSync].
          */
         @Throws(Exception::class)
         fun prepare(
             context: Context,
             dav: WebDavClient,
-            account: MurenaClient.AppCredentials,
+            account: LoginFlow.Account,
             webdavBase: String,
             memberId: String,
         ): SoloSync {
 
-            val creds = DavCredentials.Account(account.loginName, account.appPassword)
+            val creds = DavCredentials.Account(account.login, account.appPassword)
             val root = soloBase(webdavBase, memberId)
 
-            // ONE initialisation of the solo engine (HopMapApp's init thread and this method
-            // used to race and could each assign MlsEngines.soloEngine).
-            val engine: MlsEngine = synchronized(MlsEngines.soloInitLock) {
-                MlsEngines.soloEngine ?: run {
-                    val fresh = MlsEngines.newSoloEngine(context)
-                    SecureStore.loadSoloMlsState(context)?.let { state ->
-                        try {
-                            fresh.importState(state)
-                            LogFile.log(TAG, "solo MLS state restored (group ${fresh.groupId?.take(8)}…)")
-                        } catch (e: Exception) {
-                            LogFile.log(TAG, "solo MLS state unreadable: ${LogFile.brief(e)}")
-                        }
-                    }
-                    MlsEngines.soloEngine = fresh
-                    fresh
-                }
-            }
+            val engine = engine(context)
 
             // The local MLS state is the source of truth for "the solo group exists". config.bin
             // is NOT a valid probe: MLS cannot decrypt one's own messages after a restart (sender
@@ -134,20 +158,7 @@ class SoloSync private constructor(
                 if (configMissing) {
                     // Folder deleted server-side ("delete all my trace"): re-create the tree and
                     // config for the SAME group — the local state and its keys stay valid.
-                    dav.mkcol(GroupRepository.rootBase(webdavBase), creds)
-                    dav.mkcol(webdavBase.trimEnd('/') + "/${GroupRepository.ROOT_FOLDER}/$SOLO_FOLDER", creds)
-                    dav.mkcol(root, creds)
-                    dav.mkcol("$root/hist", creds)
-                    val now = GroupRepository.isoNow()
-                    val config = GroupConfig(
-                        groupId = engine.groupId!!,
-                        name = "solo",
-                        retentionDays = SecureStore.loadUserRetentionDays(context),
-                        createdBy = memberId,
-                        createdAt = now,
-                        members = listOf(MemberInfo(memberId, null, GroupRole.ADMIN.name, now)),
-                    )
-                    dav.put("$root/config.bin", engine.encryptApplicationMessage(config.toJson().toByteArray(Charsets.UTF_8)), creds)
+                    makeTree(context, dav, engine, creds, webdavBase, root, memberId)
                     LogFile.log(TAG, "solo config.bin re-published for the existing group")
                 }
                 configChecked[root] = nowMs
@@ -156,27 +167,8 @@ class SoloSync private constructor(
             run {
                 // No local solo state at all: create the solo MLS group (local first) + tree + encrypted config.
                 LogFile.log(TAG, "no solo MLS state: creating the solo group")
-                val groupId = GroupRepository.newId()
-                val created = engine.createGroup(groupId, memberId)
-                dav.mkcol(GroupRepository.rootBase(webdavBase), creds) // 405 = already exists
-                dav.mkcol(webdavBase.trimEnd('/') + "/${GroupRepository.ROOT_FOLDER}/$SOLO_FOLDER", creds) // parent solo/
-                dav.mkcol(root, creds)
-                dav.mkcol("$root/hist", creds)
-                val now = GroupRepository.isoNow()
-                val retention = SecureStore.loadUserRetentionDays(context)
-                val config = GroupConfig(
-                    groupId = groupId,
-                    name = "solo",
-                    retentionDays = retention,
-                    createdBy = memberId,
-                    createdAt = now,
-                    members = listOf(MemberInfo(memberId, null, GroupRole.ADMIN.name, now)),
-                )
-                dav.put(
-                    "$root/config.bin",
-                    engine.encryptApplicationMessage(config.toJson().toByteArray(Charsets.UTF_8)),
-                    creds,
-                )
+                engine.createGroup(Groups.newId(), memberId)
+                makeTree(context, dav, engine, creds, webdavBase, root, memberId)
                 SecureStore.saveSoloMlsState(context, engine.exportState())
                 LogFile.log(TAG, "solo group created on WebDAV (HopMap/$SOLO_FOLDER/)")
             }
@@ -547,7 +539,7 @@ class SoloSync private constructor(
             SecureStore.loadMaxAccuracyM(context).toDouble(),
         )
         val phaseMeta = PhaseUpload.stampBase(context, filtered) // PH-2: activity labels, per file carry-forward, file fields
-        val envelope = UploadEnvelope.base(filtered, GroupRepository.isoNow(), baseId, io.github.vipemee.hopmap.util.DeviceName.current(context), phaseMeta)
+        val envelope = UploadEnvelope.base(filtered, isoNow(), baseId, io.github.vipemee.hopmap.util.DeviceName.current(context), phaseMeta)
         check(!UploadEnvelope.containsRaw(envelope)) { "a raw trace must never be uploaded" }
         val sealed = io.github.vipemee.hopmap.mls.SealedKey.seal(io.github.vipemee.hopmap.util.Padding.padJson(envelope.toString(), SecureStore.loadPadBucketTrace(context)).toByteArray(Charsets.UTF_8), passphrase)
         dav.put("$root/$fileName", sealed, creds)
@@ -579,7 +571,7 @@ class SoloSync private constructor(
         if (filtered.length() == 0) return null
         // PH-2: the labels of the new points, computed over the whole window so a phase that goes on keeps its id.
         val phaseMeta = PhaseUpload.stampDelta(context, UploadEnvelope.filtered(window, lastPosition, maxAccuracyM), filtered)
-        val exportedAt = GroupRepository.isoNow()
+        val exportedAt = isoNow()
         var size = 0
         // CR-B8: a taken name (412, the previous PUT worked but its number was not saved) moves to the next number.
         val used = putViewerDelta(dav, "$root/$VIEWER_DELTA_FOLDER", creds, baseId, seq, SecureStore.loadViewerDeltaMaxSkips(context)) { s ->
@@ -642,7 +634,7 @@ class SoloSync private constructor(
         }
         val now = System.currentTimeMillis()
         val baseId = if (SecureStore.loadViewerDeltaEnabled(context)) now.toString() else null
-        val envelope = UploadEnvelope.base(JSONArray(), GroupRepository.isoNow(), baseId, io.github.vipemee.hopmap.util.DeviceName.current(context))
+        val envelope = UploadEnvelope.base(JSONArray(), isoNow(), baseId, io.github.vipemee.hopmap.util.DeviceName.current(context))
         val sealed = io.github.vipemee.hopmap.mls.SealedKey.seal(io.github.vipemee.hopmap.util.Padding.padJson(envelope.toString(), SecureStore.loadPadBucketTrace(context)).toByteArray(Charsets.UTF_8), passphrase)
         dav.put("$root/$viewerName", sealed, creds)
         io.github.vipemee.hopmap.pairing.Pairing.resetViewerCopyState(context, baseIdMs = baseId?.toLong() ?: 0L, baseWrittenAtMs = now)
@@ -652,7 +644,7 @@ class SoloSync private constructor(
     /** 3A: the sealed unpair marker (docs/UPLOAD-LAYOUT.md section 5.1), sealed with the passphrase being forgotten. */
     @Throws(Exception::class)
     fun publishUnpairMarker(context: Context, passphrase: String) {
-        val json = ViewerUnpairMarker.envelope(GroupRepository.isoNow()).toString()
+        val json = ViewerUnpairMarker.envelope(isoNow()).toString()
         val sealed = io.github.vipemee.hopmap.mls.SealedKey.seal(json.toByteArray(Charsets.UTF_8), passphrase)
         dav.put("$root/${ViewerUnpairMarker.FILE}", sealed, creds)
         LogFile.log(TAG, "${ViewerUnpairMarker.FILE} written (${sealed.size} bytes)")

@@ -1,6 +1,7 @@
 package io.github.vipemee.hopmap.sync
 
 import io.github.vipemee.hopmap.webdav.WebDavClient
+import io.github.vipemee.pond.Cloud
 
 /**
  * B1-1: what kind of failure an upload had (pure, unit-tested). The old code took every exception of a slot
@@ -35,7 +36,8 @@ object UploadFailure {
         if (chain.any { it is RemoteCorruptException || it is org.json.JSONException }) return Kind.REMOTE_CORRUPT
         if (chain.any {
                 it is WebDavClient.NotFoundException || it is WebDavClient.PreconditionFailedException ||
-                    it is WebDavClient.ConflictException || it.javaClass.simpleName == "AuthException" ||
+                    it is WebDavClient.ConflictException || it is WebDavClient.AuthException ||
+                    it is Cloud.NotFound || it is Cloud.Denied || it is Cloud.Refused ||
                     (it is java.io.IOException && HTTP_STATUS.containsMatchIn(it.message ?: ""))
             }
         ) return Kind.SERVER_REFUSED

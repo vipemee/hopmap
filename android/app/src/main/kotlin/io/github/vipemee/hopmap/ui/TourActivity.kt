@@ -26,6 +26,11 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import io.github.vipemee.hopmap.R
 import io.github.vipemee.hopmap.auth.SecureStore
+import io.github.vipemee.hopmap.group.GroupSync
+import io.github.vipemee.hopmap.group.HopMapHost
+import io.github.vipemee.pond.ui.AnimalStyles
+import io.github.vipemee.pond.ui.GroupsActivity
+import io.github.vipemee.pond.ui.LoginActivity
 import io.github.vipemee.hopmap.location.AdaptiveInterval
 import io.github.vipemee.hopmap.location.StepCounter
 import io.github.vipemee.hopmap.pairing.Pairing
@@ -62,7 +67,7 @@ class TourActivity : AppCompatActivity() {
         title = getString(R.string.tour_name)
         page = savedInstanceState?.getString("page")?.let { TourPlan.Page.valueOf(it) } ?: page
         use = savedInstanceState?.getString("use")?.let { TourPlan.Use.valueOf(it) }
-            ?: if (SecureStore.loadGroupSession(this) != null) TourPlan.Use.GROUP else TourPlan.Use.SOLO
+            ?: if (GroupSync.active(this) != null) TourPlan.Use.GROUP else TourPlan.Use.SOLO
         asked = savedInstanceState?.getString("asked")?.let { TourPlan.Need.valueOf(it) }
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = TourPlan.pages.size }
         body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(12), dp(20), dp(20)); isFocusableInTouchMode = true }
@@ -96,6 +101,7 @@ class TourActivity : AppCompatActivity() {
     /** Back from the sign-in, the pairing or a page of Android's settings: the states may have changed. */
     override fun onResume() {
         super.onResume()
+        HopMapHost.justSignedIn = false // the tour goes on, and asks about recording at its end
         render()
     }
 
@@ -157,10 +163,10 @@ class TourActivity : AppCompatActivity() {
         text(if (TourPlan.accountRequired(use)) R.string.tour_account_group else R.string.tour_account_solo)
         info(R.string.tour_account_without, R.string.tour_account_without_text)
         info(R.string.tour_account_with, R.string.tour_account_with_text)
-        val login = SecureStore.loadAccount(this)?.loginName
+        val login = SecureStore.loadAccount(this)?.login
         if (login != null) state(true, getString(R.string.username_account, login))
-        else button(R.string.welcome_login) { startActivity(Intent(this, AccountActivity::class.java).putExtra(AccountActivity.EXTRA_STAY, true)) }
-        if (use == TourPlan.Use.GROUP && login != null) button(R.string.tour_open_group) { startActivity(Intent(this, HomeActivity::class.java)) }
+        else button(R.string.welcome_login) { LoginActivity.ask(this) }
+        if (use == TourPlan.Use.GROUP && login != null) button(R.string.tour_open_group) { startActivity(Intent(this, GroupsActivity::class.java)) }
     }
 
     private fun pagePrivacy() {

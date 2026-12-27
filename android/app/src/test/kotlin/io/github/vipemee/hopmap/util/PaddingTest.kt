@@ -1,10 +1,7 @@
 package io.github.vipemee.hopmap.util
 
-import io.github.vipemee.hopmap.mls.GroupRepository
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** A1-12: payload sizes fall into buckets; login hashes are salted per group. */
@@ -30,14 +27,5 @@ class PaddingTest {
     fun `bucket 0 or non-object input leaves the text unchanged`() {
         assertEquals("{\"a\":1}", Padding.padJson("{\"a\":1}", 0))
         assertEquals("[1,2]", Padding.padJson("[1,2]", 512))
-    }
-
-    @Test
-    fun `member hashes differ per group and ignore case`() {
-        val g1 = "0123456789abcdef0123456789abcdef"
-        val g2 = "fedcba9876543210fedcba9876543210"
-        assertEquals(GroupRepository.memberHash(g1, "Alice"), GroupRepository.memberHash(g1, " alice "))
-        assertNotEquals(GroupRepository.memberHash(g1, "alice"), GroupRepository.memberHash(g2, "alice"))
-        assertTrue(Regex("[0-9a-f]{64}").matches(GroupRepository.memberHash(g1, "alice")))
     }
 }

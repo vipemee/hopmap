@@ -19,37 +19,8 @@ object PositionOutbox {
     private const val TAG = "PositionOutbox"
 
     /**
-     * Tries to send the pending positions, from oldest to newest.
-     * Stops at the first network error (the rest stay queued).
-     * Returns the number of positions sent.
-     */
-    fun flush(context: Context, publish: (geojson: String) -> Unit): Int {
-        // Serialize with the other publishers (foreground service / daemon): the lock is
-        // reentrant, so the publish() callback re-entering publishPosition is fine.
-        PublishSerializer.lock.lock()
-        try {
-            var sent = 0
-            while (true) {
-                val (id, geojson) = SecureStore.oldestPendingPosition(context) ?: break
-                try {
-                    publish(geojson)
-                } catch (e: Exception) {
-                    LogFile.log(TAG, "flush stopped (class=${UploadFailure.classify(e).code}): ${LogFile.brief(e)}")
-                    break
-                }
-                SecureStore.removePendingPosition(context, id)
-                sent++
-            }
-            if (sent > 0) LogFile.log(TAG, "$sent pending position(s) re-sent")
-            return sent
-        } finally {
-            PublishSerializer.lock.unlock()
-        }
-    }
-
-    /**
-     * MV5: the queued positions leave in BATCHES (one history file per [batchMax] points), never one file per point. The old
-     * [flush] published each queued point on its own: 20 points meant 20 history files, each one trying the names
+     * MV5: the queued positions leave in BATCHES (one history file per [batchMax] points), never one file per point: published
+     * on their own, 20 points meant 20 history files, each one trying the names
      * HHMM-0, -1, -2 ... until a free one (quadratic: 251 of 424 requests of one day were 412 answers).
      * [publish] writes one batch and throws on failure (the rest stays queued). Returns the number of points sent.
      */

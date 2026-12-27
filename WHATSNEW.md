@@ -2,6 +2,21 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## 0.1.0-beta42-dev1 (vs 0.1.0-beta42), development build
+
+### Improvements
+- Account and groups are now one screen, the same as in FrogTick: sign in, create a group, invite, accept an invitation, exclude, compare the safety numbers, leave, sign out.
+- Inviting is simpler: type the Murena account or e-mail address of the other person. The invitation appears by itself in their HopMap, under Account and groups; there is no link to send any more, and nobody has to approve by hand.
+- Each group has its own switch "Share my position with this group". It is off until you agree, also for the person who creates the group. Agreeing sends your last known position at once, and someone who has just joined no longer waits for the next one.
+- With several groups, "Show this group on the map" chooses the one the map shows.
+- A tap on the icon of a member shows their Murena account, for everyone in the group.
+- A position that could not be taken away from a group for lack of network (sharing switched off, recording stopped) is taken away later.
+- The sign-in window adapts to large fonts and to landscape, and can also create a Murena account.
+
+### To do after the update
+- Groups must be created again: one member creates the group and invites the others, and everyone needs this version. Your groups of earlier versions are removed from the phone, and HopMap says so once. Your account, trace, settings and associated device are kept.
+- The encrypted folders of the old groups stay in the HopMap folder of their creator's Murena files: delete them there. HopMap only deletes your own last position from them.
+
 ## 0.1.0-beta42 (vs 0.1.0-beta41), pre-release
 
 ### Fixes

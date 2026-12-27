@@ -1,12 +1,10 @@
 package io.github.vipemee.hopmap.webdav
 
 import okhttp3.Credentials
-import okhttp3.FormBody
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import io.github.vipemee.hopmap.auth.MurenaClient.AuthException
 import io.github.vipemee.hopmap.util.LogFile
 import org.json.JSONObject
 import java.io.IOException
@@ -16,11 +14,8 @@ import java.util.concurrent.TimeUnit
 import java.util.regex.Pattern
 
 /**
- * WebDAV credentials (Basic Auth) — two profiles (docs/ARCHITECTURE.md §3):
- * - [Account]: Murena account (creator/admin), login + app password (Login Flow v2),
- *   endpoints /remote.php/webdav/ ou /remote.php/dav/files/{login}/ ;
- * - [PublicLink]: member without an account, the public link token serves as identifier on
- *   /public.php/webdav/ (link password if set).
+ * WebDAV credentials (Basic Auth): the Murena account, login + app password (Login Flow v2),
+ * endpoints /remote.php/webdav/ or /remote.php/dav/files/{login}/.
  */
 sealed interface DavCredentials {
     val authHeader: String
@@ -28,11 +23,6 @@ sealed interface DavCredentials {
     data class Account(val login: String, val appPassword: String) : DavCredentials {
         override val authHeader: String
             get() = Credentials.basic(login, appPassword, StandardCharsets.UTF_8)
-    }
-
-    data class PublicLink(val token: String, val password: String?) : DavCredentials {
-        override val authHeader: String
-            get() = Credentials.basic(token, password ?: "", StandardCharsets.UTF_8)
     }
 }
 
@@ -44,7 +34,7 @@ sealed interface DavCredentials {
  * The Basic header is only built in [DavCredentials.authHeader], never logged
  * or concatenated into a URL.
  *
- * Adapted from ShareMyLoc (MurenaClient), split into a generic WebDAV client + OCS share creation.
+ * For the private trace. The groups use pond-kit's own client.
  */
 class WebDavClient(private val http: OkHttpClient = defaultHttp()) {
 
@@ -66,10 +56,10 @@ class WebDavClient(private val http: OkHttpClient = defaultHttp()) {
          * Allowed (decoded) paths, by EXACT segments under the WebDAV root (A1-9 — the former
          * `contains("/HopMap")` let `/HopMapX/` and `/HopMap/../Documents` through):
          * - `<root>/` alone (connectivity probe), `<root>/HopMap[/…]`, `<root>/[…/]<32-hex groupId>[/…]`
-         *   (group folder share mounted in a member's tree), where `<root>` = `/remote.php/webdav` or
+         *   (group folder share mounted in a member's tree: only to take this phone's position away from
+         *   a group of an earlier version), where `<root>` = `/remote.php/webdav` or
          *   `/remote.php/dav/files/<user>`, optionally behind a server sub-path (`/nextcloud`)
-         *   that may not itself contain `remote.php`;
-         * - legacy `/public.php/webdav[/…]` (token-gated by the server; removed with A5).
+         *   that may not itself contain `remote.php`.
          * Any `.` / `..` / empty segment is refused.
          */
         private val ALLOWED_DAV_PATH = Regex(
@@ -79,7 +69,6 @@ class WebDavClient(private val http: OkHttpClient = defaultHttp()) {
                 // such as /Shared) and possibly renamed on conflict ("<id> (2)").
                 "(?:/|/HopMap(?:/.*)?|(?:/[^/]+)*/[0-9a-f]{32}(?: \\(\\d+\\))?(?:/.*)?)?$"
         )
-        private val PUBLIC_DAV_PATH = Regex("^/public\\.php/webdav(?:/.*)?$")
 
         /** Characters a URL path segment may carry as they are (RFC 3986 "pchar"). */
         private const val PATH_CHARS =
@@ -99,7 +88,7 @@ class WebDavClient(private val http: OkHttpClient = defaultHttp()) {
             // Segment check on the decoded path: no traversal, no "//" tricks (a trailing "/" is fine).
             val segs = path.trimEnd('/').split('/').drop(1)
             if (segs.any { it == "." || it == ".." || it.isEmpty() }) return false
-            return ALLOWED_DAV_PATH.matches(path) || PUBLIC_DAV_PATH.matches(path)
+            return ALLOWED_DAV_PATH.matches(path)
         }
 
         @Volatile private var sharedHttp: OkHttpClient? = null
@@ -139,48 +128,17 @@ class WebDavClient(private val http: OkHttpClient = defaultHttp()) {
         val isCollection: Boolean, // true = folder (href ends with '/')
     )
 
-    /** Public share created via the OCS API. */
-    data class OcsShare(val token: String, val id: Long)
-
-    /** A share received by the current account (OCS GET .../shares?shared_with_me=true). */
-    data class SharedWithMe(
-        val id: Long,
-        val uidOwner: String,
-        val path: String,        // path in OUR files tree (not the owner's), e.g. /<groupId>
-        val fileTarget: String,  // mount point in OUR files tree, e.g. /<groupId>
-        val permissions: Int,
-        val note: String = "", // share note: carries the invitation for this recipient (HopMap)
-        val shareType: Int = 0,  // 0 = shared to this user directly
-        val itemType: String = "folder",
-    )
-
-    /** A share created BY this account (OCS GET .../shares?path=...). */
-    data class OutgoingShare(
-        val id: Long,
-        val shareType: Int,      // 0 = user, 3 = public link
-        val shareWith: String,   // user login/e-mail for shareType=0
-        val path: String,
-    )
-
     /**
      * Client-side confinement guard: a Murena app password is account-wide (Nextcloud has no
      * per-folder app password — server-side limitation), so HopMap enforces the boundary
      * itself. Every WebDAV URL must be either under /HopMap/ in the owner's tree, or a mounted
-     * group share (…/files/<login>/<32-hex groupId>…, resolved from /HopMap/<groupId> by
-     * GroupRepository.resolveSharedGroupRoot), or a bare endpoint root (connectivity probing
+     * group share (…/files/<login>/<32-hex groupId>…), or a bare endpoint root (connectivity probing
      * by findAccountBase). Anything else throws before any network call.
      */
     private fun guardPath(url: String) {
         val path = try { java.net.URI(url).path ?: "" } catch (e: Exception) { "" }
         if (!isAllowedDavPath(path)) {
             throw SecurityException("HopMap refuses to touch a path outside its own folder: $path")
-        }
-    }
-
-    /** Same confinement for OCS share targets (path parameter). */
-    private fun guardOcsPath(path: String) {
-        if (!path.startsWith("/HopMap/")) {
-            throw SecurityException("HopMap refuses to share a path outside /HopMap/: $path")
         }
     }
 
@@ -221,7 +179,7 @@ class WebDavClient(private val http: OkHttpClient = defaultHttp()) {
             val code = resp.code
             LogFile.log(TAG, "PROPFIND(Depth:1) $folderUrl -> $code")
             if (code == 401 || code == 403) {
-                throw AuthException("HTTP $code: WebDAV credentials rejected (revoked app password, or invalid public link?).")
+                throw AuthException("HTTP $code: WebDAV credentials rejected (revoked app password?).")
             }
             if (code == 404) throw NotFoundException("PROPFIND HTTP 404") // F3: the folder is not there (e.g. after Delete all my trace)
             if (code != 207 && code != 200) {
@@ -338,6 +296,9 @@ class WebDavClient(private val http: OkHttpClient = defaultHttp()) {
 
     /** The resource does not exist (HTTP 404) — distinct from any other (transient) failure. */
     class NotFoundException(message: String) : IOException(message)
+
+    /** 401/403: the app password is rejected (invalid or revoked). */
+    class AuthException(message: String) : IOException(message)
 
     /** A conditional write lost the race (HTTP 412): re-read and retry. */
     class PreconditionFailedException(message: String) : IOException(message)
@@ -516,280 +477,5 @@ class WebDavClient(private val http: OkHttpClient = defaultHttp()) {
             "No WebDAV endpoint reachable on $serverUrl" +
                 (last?.let { " (${it.message})" } ?: "")
         )
-    }
-
-    /** WebDAV base of a public link: /public.php/webdav/ (the share token is the identifier). */
-    fun publicBase(serverUrl: String): String = "$serverUrl/public.php/webdav/"
-
-    /**
-     * Creates an editable public share via the OCS API (shareType=3, permissions=15 =
-     * read 1 + update 2 + create 4 + delete 8), optional link password.
-     * Returns the public token, used in the hopmap://join#... link and as Basic Auth
-     * sur /public.php/webdav/.
-     */
-    @Throws(IOException::class)
-    fun createPublicShare(
-        serverUrl: String,
-        account: DavCredentials.Account,
-        path: String,
-        permissions: Int = 15,
-        password: String? = null,
-    ): OcsShare {
-        guardOcsPath(path)
-        val url = "$serverUrl/ocs/v2.php/apps/files_sharing/api/v1/shares"
-        val form = FormBody.Builder()
-            .add("path", path)
-            .add("shareType", "3")
-            .add("permissions", permissions.toString())
-        if (!password.isNullOrEmpty()) {
-            form.add("password", password)
-        }
-        val req = Request.Builder()
-            .url(url)
-            .post(form.build())
-            .header("OCS-APIRequest", "true")
-            .header("Accept", "application/json")
-            .header("Authorization", account.authHeader)
-            .header("User-Agent", USER_AGENT)
-            .build()
-        http.newCall(req).execute().use { resp ->
-            val body = resp.body?.string() ?: ""
-            LogFile.log(TAG, "OCS POST shares path=$path -> ${resp.code}")
-            if (resp.code == 401 || resp.code == 403) {
-                throw AuthException("HTTP ${resp.code}: app password rejected.")
-            }
-            if (resp.code !in 200..299) {
-                throw IOException("OCS share HTTP ${resp.code} : ${body.take(200)}")
-            }
-            try {
-                val data = JSONObject(body).getJSONObject("ocs").getJSONObject("data")
-                return OcsShare(token = data.getString("token"), id = data.optLong("id"))
-            } catch (e: Exception) {
-                throw IOException("Unreadable OCS response")
-            }
-        }
-    }
-
-    /**
-     * Creates a USER share via the OCS API (shareType=0, shareWith = the member's Murena
-     * e-mail/login, permissions=15 = read+update+create+delete). The server then exposes the
-     * folder ONLY to that account — this is what cryptographically binds a joiner to the
-     * e-mail the admin declared (unlike a public link, where anyone with the token can write).
-     */
-    @Throws(IOException::class)
-    fun createUserShare(
-        serverUrl: String,
-        account: DavCredentials.Account,
-        path: String,
-        shareWith: String,
-        permissions: Int = 15,
-        note: String? = null,
-    ): OcsShare {
-        guardOcsPath(path)
-        val url = "$serverUrl/ocs/v2.php/apps/files_sharing/api/v1/shares"
-        val form = FormBody.Builder()
-            .add("path", path)
-            .add("shareType", "0")
-            .add("shareWith", shareWith.trim().lowercase())
-            .add("permissions", permissions.toString())
-        if (!note.isNullOrEmpty()) form.add("note", note)
-        val req = Request.Builder()
-            .url(url)
-            .post(form.build())
-            .header("OCS-APIRequest", "true")
-            .header("Accept", "application/json")
-            .header("Authorization", account.authHeader)
-            .header("User-Agent", USER_AGENT)
-            .build()
-        http.newCall(req).execute().use { resp ->
-            val body = resp.body?.string() ?: ""
-            LogFile.log(TAG, "OCS POST shares (user) path=$path -> ${resp.code}")
-            if (resp.code == 401 || resp.code == 403) {
-                throw AuthException("HTTP ${resp.code}: app password rejected.")
-            }
-            if (resp.code !in 200..299) {
-                throw IOException("OCS share HTTP ${resp.code} : ${body.take(200)}")
-            }
-            try {
-                val meta = JSONObject(body).getJSONObject("ocs").getJSONObject("meta")
-                if (meta.optString("status") == "failure") {
-                    val msg = meta.optString("message", body.take(200))
-                    if (msg.contains("valid account", ignoreCase = true)) {
-                        throw IOException(
-                            io.github.vipemee.hopmap.util.Tr.s(io.github.vipemee.hopmap.R.string.no_murena_account_share, shareWith)
-                        )
-                    }
-                    throw IOException("OCS share refused: $msg")
-                }
-                // shareType=0 returns no public token; id identifies the share.
-                val data = JSONObject(body).getJSONObject("ocs").getJSONObject("data")
-                return OcsShare(token = data.optString("token").ifEmpty { "" }, id = data.optLong("id"))
-            } catch (e: IOException) {
-                throw e
-            } catch (e: Exception) {
-                throw IOException("Unreadable OCS response")
-            }
-        }
-    }
-
-    /**
-     * Lists the shares received by this account (OCS GET .../shares?shared_with_me=true).
-     * Used by a member to locate a group folder shared to them by the admin.
-     */
-    @Throws(IOException::class)
-    fun listSharesWithMe(serverUrl: String, account: DavCredentials.Account): List<SharedWithMe> {
-        val url = "$serverUrl/ocs/v2.php/apps/files_sharing/api/v1/shares?shared_with_me=true&format=json"
-        val req = Request.Builder()
-            .url(url)
-            .get()
-            .header("OCS-APIRequest", "true")
-            .header("Accept", "application/json")
-            .header("Authorization", account.authHeader)
-            .header("User-Agent", USER_AGENT)
-            .build()
-        http.newCall(req).execute().use { resp ->
-            val body = resp.body?.string() ?: ""
-            if (resp.code == 401 || resp.code == 403) {
-                throw AuthException("HTTP ${resp.code}: app password rejected.")
-            }
-            if (resp.code !in 200..299) {
-                throw IOException("OCS shares HTTP ${resp.code} : ${body.take(200)}")
-            }
-            val data = JSONObject(body).getJSONObject("ocs").getJSONArray("data")
-            val out = mutableListOf<SharedWithMe>()
-            for (i in 0 until data.length()) {
-                val s = data.getJSONObject(i)
-                out.add(
-                    SharedWithMe(
-                        id = s.optLong("id"),
-                        uidOwner = s.optString("uid_owner"),
-                        path = s.optString("path"),
-                        fileTarget = s.optString("file_target"),
-                        permissions = s.optInt("permissions"),
-                        note = s.optString("note"),
-                        shareType = s.optInt("share_type", -1),
-                        itemType = s.optString("item_type"),
-                    )
-                )
-            }
-            return out
-        }
-    }
-
-    /** Lists the shares created by this account, optionally filtered by path (OCS GET .../shares?path=...). */
-    @Throws(IOException::class)
-    fun listOutgoingShares(serverUrl: String, account: DavCredentials.Account, path: String? = null): List<OutgoingShare> {
-        var url = "$serverUrl/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json"
-        if (path != null) {
-            url += "&path=${java.net.URLEncoder.encode(path, StandardCharsets.UTF_8.name())}"
-        }
-        val req = Request.Builder()
-            .url(url)
-            .get()
-            .header("OCS-APIRequest", "true")
-            .header("Accept", "application/json")
-            .header("Authorization", account.authHeader)
-            .header("User-Agent", USER_AGENT)
-            .build()
-        http.newCall(req).execute().use { resp ->
-            val body = resp.body?.string() ?: ""
-            if (resp.code == 401 || resp.code == 403) {
-                throw AuthException("HTTP ${resp.code}: app password rejected.")
-            }
-            if (resp.code !in 200..299) {
-                throw IOException("OCS shares HTTP ${resp.code} : ${body.take(200)}")
-            }
-            val data = JSONObject(body).getJSONObject("ocs").getJSONArray("data")
-            val out = mutableListOf<OutgoingShare>()
-            for (i in 0 until data.length()) {
-                val s = data.getJSONObject(i)
-                out.add(
-                    OutgoingShare(
-                        id = s.optLong("id"),
-                        shareType = s.optInt("share_type"),
-                        shareWith = s.optString("share_with"),
-                        path = s.optString("path"),
-                    )
-                )
-            }
-            return out
-        }
-    }
-
-    /** An account suggested by the server's share autocomplete (OCS core/autocomplete/get). */
-    data class AccountSuggestion(
-        val uid: String,
-        val label: String,
-        /** shareWithDisplayNameUnique: usually the account e-mail (may be empty). */
-        val unique: String = "",
-    )
-
-    /**
-     * Resolves a free-text query (e-mail or login) to existing accounts on the server.
-     * The OCS share API (shareType=0) only accepts an existing uid — on Murena the uid is
-     * NOT necessarily the e-mail address — so the admin-entered text is resolved through
-     * this endpoint before sharing.
-     */
-    @Throws(IOException::class)
-    fun autocompleteAccounts(serverUrl: String, account: DavCredentials.Account, query: String): List<AccountSuggestion> {
-        var url = "$serverUrl/ocs/v2.php/core/autocomplete/get?format=json&limit=8" +
-            "&search=${java.net.URLEncoder.encode(query, StandardCharsets.UTF_8.name())}" +
-            "&itemType=&shareTypes[]=0"
-        val req = Request.Builder()
-            .url(url)
-            .get()
-            .header("OCS-APIRequest", "true")
-            .header("Accept", "application/json")
-            .header("Authorization", account.authHeader)
-            .header("User-Agent", USER_AGENT)
-            .build()
-        http.newCall(req).execute().use { resp ->
-            val body = resp.body?.string() ?: ""
-            if (resp.code == 401 || resp.code == 403) {
-                throw AuthException("HTTP ${resp.code}: app password rejected.")
-            }
-            if (resp.code !in 200..299) {
-                throw IOException("OCS autocomplete HTTP ${resp.code} : ${body.take(200)}")
-            }
-            val data = JSONObject(body).getJSONObject("ocs").getJSONArray("data")
-            val out = mutableListOf<AccountSuggestion>()
-            for (i in 0 until data.length()) {
-                val s = data.getJSONObject(i)
-                if (s.optString("source") == "users") {
-                    out.add(
-                        AccountSuggestion(
-                            uid = s.getString("id"),
-                            label = s.optString("label"),
-                            unique = s.optString("shareWithDisplayNameUnique"),
-                        )
-                    )
-                }
-            }
-            return out
-        }
-    }
-
-    /** Revokes a share created by this account (OCS DELETE .../shares/<id>) — e.g. when a member is excluded. */
-    @Throws(IOException::class)
-    fun deleteShare(serverUrl: String, account: DavCredentials.Account, shareId: Long) {
-        val url = "$serverUrl/ocs/v2.php/apps/files_sharing/api/v1/shares/$shareId"
-        val req = Request.Builder()
-            .url(url)
-            .delete()
-            .header("OCS-APIRequest", "true")
-            .header("Accept", "application/json")
-            .header("Authorization", account.authHeader)
-            .header("User-Agent", USER_AGENT)
-            .build()
-        http.newCall(req).execute().use { resp ->
-            val body = resp.body?.string() ?: ""
-            LogFile.log(TAG, "OCS DELETE shares/$shareId -> ${resp.code}")
-            if (resp.code == 401 || resp.code == 403) {
-                throw AuthException("HTTP ${resp.code}: app password rejected.")
-            }
-            if (resp.code !in 200..299) {
-                throw IOException("OCS delete share HTTP ${resp.code} : ${body.take(200)}")
-            }
-        }
     }
 }

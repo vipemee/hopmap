@@ -68,7 +68,7 @@ class AssociatedDeviceActivity : AppCompatActivity() {
             SecureStore.loadAccount(this) == null -> androidx.appcompat.app.AlertDialog.Builder(this)
                 .setTitle(R.string.pair_desktop_title)
                 .setMessage(R.string.device_needs_account)
-                .setPositiveButton(R.string.welcome_login) { _, _ -> startActivity(android.content.Intent(this, AccountActivity::class.java)) }
+                .setPositiveButton(R.string.welcome_login) { _, _ -> io.github.vipemee.pond.ui.LoginActivity.ask(this) }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
             else -> scanPairingQr()

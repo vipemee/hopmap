@@ -1,33 +1,31 @@
 package io.github.vipemee.hopmap.days
 
+import android.app.Application
+import android.content.Context
+import android.content.res.Configuration
+import androidx.test.core.app.ApplicationProvider
+import io.github.vipemee.pond.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** U3: the activity palette against the backgrounds the app really uses (read from the resources) and colour-vision deficiency. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
 class ActivityStyleTest {
 
-    // ---- the real backgrounds, from res/values/colors.xml and res/values-night/colors.xml
-
-    private fun parseColors(f: File): Map<String, String> =
-        Regex("""<color name="([^"]+)">([^<]+)</color>""").findAll(f.readText()).associate { it.groupValues[1] to it.groupValues[2].trim() }
-
-    private fun resolve(name: String, table: Map<String, String>): Int {
-        var v = table[name] ?: error("colour $name not found")
-        while (v.startsWith("@color/")) v = table[v.removePrefix("@color/")] ?: error("colour $v not found")
-        return java.lang.Long.parseLong(v.removePrefix("#"), 16).toInt()
-    }
-
-    private val res = File("src/main/res")
-    private val base = parseColors(File(res, "values/colors.xml"))
-    private val night = base + parseColors(File(res, "values-night/colors.xml"))
-
-    /** The three surfaces text and marks sit on: the screen, a card or sheet, a selected or variant surface. */
+    /** The three surfaces text and marks sit on: the screen, a card or sheet, a selected or variant surface (colours of pond-kit). */
     private fun backgrounds(nightTheme: Boolean): List<Int> {
-        val t = if (nightTheme) night else base
-        return listOf("hm_background", "hm_surface", "hm_surface_variant").map { resolve(it, t) }
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val theme = Configuration(app.resources.configuration).apply { uiMode = if (nightTheme) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO }
+        return app.createConfigurationContext(theme).let { c -> listOf(R.color.hm_background, R.color.hm_surface, R.color.hm_surface_variant).map { c.getColor(it) } }
     }
+
+    @Test
+    fun `the two themes have different backgrounds`() = assertTrue(backgrounds(true).zip(backgrounds(false)).all { (night, day) -> luminance(night) < luminance(day) })
 
     // ---- maths
 

@@ -47,7 +47,7 @@ The local **viewer** (webapp on 127.0.0.1 + Electron desktop app with release bu
 separate repository [`vipemee/hopmap-viewer`](https://github.com/vipemee/hopmap-viewer).
 
 **MVP: no server to host.** Storage/relay is handled by Murena Workspace (Nextcloud)
-via WebDAV and editable public links; all content is end-to-end encrypted (MLS), Murena only
+via WebDAV and folders shared between accounts; all content is end-to-end encrypted (MLS), Murena only
 sees encrypted blobs. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and
 [docs/BACKEND-WEBDAV.md](docs/BACKEND-WEBDAV.md), and [docs/DECISIONS.md](docs/DECISIONS.md) for the
 decisions made (ADR 14: Murena backend for the MVP).
@@ -101,15 +101,17 @@ offers them to you with one tap.
 ## Usage (MVP)
 
 1. The group creator signs in with their **Murena account** in the Android app (Login Flow v2:
-   no password entered in the app) and creates the group → the app creates the WebDAV folder and
-   the editable public share.
-2. Members receive an **invitation link/QR** (`hopmap://join#...`) and join **without an account**.
+   no password entered in the app), creates the group under **Account and groups** and invites the
+   Murena accounts of the others.
+2. Members sign in to their own Murena account: the invitation is under **Account and groups**.
 3. Everyone shares their location continuously (MLS-encrypted); 30-day history by default;
    MapLibre/OSM map.
 
 ## Development
 
-- Android (MVP): open `android/` in Android Studio (minSdk 24, targetSdk 34).
+- Android (MVP): clone [`vipemee/pond-kit`](https://github.com/vipemee/pond-kit) (account and groups, shared with
+  FrogTick) next to this repository, or give its folder with `-PpondKitDir=<path>`; then open `android/` in
+  Android Studio.
 - Dedicated server (V2): `cd server && npm install && npx prisma migrate dev && npm run dev`;
   deployment: `cd docker && cp .env.example .env && docker compose up -d --build` (behind a TLS
   reverse proxy in production — HopMap requires HTTPS).

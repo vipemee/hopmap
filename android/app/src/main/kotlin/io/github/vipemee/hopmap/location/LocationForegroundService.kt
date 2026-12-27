@@ -17,8 +17,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.coroutines.coroutineContext
 import io.github.vipemee.hopmap.auth.SecureStore
-import io.github.vipemee.hopmap.mls.MlsEngines
-import io.github.vipemee.hopmap.sync.GroupSync
+import io.github.vipemee.hopmap.group.GroupSync
 import io.github.vipemee.hopmap.sync.Heartbeat
 import io.github.vipemee.hopmap.sync.PositionOutbox
 import io.github.vipemee.hopmap.sync.SoloSync
@@ -51,10 +50,6 @@ class LocationForegroundService : Service() {
 
         /** OF-A1: how the sync alarm wakes the loop below at the due time. */
         val cycles = ServiceCycles()
-
-        /** Last known positions (encrypted/decrypted GeoJSON), for the map. */
-        @Volatile
-        var lastPointsJson: String = "[]"
 
         /** [cause] says whether the owner did this (the visible notification channel) or not (the quiet one), see [ServiceStartCause]. */
         fun start(context: Context, cause: ServiceStartCause = ServiceStartCause.OTHER) {
@@ -151,21 +146,7 @@ class LocationForegroundService : Service() {
         LogFile.log(TAG, "loop started")
         startSensors()
         SecureStore.loadGasp(this) // F2: drops a "shutdown" gasp of an earlier boot
-        val engine = try {
-            // Cold sticky restart: HopMapApp restores the MLS state on a background thread —
-            // wait for it instead of stopping the service for good.
-            MlsEngines.await(SecureStore.loadEngineInitTimeoutMs(this))
-        } catch (e: Exception) {
-            LogFile.log(TAG, "MLS engine unavailable, stopping: ${e.message}")
-            shutdown()
-            return
-        }
-        // The session is re-read EVERY cycle: if the user creates/joins another group
-        // while the service is running, we switch groups instead of publishing to the old one.
-        // No group session but with a Murena account: solo mode (ADR 15), the personal trace
-        // is recorded in the account's HopMap/solo/.
-        var currentGroupId: String? = null
-        var sync: GroupSync? = null
+        // With a Murena account the personal trace is also kept in the account's HopMap/solo/ (ADR 15).
         var solo: SoloSync? = null
         var wokenBy: MotionWakeGate.Source? = null // BF2: the previous wait ended on a wake-up sensor (which one)
         motionWatcher?.setStopped(MovementState.fromLabel(SecureStore.loadMovementClass(this)) == MovementState.STOPPED) // AT2
@@ -174,10 +155,9 @@ class LocationForegroundService : Service() {
         var followUpPending = false // OF-A5: this cycle is a quick check after a motion trigger that found the phone still in place
         var followUpsDone = 0
         while (coroutineContext.isActive) {
-            val session = SecureStore.loadGroupSession(this)
             val account = SecureStore.loadAccount(this)
-            if (session == null && account == null && !SecureStore.loadSharingActive(this)) {
-                LogFile.log(TAG, "neither group nor Murena account nor sharing — stopping service")
+            if (account == null && !SecureStore.loadSharingActive(this)) {
+                LogFile.log(TAG, "neither Murena account nor sharing — stopping service")
                 shutdown()
                 return
             }
@@ -453,24 +433,14 @@ class LocationForegroundService : Service() {
                     }
                     LogFile.log(TAG, "cycle OK (recorded; uploaded at the next fixed slot)")
                 } else {
-                if (session != null) {
-                    if (sync == null || session.groupId != currentGroupId) {
-                        currentGroupId = session.groupId
-                        sync = GroupSync.forSession(WebDavClient(), MlsEngines.forGroup(session.groupId), session, account) // A0-5
-                        LogFile.log(TAG, "active session: group ${session.groupId.take(8)}… (${session.role})")
-                    }
-                    sync!!.publishPosition(this, geojson, currentGeojson = current)
-                    val points = sync!!.syncPositions(this)
-                    lastPointsJson = points.toString()
-                    sync!!.purgeRetention()
-                    LogFile.log(TAG, "cycle OK (group ${session.groupId.take(8)}…, ${points.length()} known position(s))")
-                }
+                    val failure = GroupSync.roundAndPublish(this, current)
+                    LogFile.log(TAG, if (failure == null) "groups OK" else "groups: ${LogFile.brief(failure)}")
                 // Private folder (HopMap/solo/) + systematic local cache: the personal trace.
                 // Local storage is always written (works with no account at all); Murena is
                 // the backup when an account exists.
                 if (account != null) {
                     if (solo == null) {
-                        val base = WebDavClient().findAccountBase(account.server, DavCredentials.Account(account.loginName, account.appPassword))
+                        val base = WebDavClient().findAccountBase(account.server, DavCredentials.Account(account.login, account.appPassword))
                         solo = SoloSync.prepare(this, WebDavClient(), account, base, SecureStore.getOrCreateMemberId(this))
                     }
                     // Offline: the queue is flushed to the private folder first.
