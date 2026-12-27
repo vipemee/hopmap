@@ -455,6 +455,7 @@ class MapActivity : AppCompatActivity() {
                 androidx.appcompat.app.AlertDialog.Builder(this)
                     .setTitle(R.string.menu_about)
                     .setMessage(getString(R.string.about_message, versionName, versionCode))
+                    .setNeutralButton(R.string.desktop_get_title) { _, _ -> DesktopAppLinks.show(this) }
                     .setPositiveButton(android.R.string.ok, null)
                     .show()
                 true

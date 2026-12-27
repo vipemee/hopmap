@@ -14,6 +14,16 @@ How findings were verified:
 
 ---
 
+# Link to the desktop app (owner, 2026-12-27, branch viewer-link, released in 0.1.0-beta46)
+
+The app says to install the desktop app but not where to get it. The owner: give the link to the program and to the GitHub project of hopmap-viewer. The user installs on a computer while reading on the phone.
+
+- [x] DL1. (0.1.0-beta46, PR #6; build and unit tests, not seen on a phone) "Associated device": both addresses (releases page, project) as selectable text, with open, copy and share; Windows and Linux named. English and French. No network request by the app, no new dependency.
+- [x] DL2. (0.1.0-beta46, PR #6; build and unit tests, not seen on a phone) The same block from the guided tour (lost phone page) and About; one short mention in the account benefits.
+- [ ] DL3. Owner tests on 0.1.0-beta46 (versionCode 45; released 2026-12-27, owner decision, not tried on a phone before) (checklist.md section 0, dl1 to dl4).
+
+---
+
 # Vehicle ends at the first steps (owner's trace of 2026-12-27, branch vehicle-exit-steps, released in 0.1.0-beta45)
 
 After the car stopped, the state stayed "vehicle" for almost 7 minutes of walking: steps were not used to leave the state, and a short pause restarted the 5 minute timer. The walk was then counted in the car trip. No contract change: the stored `movement` of a point stays raw evidence and no stored or uploaded point is rewritten.

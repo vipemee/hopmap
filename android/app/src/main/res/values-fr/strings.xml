@@ -39,6 +39,16 @@
     <string name="device_state_paired">Un ordinateur est associé</string>
     <string name="device_state_none">Aucun ordinateur n’est associé</string>
     <string name="device_help">Associez la visionneuse de bureau HopMap sur votre propre ordinateur en scannant son code QR.\n\nC’est ainsi que l’on retrouve un téléphone perdu : seul un ordinateur associé peut afficher votre dernière position et votre trace. Faites-le maintenant : ce sera impossible une fois le téléphone perdu.\n\nLa copie destinée à votre ordinateur est chiffrée sur ce téléphone et conservée dans votre propre stockage Murena ; seul l’ordinateur associé peut la lire. Un compte Murena est nécessaire.</string>
+    <string name="desktop_get_title">Obtenir la visionneuse de bureau</string>
+    <string name="desktop_get_text">Installez-la sur votre ordinateur (Windows ou Linux), pas sur ce téléphone. Saisissez une adresse ci-dessous dans le navigateur de l’ordinateur, ou envoyez-la-vous.</string>
+    <string name="desktop_releases_label">Télécharger le programme</string>
+    <string name="desktop_project_label">Projet sur GitHub</string>
+    <string name="desktop_open">Ouvrir dans le navigateur</string>
+    <string name="desktop_copy">Copier l’adresse</string>
+    <string name="desktop_copied">Adresse copiée</string>
+    <string name="desktop_send">Envoyer les deux adresses</string>
+    <string name="desktop_send_text">Visionneuse de bureau HopMap (Windows, Linux)\nTélécharger le programme : %1$s\nProjet sur GitHub : %2$s</string>
+    <string name="desktop_no_app">Aucune application de ce téléphone ne peut l’ouvrir. Saisissez l’adresse sur votre ordinateur.</string>
     <string name="device_needs_account">La copie destinée à votre ordinateur passe par votre propre stockage Murena. Connectez-vous d’abord à votre compte Murena.</string>
     <string name="section_location_summary">Seuils, délais et intervalles utilisés par le moteur de localisation, la carte et le réseau. Ne les modifiez que si vous savez ce que vous faites.</string>
     <string name="set_location_timeout">Délai maximal pour obtenir une position (s)</string>
@@ -765,7 +775,7 @@
 
     <!-- Account and groups: the screens are pond-kit's; a sentence with the same name replaces its own. -->
     <string name="pond_groups">Compte et groupes</string>
-    <string name="pond_sign_in_why">HopMap fonctionne aussi sans compte. Un compte Murena ajoute :\n• Copie de votre trace : elle est rangée, chiffrée, dans votre propre stockage Murena. Si votre téléphone est perdu ou réinitialisé, seul un ordinateur associé auparavant peut encore afficher votre trace : un nouveau téléphone ne peut pas la récupérer\n• Visionneuse de bureau : associez une fois la visionneuse de bureau HopMap (menu › Appareil associé, par code QR) pour voir votre dernière position et votre trace sur votre ordinateur, par exemple pour retrouver un téléphone perdu\n• Partage avec d’autres : créez un groupe et partagez votre dernière position quasiment en temps réel avec ses membres (chiffrement de bout en bout MLS)</string>
+    <string name="pond_sign_in_why">HopMap fonctionne aussi sans compte. Un compte Murena ajoute :\n• Copie de votre trace : elle est rangée, chiffrée, dans votre propre stockage Murena. Si votre téléphone est perdu ou réinitialisé, seul un ordinateur associé auparavant peut encore afficher votre trace : un nouveau téléphone ne peut pas la récupérer\n• Visionneuse de bureau : installez la visionneuse de bureau HopMap (Windows, Linux) et associez-la une fois par code QR (menu › Appareil associé, qui donne aussi l’adresse de téléchargement) pour voir votre dernière position et votre trace sur votre ordinateur, par exemple pour retrouver un téléphone perdu\n• Partage avec d’autres : créez un groupe et partagez votre dernière position quasiment en temps réel avec ses membres (chiffrement de bout en bout MLS)</string>
     <string name="pond_sign_out_text">L’enregistrement s’arrête, votre position partagée est supprimée de vos groupes et ce téléphone oublie votre compte Murena. Vos groupes sont mis en pause, pas quittés : ils restent sur ce téléphone, chiffrés, et reviennent quand vous vous reconnectez au même compte sur ce téléphone. Pour quitter un groupe définitivement, quittez-le avant de vous déconnecter. La visionneuse de bureau devra être associée de nouveau. Votre trace locale, vos résumés de jours et le repère de stationnement restent sur ce téléphone ; utilisez « Supprimer toute ma trace » dans les Réglages pour les effacer.</string>
     <string name="pond_invited">Invitation envoyée. La personne l’accepte dans %1$s, sous Compte et groupes.</string>
     <string name="pond_invited_own">C’est votre propre compte. Sur votre autre téléphone, ouvrez %1$s, puis Compte et groupes, et acceptez l’invitation.</string>

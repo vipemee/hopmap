@@ -193,6 +193,9 @@ class TourActivity : AppCompatActivity() {
     private fun pageLostPhone() {
         heading(R.string.tour_lost_title)
         text(R.string.tour_lost_text)
+        body.addView(MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+            setText(R.string.desktop_get_title); setOnClickListener { DesktopAppLinks.show(this@TourActivity) }
+        }, full())
         when {
             Pairing.isPaired(this) -> state(true, getString(R.string.device_state_paired))
             SecureStore.loadAccount(this) == null -> state(false, getString(R.string.tour_lost_no_account))
