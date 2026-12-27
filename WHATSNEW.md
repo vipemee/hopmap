@@ -2,6 +2,11 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## Unreleased (after 0.1.0-beta45)
+
+### Improvements
+- The app now says where to get the desktop app for your computer (Windows, Linux): the addresses of the download page and of the GitHub project, to type, copy, send to yourself or open. On "Associated device", and from the guided tour and About.
+
 ## 0.1.0-beta45 (vs 0.1.0-beta44), pre-release
 
 ### Fixes

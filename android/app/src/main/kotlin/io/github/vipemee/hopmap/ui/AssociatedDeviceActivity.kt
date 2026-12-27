@@ -42,6 +42,7 @@ class AssociatedDeviceActivity : AppCompatActivity() {
         box.addView(tvState)
         box.addView(TextView(this).apply { setText(R.string.device_help); textSize = 14f; setPadding(0, pad, 0, pad) })
         box.addView(btnPair)
+        box.addView(DesktopAppLinks.view(this).apply { setPadding(0, pad * 2, 0, 0) })
         setContentView(ScrollView(this).apply { addView(box) })
         refreshPairingButton()
         handlePairingDeepLink(intent)

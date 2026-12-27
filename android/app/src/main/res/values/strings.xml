@@ -48,6 +48,19 @@
     <string name="device_state_paired">A computer is associated</string>
     <string name="device_state_none">No computer is associated</string>
     <string name="device_help">Associate the HopMap desktop app on your own computer by scanning its QR code.\n\nThis is how you find a lost phone: only an associated computer can show your own last position and your trace. Do it now: it cannot be done once the phone is lost.\n\nThe copy for your computer is encrypted on this phone and stored in your own Murena storage; only the associated computer can read it. A Murena account is needed.</string>
+    <!-- DL: where to get the desktop app. Addresses are shown without https:// to be typed on the computer; no version, and not /releases/latest (only pre-releases exist). -->
+    <string name="desktop_releases_address" translatable="false">github.com/vipemee/hopmap-viewer/releases</string>
+    <string name="desktop_project_address" translatable="false">github.com/vipemee/hopmap-viewer</string>
+    <string name="desktop_get_title">Get the desktop app</string>
+    <string name="desktop_get_text">Install it on your computer (Windows or Linux), not on this phone. Type an address below in the computer\'s browser, or send it to yourself.</string>
+    <string name="desktop_releases_label">Download the program</string>
+    <string name="desktop_project_label">Project on GitHub</string>
+    <string name="desktop_open">Open in browser</string>
+    <string name="desktop_copy">Copy address</string>
+    <string name="desktop_copied">Address copied</string>
+    <string name="desktop_send">Send both addresses</string>
+    <string name="desktop_send_text">HopMap desktop app (Windows, Linux)\nDownload the program: %1$s\nProject on GitHub: %2$s</string>
+    <string name="desktop_no_app">No app on this phone can open it. Type the address on your computer.</string>
     <string name="device_needs_account">The copy for your computer goes through your own Murena storage. Sign in to your Murena account first.</string>
 
     <!-- Location & map reference values (all user-editable settings, AGENTS.md rule) -->
@@ -792,7 +805,7 @@
 
     <!-- Account and groups: the screens are pond-kit's; a sentence with the same name replaces its own. -->
     <string name="pond_groups">Account and groups</string>
-    <string name="pond_sign_in_why">HopMap also works without an account. A Murena account adds:\n• Copy of your trace: it is stored, encrypted, in your own Murena storage. If your phone is lost or reset, only a computer paired beforehand can still show your trace: a new phone cannot get it back\n• Desktop app: pair the HopMap desktop app once (menu › Associated device, by QR code) to see your latest position and your trace on your computer, for example to find a lost phone\n• Share with others: create a group and share your latest position in near real time with its members (MLS end-to-end encryption)</string>
+    <string name="pond_sign_in_why">HopMap also works without an account. A Murena account adds:\n• Copy of your trace: it is stored, encrypted, in your own Murena storage. If your phone is lost or reset, only a computer paired beforehand can still show your trace: a new phone cannot get it back\n• Desktop app: install the HopMap desktop app (Windows, Linux) and pair it once by QR code (menu › Associated device, which also gives the download address) to see your latest position and your trace on your computer, for example to find a lost phone\n• Share with others: create a group and share your latest position in near real time with its members (MLS end-to-end encryption)</string>
     <string name="pond_sign_out_text">Recording stops, your shared position is deleted from your groups, and this phone forgets your Murena account. Your groups are paused, not left: they stay on this phone, encrypted, and come back when you sign in again to the same account on this phone. To leave a group for good, leave it before signing out. A paired desktop app has to be paired again. Your local trace, your day summaries and the parking mark stay on this phone; use “Delete all my trace” in Settings to erase them.</string>
     <string name="pond_invited">Invitation sent. They accept it in %1$s, under Account and groups.</string>
     <string name="pond_invited_own">This is your own account. On your other phone, open %1$s, then Account and groups, and accept the invitation.</string>
