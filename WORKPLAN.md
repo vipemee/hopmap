@@ -18,9 +18,9 @@ How findings were verified:
 
 French follows the device language, English otherwise; no in-app language setting (Android's per-app language picker lists en and fr). Logs, export keys, file formats and contract values stay in English. No contract change.
 
-- [x] FR1. Visible words of the code moved into resources, count strings made plurals; dates, numbers and units follow the locale. Done in 0.1.0-beta40-dev1: build and unit tests OK; not run on a device (FR3).
+- [x] FR1. Visible words of the code moved into resources, count strings made plurals; dates, numbers and units follow the locale. Done in 0.1.0-beta40-dev1, released in 0.1.0-beta41: build and unit tests OK; not run on a device (FR3).
 - [x] FR2. values-fr, locales_config, and a test that fails on a missing French name or different format arguments (I18nTest). Done in 0.1.0-beta40-dev1.
-- [ ] FR3. Owner device test in French, on the first beta that carries it (checklist.md section 0, fr1 to fr5).
+- [ ] FR3. Owner device test in French, on 0.1.0-beta41 (versionCode 40; released 2026-12-26, owner decision) (checklist.md section 0, fr1 to fr5).
 
 ---
 
@@ -30,7 +30,7 @@ Cause (owner's export, no positions copied): the fast downgrade ended the trip a
 
 - [x] AT1. After-trip watch: after walking/vehicle -> stopped, check every 90 s for 20 minutes (settings); alarm path (SyncScheduler) too; bounded cost when there is no fix; movement seen by a check goes through the probation; Eco: never faster than the mode's vehicle target. Done in 0.1.0-beta39-dev1 (branch after-trip-watch): build and unit tests OK; not run on a device (AT3).
 - [x] AT2. Also arm the wake-up motion-detect sensor while stopped, behind the TriggerGate cooldown; nothing changes on a phone without it; log which sensor woke the app. Done in 0.1.0-beta39-dev1 (branch after-trip-watch): build and unit tests OK; not run on a device (AT3).
-- [ ] AT3. Owner device test on 0.1.0-beta40 (versionCode 39; released 2026-12-26 without a code review, owner decision; checklist.md section 0, at1 to at5).
+- [ ] AT3. Owner device test on 0.1.0-beta40 (versionCode 39; released 2026-12-26 without a code review, owner decision; checklist.md section 0, at1 to at5; can be done on beta41, which includes the fix).
 
 ---
 
