@@ -26,7 +26,8 @@ The account and the groups become the code FrogTick already uses (library `pond-
 - [x] SG6. Update: old groups are forgotten once, with one message; this phone's position in them is deleted, with retry; nothing else is deleted on the server.
 - [x] SG7. Delete the old code: group screens, account screen, sign-in window, group repository, MLS copies, their strings, layouts and stored entries. An old `hopmap://join` link shows a short message.
 - [x] SG8. Tests (update from beta42 data, two phones through an in-memory cloud, screens), minified release checked, docs and guided tour updated. Done in 0.1.0-beta42-dev1; not seen on a phone or against a real server (SG9).
-- [ ] SG9. Owner tests on a beta (list in the pull request report).
+- [x] SG10. Map: the own account is the one the group lists for this phone, so that one's other phone is recognised when the sign-in name is not the user id. Version 0.1.0-beta43.
+- [ ] SG9. Owner tests on 0.1.0-beta43 (checklist.md section 0).
 
 ---
 

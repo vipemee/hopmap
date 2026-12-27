@@ -1883,7 +1883,8 @@ class MapActivity : AppCompatActivity() {
             // is "self"), otherwise two phones of one account could never be told apart.
             val group = GroupSync.active(this)
             val accounts = group?.members.orEmpty().filter { it.account.isNotEmpty() }.associate { it.id.lowercase() to it.account }
-            val ownAccount = SecureStore.loadAccount(this)?.login
+            // As the group lists it: the sign-in name can be an e-mail address, unlike the account of the other members.
+            val ownAccount = group?.let { accounts[it.memberId.lowercase()] } ?: SecureStore.loadAccount(this)?.login
             val newestByUser = linkedMapOf<String, Int>()
             for (i in 0 until points.length()) {
                 val f = points.optJSONObject(i) ?: continue
