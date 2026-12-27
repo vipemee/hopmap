@@ -14,6 +14,15 @@ How findings were verified:
 
 ---
 
+# In-app invitations never shown to the invited account (found 2026-12-27, branch invite-recipient-path, not merged)
+
+Nextcloud gives the RECIPIENT's path in shared_with_me (`/<groupId>`, or below the share folder), while findPendingInvites required `/HopMap/`. No contract change.
+
+- [x] IV1. Accept a user share of a folder named by a group id, whose note is an invitation for that same group; encode the mount point; tests with recipient paths (ReceivedInviteTest). 0.1.0-beta41-dev1: build and unit tests OK; not tried on a server or phone.
+- [ ] IV2. Owner two-phone test (checklist.md section 0, iv1 to iv3), after a beta with the fix.
+
+---
+
 # French version (owner decision 2026-12-26, branch i18n-french; phone and desktop viewer together)
 
 French follows the device language, English otherwise; no in-app language setting (Android's per-app language picker lists en and fr). Logs, export keys, file formats and contract values stay in English. No contract change.

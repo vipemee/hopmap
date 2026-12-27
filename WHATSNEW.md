@@ -2,6 +2,11 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## Not released yet (0.1.0-beta41-dev1)
+
+### Fixes
+- Invitations to a group now show up on the invited phone: HopMap expected the folder path as the person who shared it sees it, and so ignored the invitations sent to another account. A group folder that the server renamed with "(2)", or that sits in a share folder whose name has spaces, can also be joined.
+
 ## 0.1.0-beta41 (vs 0.1.0-beta40), pre-release
 
 ### New features

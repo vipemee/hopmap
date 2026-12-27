@@ -134,10 +134,12 @@ class WebDavClient(private val http: OkHttpClient = defaultHttp()) {
     data class SharedWithMe(
         val id: Long,
         val uidOwner: String,
-        val path: String,        // source path on the owner's side, e.g. /HopMap/<groupId>
+        val path: String,        // path in OUR files tree (not the owner's), e.g. /<groupId>
         val fileTarget: String,  // mount point in OUR files tree, e.g. /<groupId>
         val permissions: Int,
         val note: String = "", // share note: carries the invitation for this recipient (HopMap)
+        val shareType: Int = 0,  // 0 = shared to this user directly
+        val itemType: String = "folder",
     )
 
     /** A share created BY this account (OCS GET .../shares?path=...). */
@@ -652,6 +654,8 @@ class WebDavClient(private val http: OkHttpClient = defaultHttp()) {
                         fileTarget = s.optString("file_target"),
                         permissions = s.optInt("permissions"),
                         note = s.optString("note"),
+                        shareType = s.optInt("share_type", -1),
+                        itemType = s.optString("item_type"),
                     )
                 )
             }

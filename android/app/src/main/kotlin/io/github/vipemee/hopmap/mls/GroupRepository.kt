@@ -111,6 +111,21 @@ class GroupRepository(
         fun serverSideInvite(groupId: String, joinSecret: String, inviter: String): String =
             InviteLink.build(groupId, server = null, joinSecret = joinSecret, inviter = inviter, groupName = null)
 
+        /** Folder name of a received group share: the group id, " (2)" added by the server on a name clash. */
+        private val RECEIVED_GROUP_FOLDER = Regex("^([0-9a-f]{32})( \\(\\d+\\))?$")
+
+        /**
+         * Group id named by the last segment of a received share's [path], or null. The server
+         * gives the RECIPIENT's path (/<id>, or below their share folder), never the owner's
+         * /HopMap/<id>.
+         */
+        fun receivedGroupId(path: String): String? =
+            RECEIVED_GROUP_FOLDER.matchEntire(path.trimEnd('/').substringAfterLast('/'))?.groupValues?.get(1)
+
+        /** A mount point as URL path: a space or '#' in the user's folder names must be encoded. */
+        private fun encodeMount(mount: String): String =
+            mount.replace("%", "%25").replace(" ", "%20").replace("#", "%23").replace("?", "%3F")
+
         /** URL of the HopMap/ root folder in the resolved WebDAV base. */
         fun rootBase(webdavBase: String): String =
             webdavBase.trimEnd('/') + "/$ROOT_FOLDER"
@@ -323,12 +338,18 @@ class GroupRepository(
         knownGroupIds: Set<String>,
     ): List<String> {
         val out = linkedMapOf<String, String>()
-        for (s in dav.listSharesWithMe(server, account)) {
-            val gid = s.path.replace("\\", "/").trimEnd('/').substringAfterLast('/').lowercase()
-            if (gid in knownGroupIds || !s.path.contains("/$ROOT_FOLDER/")) continue
+        // Anyone on the server can share a folder to this account: only a folder shared to this
+        // user directly (as addMemberByEmail does), named by a group id, whose note is an
+        // invitation for that same group. A folder under its own name wins over a renamed one.
+        val shares = dav.listSharesWithMe(server, account).sortedBy { it.path.trimEnd('/').endsWith(")") }
+        for (s in shares) {
+            if (s.shareType != 0 || s.itemType != "folder" || s.uidOwner.isEmpty()) continue
+            val gid = receivedGroupId(s.path) ?: continue
+            if (gid in knownGroupIds) continue
             val invite = InviteLink.parse(s.note.trim()) ?: continue
-            if (!invite.groupId.equals(gid, ignoreCase = true) || invite.joinSecret == null) continue
-            out[gid] = serverSideInvite(gid, invite.joinSecret, s.uidOwner)
+            val secret = invite.joinSecret ?: continue
+            if (invite.groupId != gid) continue
+            out.putIfAbsent(gid, serverSideInvite(gid, secret, s.uidOwner))
         }
         val folder = invitesFolder(accountBase)
         val files = try {
@@ -369,8 +390,8 @@ class GroupRepository(
     ): String {
         val shares = dav.listSharesWithMe(server, account)
         val expected = "/$ROOT_FOLDER/$groupId"
-        val share = shares.firstOrNull { it.path.equals(expected, ignoreCase = true) }
-            ?: shares.firstOrNull { it.path.replace("\\", "/").trimEnd('/').endsWith("/$groupId") }
+        val share = shares.firstOrNull { it.path.trimEnd('/').endsWith("/$groupId") }
+            ?: shares.firstOrNull { receivedGroupId(it.path) == groupId }
         if (share == null) {
             // "My other device": the group was created by THIS account (second phone, same
             // Murena account). The folder is then in our own tree, not among received shares.
@@ -385,7 +406,7 @@ class GroupRepository(
             )
         }
         val mount = if (share.fileTarget.startsWith('/')) share.fileTarget else "/${share.fileTarget}"
-        return webdavBase.trimEnd('/') + mount
+        return webdavBase.trimEnd('/') + encodeMount(mount)
     }
 
     /**
