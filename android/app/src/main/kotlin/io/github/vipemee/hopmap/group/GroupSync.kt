@@ -221,10 +221,12 @@ object GroupSync {
     }
 
     /** F6: the map is open: asks the members for fast updates, renewed by the caller about every 4 minutes. */
+    @Synchronized
     fun requestWatch(context: Context, nowMs: Long = System.currentTimeMillis()) {
         val group = active(context)?.takeIf { SecureStore.isGroupSharingEnabled(context, it.id) } ?: return
         val last = SecureStore.loadWatchRequestLastTs(context)
-        if (nowMs - last < SecureStore.loadWatchRequestRenewMs(context)) return
+        // FW: after a change of group the new one is asked at once.
+        if (group.id == SecureStore.loadWatchRequestGroup(context) && nowMs - last < SecureStore.loadWatchRequestRenewMs(context)) return
         try {
             val issued = maxOf(nowMs, last + 1)
             val body = WatchRequest.build(Groups.newId(), issued, issued + SecureStore.loadWatchRequestLeaseMs(context), "member")
@@ -232,6 +234,7 @@ object GroupSync {
             val data = (pond.messages(group.id) ?: return).encryptApplicationMessage(body.toByteArray())
             (pond.cloud ?: return).put("${group.folder}/$WATCH_FOLDER/${group.memberId}.bin", data)
             SecureStore.saveWatchRequestLastTs(context, issued)
+            SecureStore.saveWatchRequestGroup(context, group.id)
             LogFile.log(TAG, "watch request written")
         } catch (e: Exception) {
             LogFile.log(TAG, "watch request failed: ${LogFile.brief(e)}")

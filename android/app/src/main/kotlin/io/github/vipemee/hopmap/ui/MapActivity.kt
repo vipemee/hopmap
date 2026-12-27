@@ -131,6 +131,36 @@ class MapActivity : AppCompatActivity() {
     private var hiddenDevices: Set<String> = emptySet()
     private var lastPoints: JSONArray = JSONArray()
 
+    /** FW: the bubble of a tapped group member; the members on the map by marker id; true once the groups were read since the screen came back. */
+    private var bubble: MemberBubble? = null
+    private val members = LinkedHashMap<Long, MemberBubble.Member>()
+    @Volatile private var groupsRead = false
+
+    private fun memberBubble(): MemberBubble = bubble ?: MemberBubble(
+        this, binding.mapContainer.parent as android.widget.FrameLayout, { map },
+        { update, zoom, done ->
+            moveMap(TraceCamera.Move.USER_ASKED, "a member moved out of sight", zoom, update, animate = true, then = object : MapLibreMap.CancelableCallback {
+                override fun onCancel() = done()
+                override fun onFinish() = done()
+            })
+        },
+        { formatLocalMs(it) },
+    ).also { bubble = it }
+
+    /** FW: a tap on a group member (its icon, or its line in the list): the bubble, and the request for fresh positions if none is running. */
+    private fun openBubble(member: MemberBubble.Member) {
+        val group = GroupSync.active(this) ?: return
+        val canAsk = SecureStore.isGroupSharingEnabled(this, group.id)
+        map?.deselectMarkers()
+        camera.userGesture() // the map stays on the member: it no longer follows this phone (the focus button does again)
+        memberBubble().open(
+            member, groupsRead, canAsk,
+            io.github.vipemee.hopmap.auth.MvSettings.ms(this, io.github.vipemee.hopmap.auth.MvSettings.MAP_FRESH_S),
+            io.github.vipemee.hopmap.auth.MvSettings.ms(this, io.github.vipemee.hopmap.auth.MvSettings.MAP_WAIT_S),
+        )
+        if (canAsk) uiScope.launch(Dispatchers.IO) { GroupSync.requestWatch(this@MapActivity) }
+    }
+
     private fun showPhonesPanel() {
         val gid = GroupSync.active(this)?.id ?: ""
         val pad = (16 * resources.displayMetrics.density).toInt()
@@ -152,6 +182,8 @@ class MapActivity : AppCompatActivity() {
                 setOnClickListener {
                     moveMap(TraceCamera.Move.USER_ASKED, "phone tapped", 16.0, CameraUpdateFactory.newLatLngZoom(row.ll, 16.0), animate = true)
                     dialog.dismiss()
+                    // FW: markers cannot be reached with TalkBack, the list opens the same bubble.
+                    members.values.firstOrNull { StyleKeys.styleKeyOf(it.key) == row.key }?.let { openBubble(it) }
                 }
             }
             line.addView(label, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -732,6 +764,7 @@ class MapActivity : AppCompatActivity() {
         refreshCarButton()
         if (!traceMode && lastPoints.length() > 0 && SecureStore.loadOwnStyle(this) != drawnOwnStyle) drawPoints(lastPoints) // U7-2: a new choice in Settings shows at once
         if (::mapView.isInitialized) mapView.onResume()
+        bubble?.resume()
         // SecureStore reads off the main thread.
         uiScope.launch(Dispatchers.IO) {
             SecureStore.forgetOldGroups(this@MapActivity) // normally done by the application already
@@ -882,6 +915,8 @@ class MapActivity : AppCompatActivity() {
         super.onPause()
         stepsChip.stop() // U4-2: the live step listener lives only while the Map is visible
         pollJob?.cancel()
+        groupsRead = false
+        bubble?.pause()
         if (::mapView.isInitialized) mapView.onPause()
     }
 
@@ -1022,7 +1057,8 @@ class MapActivity : AppCompatActivity() {
     }
 
     private suspend fun syncOnce(): JSONArray {
-        GroupSync.round(this@MapActivity)?.let { LogFile.log(TAG, "sync of the groups: ${LogFile.brief(it)}") }
+        val failed = GroupSync.round(this@MapActivity)
+        if (failed == null) groupsRead = true else LogFile.log(TAG, "sync of the groups: ${LogFile.brief(failed)}")
         GroupSync.active(this@MapActivity)?.let { return GroupSync.positions(this@MapActivity, it) }
         // Local-only mode (no account): the current position comes from the local cache.
         val account = SecureStore.loadAccount(this@MapActivity)
@@ -1146,6 +1182,7 @@ class MapActivity : AppCompatActivity() {
         for (marker in markers) m.removeMarker(marker)
         for (polygon in polygons) m.removePolygon(polygon)
         for (line in lines) m.removePolyline(line)
+        members.clear()
         markers.clear()
         ownMarker = null
         polygons.clear()
@@ -1175,6 +1212,7 @@ class MapActivity : AppCompatActivity() {
 
     /** "My trace" button: switch to trace mode and (re)load the trace. */
     private fun showTrace() {
+        bubble?.close()
         pendingTrace = false
         hopAnimator?.cancel(); hopAnimator = null
         traceSig = null; traceGeom = null; curPad = -1
@@ -1403,12 +1441,15 @@ class MapActivity : AppCompatActivity() {
      * OF-C3: the ONE way to move the camera. [camera] decides; in trace mode every request is logged (reason and zoom, never a
      * position), so an exported backup tells what moved the map.
      */
-    private fun moveMap(move: TraceCamera.Move, reason: String, zoom: Double, to: org.maplibre.android.camera.CameraUpdate, animate: Boolean = false): Boolean {
+    private fun moveMap(
+        move: TraceCamera.Move, reason: String, zoom: Double, to: org.maplibre.android.camera.CameraUpdate, animate: Boolean = false,
+        then: MapLibreMap.CancelableCallback? = null,
+    ): Boolean {
         val m = map ?: return false
         val ok = camera.allows(move)
         if (camera.inTrace) LogFile.log(TAG, "camera: $reason ${if (ok) "moves" else "refused"} zoom=${String.format(Locale.US, "%.1f", zoom)}")
         if (!ok) return false
-        if (animate) m.animateCamera(to) else m.moveCamera(to)
+        if (animate) m.animateCamera(to, then) else m.moveCamera(to)
         return true
     }
 
@@ -1980,6 +2021,9 @@ class MapActivity : AppCompatActivity() {
                 val marker = m.addMarker(MarkerOptions().position(ll).title(title).snippet(snippet.toString()).icon(icon))
                 markers.add(marker)
                 if (isOwn) ownMarker = marker
+                else if (group != null && !userKey.startsWith("pt:")) {
+                    members[marker.id] = MemberBubble.Member(userKey, marker, title, snippet.toString(), RefreshWait.snapshot(f))
+                }
 
                 // Heading arrow: when the fix carries a bearing, a small triangle is drawn
                 // under the pin, pointing in the direction of movement.
@@ -2017,6 +2061,8 @@ class MapActivity : AppCompatActivity() {
         } catch (e: Exception) {
             LogFile.log(TAG, "point display error: ${e.message}")
         }
+
+        bubble?.onDrawn(members.values.toList(), groupsRead)
 
         // Auto-follow: on each new position, recenter, unless the user moved the map (the focus button re-enables it).
         (lastOwnLatLng ?: all.firstOrNull())?.let { moveMap(TraceCamera.Move.FOLLOW_OWN, "new position", 15.0, CameraUpdateFactory.newLatLngZoom(it, 15.0)) }
@@ -2081,8 +2127,14 @@ class MapActivity : AppCompatActivity() {
             // on the right side forward (the side width is a setting, half the map by default). MapLibre calls this only for a
             // single tap that is not on a marker (the animal, a popup): pans, zooms and double taps never come here. A tap that only
             // closes an open popup does not hop.
-            m.setOnMarkerClickListener { _ -> popupOpen = true; false }
+            m.setOnMarkerClickListener { marker ->
+                val member = if (traceMode) null else members[marker.id]
+                if (member != null) openBubble(member) else { bubble?.close(); popupOpen = true }
+                member != null
+            }
+            m.addOnCameraMoveListener { bubble?.place() }
             m.addOnMapClickListener { ll ->
+                bubble?.close() // FW: a tap elsewhere closes the bubble
                 if (!traceMode || traceData.size == 0) false
                 else if (popupOpen) { popupOpen = false; false }
                 else {

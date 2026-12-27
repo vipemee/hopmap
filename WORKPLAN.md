@@ -14,6 +14,17 @@ How findings were verified:
 
 ---
 
+# Waiting for a member's fresh position (owner, 2026-12-27, branch frog-wait, released in 0.1.0-beta47)
+
+Tapping a group member: the bubble stays open while their phone is awaited (up to about 5 minutes), with a frog hopping between two lily pads; then the icon hops in place or to the new place, and the map shows it if it is out of sight. Built on the watch request (F6): no new request, reading or polling.
+
+- [x] FW1. (0.1.0-beta47, PR #7; build and unit tests, not seen on a phone) A bubble of the app for group members that survives the redraws; closed by a tap elsewhere or its cross; also opened from the phones list (TalkBack).
+- [x] FW2. (0.1.0-beta47, PR #7; build and unit tests, not seen on a phone) News = a later position or status time of the member's phone than at the tap. States: already fresh, waiting, answered, refused, asked too often, not asked, no answer (setting, 330 s).
+- [x] FW3. (0.1.0-beta47, PR #7; build and unit tests, not seen on a phone) Frog and lily pads drawn by the app; icon hop; camera moves only if the place is hidden; "Remove animations" respected; English and French.
+- [ ] FW4. Owner tests on 0.1.0-beta47 (versionCode 46; released 2026-12-27, owner decision, not tried on a phone before) (checklist.md section 0, fw1 to fw8).
+
+---
+
 # Link to the desktop app (owner, 2026-12-27, branch viewer-link, released in 0.1.0-beta46)
 
 The app says to install the desktop app but not where to get it. The owner: give the link to the program and to the GitHub project of hopmap-viewer. The user installs on a computer while reading on the phone.

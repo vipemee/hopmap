@@ -154,7 +154,12 @@ object MvSettings {
     // AT2: the wake-up motion-detect sensor, armed while stopped
     val MOTION_DETECT = S("motion_detect_wake", 1f, R.string.set_motion_detect_wake)
 
+    // FW: the bubble of a tapped group member: how long it waits for news, and the age under which there is nothing to wait for
+    val MAP_WAIT_S = S("map_watch_wait_s", 330f, R.string.set_map_watch_wait)
+    val MAP_FRESH_S = S("map_watch_fresh_s", 60f, R.string.set_map_watch_fresh)
+
     val ALL: List<S> = listOf(
+        MAP_WAIT_S, MAP_FRESH_S,
         AFTER_TRIP_MIN, AFTER_TRIP_S, AFTER_TRIP_COARSE_CHECKS, AFTER_TRIP_COARSE_S, MOTION_DETECT,
         SERVICE_WAKE_S, STOPPED_EXACT_IDLE, FOLLOW_MAX, FOLLOW_S, WALK_STEPS, NEAR_DUP_S,
         MAX_GPS_SPEED, MAX_GPS_SPEED_ACC, PROBATION, PROBATION_ACC, PROBATION_DELAY, BIKE_SPEED, BIKE_MAX_STEPS,

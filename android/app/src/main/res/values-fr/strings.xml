@@ -473,6 +473,16 @@
     <string name="set_watch_check">Chercher une demande renouvelée toutes les (secondes) pendant le suivi</string>
     <string name="set_status_heartbeat">Renouvellement de l’état à l’arrêt (minutes)</string>
     <string name="set_status_battery">Partager le niveau de batterie uniquement avec ma propre visionneuse de bureau (désactivé par défaut ; jamais avec un groupe)</string>
+    <string name="bubble_waiting">En attente d’une position récente de son téléphone. Cela peut prendre environ 5 minutes.</string>
+    <string name="bubble_fresh">Son téléphone vient de l’envoyer.</string>
+    <string name="bubble_arrived">Nouvelles de son téléphone le %1$s.</string>
+    <string name="bubble_refused">Son téléphone n’accepte pas les demandes de position récente.</string>
+    <string name="bubble_busy">Son téléphone a été sollicité trop souvent et n’accélère pas pour le moment.</string>
+    <string name="bubble_not_asked">Aucune position récente n’a été demandée à son téléphone : vous ne partagez pas la vôtre avec ce groupe.</string>
+    <string name="bubble_no_answer">Pas encore de nouvelles. Son téléphone est peut-être éteint, sans réseau, sans enregistrement, ou avec une ancienne version de HopMap. L’icône bougera s’il répond plus tard.</string>
+    <string name="bubble_close">Fermer</string>
+    <string name="set_map_watch_wait">Attendre aussi longtemps la position récente d’un membre du groupe (secondes)</string>
+    <string name="set_map_watch_fresh">Pas d’attente si le téléphone d’un membre a écrit depuis moins de (secondes)</string>
     <string name="watch_banner">Quelqu’un regarde : mise à jour toutes les %1$d s jusqu’à %2$s</string>
     <string name="set_stopped_alarm_clock">Réveil exact à l’arrêt (affiche une icône d’alarme, consomme de la batterie) : à utiliser seulement si le téléphone dort trop longtemps</string>
     <string name="last_seen_seconds_ago">il y a %1$d s</string>
