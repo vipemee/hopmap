@@ -913,6 +913,9 @@ object SecureStore {
     fun loadWatchRequestLeaseMs(context: Context): Long = getLongPref(context, "watch_request_lease_ms", 10 * 60_000L)
     fun loadWatchRequestLastTs(context: Context): Long = getLongPref(context, "watch_request_last_ts", 0L)
     fun saveWatchRequestLastTs(context: Context, ts: Long) = putLongPref(context, "watch_request_last_ts", ts)
+    /** The group the last request was written to. */
+    fun loadWatchRequestGroup(context: Context): String? = try { prefs(context).getString("watch_request_group", null) } catch (e: Exception) { null }
+    fun saveWatchRequestGroup(context: Context, id: String) { try { prefs(context).edit().putString("watch_request_group", id).apply() } catch (e: Exception) { } }
 
     // ---- F5: long gaps while stopped -------------------------------------------------------
 

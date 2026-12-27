@@ -2,6 +2,15 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## Unreleased (after 0.1.0-beta46)
+
+### New features
+- Group map: tap a member's icon (or their line in the phones list) and its bubble stays open. While their phone has not sent anything new, a small frog hops between two lily pads. When news arrives, the icon hops in place, or to the new place; the map moves only if that place cannot be seen. If nothing comes within about 5 minutes, or their phone refuses, the bubble says so.
+
+### Fixes
+- The bubble of a group member no longer closes by itself at each reading of the positions.
+- After changing the group shown on the map, its members are asked for fresh positions at once, not up to 4 minutes later.
+
 ## 0.1.0-beta46 (vs 0.1.0-beta45), pre-release
 
 ### Improvements
