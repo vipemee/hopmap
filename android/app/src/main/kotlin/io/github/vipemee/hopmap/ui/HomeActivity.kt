@@ -39,6 +39,10 @@ class HomeActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "HomeActivity"
+
+        // Process-wide: they must survive the recreation of the screen.
+        @Volatile private var joinInProgress = false
+        private val failedInvites = java.util.Collections.synchronizedSet(mutableSetOf<String>())
     }
 
     private lateinit var binding: ActivityHomeBinding
@@ -273,6 +277,7 @@ class HomeActivity : AppCompatActivity() {
      * the invitation before anything is published server-side.
      */
     private fun showInviteDialog(link: String) {
+        if (joinInProgress || inviteDialog?.isShowing == true) return
         val invite = InviteLink.parse(link)
         val ownServer = SecureStore.loadAccount(this)?.server
         val message = if (invite == null) {
@@ -288,7 +293,7 @@ class HomeActivity : AppCompatActivity() {
                     ?: getString(R.string.invite_unknown),
             )
         }
-        androidx.appcompat.app.AlertDialog.Builder(this)
+        inviteDialog = androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle(R.string.invite_dialog_title)
             .setMessage(message)
             .setPositiveButton(R.string.accept) { _, _ ->
@@ -297,7 +302,7 @@ class HomeActivity : AppCompatActivity() {
                 joinGroup(link)
             }
             .setNegativeButton(R.string.refuse) { _, _ ->
-                invite?.let { dismissedInvites += it.groupId.lowercase() }
+                dismissInvite(invite)
                 Toast.makeText(this, R.string.invite_refused, Toast.LENGTH_SHORT).show()
             }
             .show()
@@ -313,9 +318,16 @@ class HomeActivity : AppCompatActivity() {
                 uiScope.launch(Dispatchers.IO) {
                     try {
                         if (creds != null) {
-                            GroupRepository(dav, MlsEngines.forGroup(session.groupId)).leaveGroup(
-                                session, DavCredentials.Account(creds.loginName, creds.appPassword),
-                            )
+                            val repo = GroupRepository(dav, MlsEngines.forGroup(session.groupId))
+                            val account = DavCredentials.Account(creds.loginName, creds.appPassword)
+                            // The folder stays shared to us: hide its invitation.
+                            runCatching {
+                                SecureStore.addDismissedInvites(
+                                    this@HomeActivity,
+                                    repo.receivedInvitationKeys(creds.server, account, session.groupId),
+                                )
+                            }.onFailure { LogFile.log(TAG, "leaveGroup: invitation not hidden: ${LogFile.brief(it)}") }
+                            repo.leaveGroup(session, account)
                         }
                         SecureStore.clearGroupSession(this@HomeActivity)
                         SecureStore.removeGroupSession(this@HomeActivity, session.groupId)
@@ -377,6 +389,7 @@ class HomeActivity : AppCompatActivity() {
             androidx.appcompat.app.AlertDialog.Builder(this)
                 .setMessage(R.string.join_cancel_confirm)
                 .setPositiveButton(R.string.join_cancel) { _, _ ->
+                    dismissInvite(SecureStore.loadPendingJoin(this)?.let { InviteLink.parse(it.inviteLink) })
                     SecureStore.clearPendingJoin(this)
                     LogFile.log(TAG, "pending join request cancelled by the user")
                     binding.tvStatus.text = ""
@@ -399,7 +412,13 @@ class HomeActivity : AppCompatActivity() {
     }
 
     private var inviteCheckRunning = false
-    private val dismissedInvites = mutableSetOf<String>() // groups refused during this app run
+    private var inviteDialog: androidx.appcompat.app.AlertDialog? = null
+
+    /** This invitation is not offered again; a new one for the same group is. */
+    private fun dismissInvite(invite: InviteLink.Invite?) {
+        val key = invite?.let { GroupRepository.invitationKey(it) } ?: return
+        SecureStore.addDismissedInvites(this, listOf(key))
+    }
 
     /**
      * In-app invitations: looks on the server for invitations addressed to this account (a
@@ -407,7 +426,7 @@ class HomeActivity : AppCompatActivity() {
      * device) and opens the accept/refuse dialog by itself — no e-mail link to click.
      */
     private fun checkInvitations() {
-        if (inviteCheckRunning || SecureStore.loadPendingJoin(this) != null) return
+        if (inviteCheckRunning || joinInProgress || SecureStore.loadPendingJoin(this) != null) return
         val creds = SecureStore.loadAccount(this) ?: return
         inviteCheckRunning = true
         uiScope.launch(Dispatchers.IO) {
@@ -416,9 +435,10 @@ class HomeActivity : AppCompatActivity() {
                 val base = dav.findAccountBase(creds.server, account)
                 val known = (SecureStore.loadGroupSessions(this@HomeActivity).map { it.groupId } +
                     listOfNotNull(SecureStore.loadGroupSession(this@HomeActivity)?.groupId))
-                    .map { it.lowercase() }.toSet() + dismissedInvites
+                    .map { it.lowercase() }.toSet()
+                val dismissed = SecureStore.loadDismissedInvites(this@HomeActivity) + failedInvites.toSet()
                 val link = GroupRepository(dav, MlsEngines.get())
-                    .findPendingInvites(creds.server, account, base, known).firstOrNull()
+                    .findPendingInvites(creds.server, account, base, known, dismissed).firstOrNull()
                 if (link != null) withContext(Dispatchers.Main) { showInviteDialog(link) }
             } catch (e: Exception) {
                 LogFile.log(TAG, "checkInvitations: ${e.message}")
@@ -457,6 +477,7 @@ class HomeActivity : AppCompatActivity() {
                     SecureStore.saveGroupSession(this@HomeActivity, session)
                     SecureStore.addGroupSession(this@HomeActivity, session)
                     SecureStore.clearPendingJoin(this@HomeActivity)
+                    dismissInvite(invite)
                     LogFile.log(TAG, "join approved, group ${session.groupId.take(8)} joined, session persisted")
                     io.github.vipemee.hopmap.sync.GroupSync.publishLastKnownNow(this@HomeActivity, dav, engine, session)
                     GroupRepository(dav, engine).deleteOwnDeviceInvite(base, session.groupId, account) // invitation used
@@ -740,6 +761,11 @@ class HomeActivity : AppCompatActivity() {
                 return
             }
         }
+        if (joinInProgress) {
+            LogFile.log(TAG, "join already running, second request ignored")
+            return
+        }
+        joinInProgress = true
         binding.tvStatus.text = getString(R.string.join_via_link)
         uiScope.launch(Dispatchers.IO) {
             var engine: MlsEngine? = null
@@ -752,6 +778,7 @@ class HomeActivity : AppCompatActivity() {
                 MlsEngines.register(engine) // A0-5: before the session becomes active
                 SecureStore.saveGroupSession(this@HomeActivity, session)
                     SecureStore.addGroupSession(this@HomeActivity, session)
+                dismissInvite(invite) // used: not offered again after leaving
                 LogFile.log(TAG, "group ${session.groupId.take(8)} joined (member), session persisted")
                 io.github.vipemee.hopmap.sync.GroupSync.publishLastKnownNow(this@HomeActivity, dav, engine, session)
                 GroupRepository(dav, engine).deleteOwnDeviceInvite(base, session.groupId, account) // invitation used
@@ -779,10 +806,12 @@ class HomeActivity : AppCompatActivity() {
                 }
             } catch (e: Exception) {
                 LogFile.log(TAG, "joinGroup error: ${e.message}")
+                GroupRepository.invitationKey(invite)?.let { failedInvites += it } // until the app restarts
                 withContext(Dispatchers.Main) {
-                    invite.groupId.lowercase().let { dismissedInvites += it }
                     binding.tvStatus.text = getString(R.string.join_error, e.message.orEmpty())
                 }
+            } finally {
+                joinInProgress = false
             }
         }
     }

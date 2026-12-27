@@ -2,10 +2,14 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
-## Not released yet (0.1.0-beta41-dev1)
+## 0.1.0-beta42 (vs 0.1.0-beta41), pre-release
 
 ### Fixes
-- Invitations to a group now show up on the invited phone: HopMap expected the folder path as the person who shared it sees it, and so ignored the invitations sent to another account. A group folder that the server renamed with "(2)", or that sits in a share folder whose name has spaces, can also be joined.
+- Group invitations sent to another account are now looked for in the right place: HopMap expected the folder path as the person who shared it sees it, and so ignored them.
+- A group folder that the server renamed with "(2)", or that sits in a share folder whose name has spaces or special characters, can be joined.
+- Joining a group only uses a folder whose invitation matches the one you accepted, no longer any folder with the right name.
+- A refused or cancelled invitation, or one for a group you left, is not offered again; a new invitation is.
+- The invitation dialog no longer comes back while you are joining.
 
 ## 0.1.0-beta41 (vs 0.1.0-beta40), pre-release
 

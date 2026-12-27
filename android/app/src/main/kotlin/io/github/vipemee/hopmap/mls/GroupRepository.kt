@@ -7,6 +7,7 @@ import io.github.vipemee.hopmap.util.LogFile
 import io.github.vipemee.hopmap.webdav.DavCredentials
 import io.github.vipemee.hopmap.webdav.WebDavClient
 import java.io.IOException
+import java.security.MessageDigest
 import java.security.SecureRandom
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -122,9 +123,17 @@ class GroupRepository(
         fun receivedGroupId(path: String): String? =
             RECEIVED_GROUP_FOLDER.matchEntire(path.trimEnd('/').substringAfterLast('/'))?.groupValues?.get(1)
 
-        /** A mount point as URL path: a space or '#' in the user's folder names must be encoded. */
-        private fun encodeMount(mount: String): String =
-            mount.replace("%", "%25").replace(" ", "%20").replace("#", "%23").replace("?", "%3F")
+        /**
+         * Identifies ONE invitation (group + its per-invitee secret, hashed): a refused or used
+         * invitation stays hidden, a new one for the same group shows.
+         */
+        fun invitationKey(groupId: String, joinSecret: String): String =
+            groupId.lowercase() + ":" + MessageDigest.getInstance("SHA-256")
+                .digest(joinSecret.toByteArray(Charsets.UTF_8))
+                .take(12).joinToString("") { "%02x".format(it) }
+
+        fun invitationKey(invite: InviteLink.Invite): String? =
+            invite.joinSecret?.let { invitationKey(invite.groupId, it) }
 
         /** URL of the HopMap/ root folder in the resolved WebDAV base. */
         fun rootBase(webdavBase: String): String =
@@ -327,7 +336,8 @@ class GroupRepository(
     /**
      * Invitations waiting for THIS account: group folders shared to it with an invitation note,
      * plus the invite files left by this account's other device. Groups in [knownGroupIds]
-     * (already joined, or join pending) are left out. Each link's inviter is the folder owner
+     * (already joined, or join pending) are left out, as are the invitations in [dismissed]
+     * ([invitationKey]: refused, used or left). Each link's inviter is the folder owner
      * as reported by the server, not what the note claims.
      */
     @Throws(Exception::class)
@@ -336,6 +346,7 @@ class GroupRepository(
         account: DavCredentials.Account,
         accountBase: String,
         knownGroupIds: Set<String>,
+        dismissed: Set<String> = emptySet(),
     ): List<String> {
         val out = linkedMapOf<String, String>()
         // Anyone on the server can share a folder to this account: only a folder shared to this
@@ -348,7 +359,7 @@ class GroupRepository(
             if (gid in knownGroupIds) continue
             val invite = InviteLink.parse(s.note.trim()) ?: continue
             val secret = invite.joinSecret ?: continue
-            if (invite.groupId != gid) continue
+            if (invite.groupId != gid || invitationKey(gid, secret) in dismissed) continue
             out.putIfAbsent(gid, serverSideInvite(gid, secret, s.uidOwner))
         }
         val folder = invitesFolder(accountBase)
@@ -361,14 +372,16 @@ class GroupRepository(
             try {
                 val invite = InviteLink.parse(String(dav.get(f.href, account), Charsets.UTF_8).trim()) ?: continue
                 val gid = invite.groupId.lowercase()
-                if (gid in knownGroupIds || !f.href.endsWith("/$gid.txt") || invite.joinSecret == null) continue
+                if (gid in knownGroupIds || !f.href.endsWith("/$gid.txt")) continue
+                val secret = invite.joinSecret ?: continue
+                if (invitationKey(gid, secret) in dismissed) continue
                 val code = dav.propfind(groupBase(accountBase, gid), account, 0)
                 if (code == 404) {
                     // The group was deleted: its invitation is dead. Clean it, never offer it.
                     deleteOwnDeviceInvite(accountBase, gid, account)
                     continue
                 }
-                out.putIfAbsent(gid, serverSideInvite(gid, invite.joinSecret, account.login))
+                out.putIfAbsent(gid, serverSideInvite(gid, secret, account.login))
             } catch (e: Exception) {
                 LogFile.log(TAG, "invite file ignored: ${LogFile.brief(e)}")
             }
@@ -376,22 +389,48 @@ class GroupRepository(
         return out.values.toList()
     }
 
+    /** Keys of the invitations the server still holds for [groupId] (to hide them on leaving). */
+    @Throws(Exception::class)
+    fun receivedInvitationKeys(server: String, account: DavCredentials.Account, groupId: String): Set<String> =
+        dav.listSharesWithMe(server, account)
+            .mapNotNull { InviteLink.parse(it.note.trim()) }
+            .filter { it.groupId == groupId }
+            .mapNotNull { invitationKey(it) }
+            .toSet()
+
     /**
      * Member: locates the group folder shared to THEIR account among the shares received
      * (OCS shared_with_me) and returns the mounted WebDAV root of the group in their own tree.
      * Throws if the admin has not (or not yet) shared the group to this account.
+     *
+     * The folder name alone proves nothing (a former member knows the group id). A share is
+     * taken only if it is a direct folder share AND either its note carries the join secret of
+     * [invite] (only the inviter and this invitee have it; this is what join-by-link relies on,
+     * its "by" being the admin's login, which can differ from the account id), or it has no
+     * note (made by an older version) and its owner is the inviter.
      */
     @Throws(Exception::class)
     fun resolveSharedGroupRoot(
         server: String,
         account: DavCredentials.Account,
         webdavBase: String,
-        groupId: String,
+        invite: InviteLink.Invite,
     ): String {
-        val shares = dav.listSharesWithMe(server, account)
+        val groupId = invite.groupId
         val expected = "/$ROOT_FOLDER/$groupId"
-        val share = shares.firstOrNull { it.path.trimEnd('/').endsWith("/$groupId") }
-            ?: shares.firstOrNull { receivedGroupId(it.path) == groupId }
+        fun byInviter(s: WebDavClient.SharedWithMe) = s.uidOwner.equals(invite.inviter, ignoreCase = true)
+        val share = dav.listSharesWithMe(server, account)
+            .filter { it.shareType == 0 && it.itemType == "folder" && receivedGroupId(it.path) == groupId }
+            .filter { s ->
+                if (s.note.isBlank()) {
+                    byInviter(s)
+                } else {
+                    val noted = InviteLink.parse(s.note.trim())
+                    noted != null && noted.groupId == groupId &&
+                        invite.joinSecret != null && noted.joinSecret == invite.joinSecret
+                }
+            }
+            .minByOrNull { (if (byInviter(it)) 0 else 2) + (if (it.path.trimEnd('/').endsWith(")")) 1 else 0) }
         if (share == null) {
             // "My other device": the group was created by THIS account (second phone, same
             // Murena account). The folder is then in our own tree, not among received shares.
@@ -406,7 +445,7 @@ class GroupRepository(
             )
         }
         val mount = if (share.fileTarget.startsWith('/')) share.fileTarget else "/${share.fileTarget}"
-        return webdavBase.trimEnd('/') + encodeMount(mount)
+        return webdavBase.trimEnd('/') + WebDavClient.encodePath(mount)
     }
 
     /**
@@ -433,7 +472,9 @@ class GroupRepository(
         pollIntervalMs: Long = 5000,
     ): GroupSession {
         val creds = account // own Murena account — the server enforces the e-mail ↔ account binding
-        val root = resolveSharedGroupRoot(server, account, webdavBase, invite.groupId)
+        val secret = invite.joinSecret
+            ?: throw IOException(Tr.s(R.string.invite_link_old))
+        val root = resolveSharedGroupRoot(server, account, webdavBase, invite)
 
         // 1. Check access to the mounted share
         val code = dav.propfind(root, creds, 0)
@@ -447,8 +488,6 @@ class GroupRepository(
         // 2. KeyPackage published under sha256(account email) — the admin verifies the joiner
         //    by correlating this hash with the email they entered. BEFORE any waiting: if the
         //    MLS engine is not plugged in, we fail here, before writing anything server-side.
-        val secret = invite.joinSecret
-            ?: throw IOException(Tr.s(R.string.invite_link_old))
         val keyPackage = engine.prepareJoin(memberId)
         val emailKey = memberHash(invite.groupId, accountEmail)
         // A1-4: authenticated with the secret only this invitee received, so no other member
@@ -533,7 +572,7 @@ class GroupRepository(
     ): GroupSession? {
 
         val creds = account // own Murena account (see joinGroup)
-        val root = resolveSharedGroupRoot(server, account, webdavBase, invite.groupId)
+        val root = resolveSharedGroupRoot(server, account, webdavBase, invite)
 
         val messages = dav.list("$root/mls", creds).filter { it.href.endsWith(".bin") }
         // Diagnostic (no identities): why a pending join does not complete.

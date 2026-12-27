@@ -81,6 +81,18 @@ class WebDavClient(private val http: OkHttpClient = defaultHttp()) {
         )
         private val PUBLIC_DAV_PATH = Regex("^/public\\.php/webdav(?:/.*)?$")
 
+        /** Characters a URL path segment may carry as they are (RFC 3986 "pchar"). */
+        private const val PATH_CHARS =
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~!$&'()*+,;=:@"
+
+        /** A DECODED path as URL path: each segment percent-encoded (UTF-8), "/" kept. */
+        fun encodePath(path: String): String = buildString {
+            for (b in path.toByteArray(Charsets.UTF_8)) {
+                val c = (b.toInt() and 0xff).toChar()
+                if (c == '/' || c in PATH_CHARS) append(c) else append("%%%02X".format(b.toInt() and 0xff))
+            }
+        }
+
         /** True when [path] (decoded URI path) is inside HopMap's own folders. */
         fun isAllowedDavPath(path: String): Boolean {
             if (path.isEmpty() || !path.startsWith("/")) return false
@@ -233,7 +245,8 @@ class WebDavClient(private val http: OkHttpClient = defaultHttp()) {
                 val href = extract(block, hrefP) ?: continue
                 entries.add(
                     DavEntry(
-                        href = origin + URLDecoder.decode(href, "UTF-8"),
+                        // Re-encoded so the URL is valid whatever the folder names are ("+" is not a space in a path).
+                        href = origin + encodePath(URLDecoder.decode(href.replace("+", "%2B"), "UTF-8")),
                         etag = extract(block, etagP)?.trim('"'),
                         size = extract(block, sizeP)?.toLongOrNull() ?: -1L,
                         lastModified = extract(block, dateP),

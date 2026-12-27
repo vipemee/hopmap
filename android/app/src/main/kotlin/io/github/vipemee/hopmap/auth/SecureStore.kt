@@ -2023,6 +2023,22 @@ object SecureStore {
     private const val KEY_PENDING_BUNDLE = "pending_bundle_b64"
 
     /** Pending join request: hopmap://join#... link + MLS bundle of the published KeyPackage. */
+    /** Invitations no longer to be offered (GroupRepository.invitationKey): refused, used, left. */
+    fun loadDismissedInvites(context: Context): Set<String> = try {
+        prefs(context).getStringSet(KEY_DISMISSED_INVITES, emptySet())?.toSet() ?: emptySet()
+    } catch (e: Exception) { emptySet() }
+
+    fun addDismissedInvites(context: Context, keys: Collection<String>) {
+        if (keys.isEmpty()) return
+        try {
+            prefs(context).edit().putStringSet(KEY_DISMISSED_INVITES, loadDismissedInvites(context) + keys).commit()
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to save the dismissed invitations", e)
+        }
+    }
+
+    private const val KEY_DISMISSED_INVITES = "dismissed_invites"
+
     data class PendingJoin(val inviteLink: String, val bundle: ByteArray)
 
     fun savePendingJoin(context: Context, inviteLink: String, bundle: ByteArray) {
@@ -2406,7 +2422,7 @@ object SecureStore {
                 KEY_MLS_STATE, KEY_SOLO_MLS_STATE, KEY_SYNC_ETAGS, KEY_PENDING_POSITIONS, KEY_GROUP_CONFIG,
                 KEY_PENDING_GROUP_CREATION, KEY_PENDING_INVITE, KEY_PENDING_BUNDLE, KEY_GROUP_SESSIONS,
                 KEY_EXPECTED_MEMBER_EMAILS, KEY_EXPECTED_MEMBER_SHARES, KEY_MEMBER_ID_BY_EMAIL_HASH, KEY_INVITE_SECRETS, KEY_GROUP_SHARE_CONSENT,
-                KEY_MEMBER_KEYS, KEY_MEMBER_LABELS,
+                KEY_MEMBER_KEYS, KEY_MEMBER_LABELS, KEY_DISMISSED_INVITES,
                 KEY_VIEWER_PASSPHRASE, KEY_VIEWER_RESEALED_AT, KEY_LAST_PUBLISHED_TS,
             )) e.remove(k)
             removeAllGroupMlsStates(e, prefs(context))

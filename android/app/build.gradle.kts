@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.vipemee.hopmap"
         minSdk = 26 // requis par mls-android (MLS, ADR 15)
         targetSdk = 34
-        versionCode = 40
-        versionName = "0.1.0-beta41-dev1"
+        versionCode = 41
+        versionName = "0.1.0-beta42"
         // Ship only arm64 (virtually all phones since 2019): the 4-ABI build was ~58 MB
         // because of 4 copies of libmaplibre.so — huge APK = slow cold start = ANR when an
         // alarm wakes a dead process.

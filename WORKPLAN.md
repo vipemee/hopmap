@@ -14,12 +14,13 @@ How findings were verified:
 
 ---
 
-# In-app invitations never shown to the invited account (found 2026-12-27, branch invite-recipient-path, not merged)
+# In-app invitations never shown to the invited account (found 2026-12-27, released in 0.1.0-beta42)
 
 Nextcloud gives the RECIPIENT's path in shared_with_me (`/<groupId>`, or below the share folder), while findPendingInvites required `/HopMap/`. No contract change.
 
 - [x] IV1. Accept a user share of a folder named by a group id, whose note is an invitation for that same group; encode the mount point; tests with recipient paths (ReceivedInviteTest). 0.1.0-beta41-dev1: build and unit tests OK; not tried on a server or phone.
-- [ ] IV2. Owner two-phone test (checklist.md section 0, iv1 to iv3), after a beta with the fix.
+- [x] IV3. Code review of IV1 (owner decision): hrefs of listed files and every mount segment percent-encoded; the share to join must carry the accepted join secret (or, without note, be owned by the inviter); refused, cancelled, used and left invitations stay hidden; no second join while one runs. 0.1.0-beta42: build and unit tests OK; not tried on a server or phone.
+- [ ] IV2. Owner two-phone test on 0.1.0-beta42 (checklist.md section 0, iv1 to iv5).
 
 ---
 

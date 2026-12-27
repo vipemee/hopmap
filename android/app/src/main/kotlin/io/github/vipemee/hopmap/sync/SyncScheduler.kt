@@ -223,6 +223,9 @@ class SyncReceiver : BroadcastReceiver() {
                                 SecureStore.saveGroupSession(appContext, joined)
                                 SecureStore.addGroupSession(appContext, joined)
                                 SecureStore.clearPendingJoin(appContext)
+                                GroupRepository.invitationKey(invite)?.let {
+                                    SecureStore.addDismissedInvites(appContext, listOf(it)) // used
+                                }
                                 LogFile.log(TAG, "join approved in the background, group ${joined.groupId.take(8)} joined")
                                 GroupSync.publishLastKnownNow(appContext, dav, joinEngine, joined)
                             }
