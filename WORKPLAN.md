@@ -18,8 +18,8 @@ How findings were verified:
 
 The app says to install the desktop app but not where to get it. The owner: give the link to the program and to the GitHub project of hopmap-viewer. The user installs on a computer while reading on the phone.
 
-- [ ] DL1. "Associated device": both addresses (releases page, project) as selectable text, with open, copy and share; Windows and Linux named. English and French. No network request by the app, no new dependency.
-- [ ] DL2. The same block from the guided tour (lost phone page) and About; one short mention in the account benefits.
+- [x] DL1. (0.1.0-beta45-dev1, PR #6; build and unit tests, not seen on a phone) "Associated device": both addresses (releases page, project) as selectable text, with open, copy and share; Windows and Linux named. English and French. No network request by the app, no new dependency.
+- [x] DL2. (0.1.0-beta45-dev1, PR #6; build and unit tests, not seen on a phone) The same block from the guided tour (lost phone page) and About; one short mention in the account benefits.
 - [ ] DL3. Owner tests (checklist.md section 0, dl1 to dl4), after a published beta.
 
 ---
