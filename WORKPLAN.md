@@ -739,7 +739,7 @@ Do not start before the Priority 0b bugs (battery proxies fixed and measured by 
 - q11. Default data mode (full today; minimum for a user who only wants "find my phone").
 - q12. Whether the two modes are one combined choice (for example "Find my phone only") or two separate ones (proposed: two separate, shown on one screen).
 
-# PRIORITY 3b (LATER, PARKED, do not start) - Publish on F-Droid, and so in App Lounge (owner decision 2026-12-27)
+# PRIORITY 3b (LATER, PARKED, do not start) - Publish on F-Droid (and so in App Lounge), then on Google Play (owner decision 2026-12-27)
 
 **Parked by the owner: tracked only. No agent starts any item below until the owner comes back to it.**
 
@@ -752,6 +752,17 @@ Findings (manager, 2026-12-27): App Lounge (/e/OS) has no documented developer s
 - [ ] FD-5. Tag a first stable release (F-Droid is for stable versions only, see `docs/RELEASE-BETA.md`).
 - [ ] FD-6. Fork `gitlab.com/fdroid/fdroiddata`, add `metadata/io.github.vipemee.hopmap.yml`, run `fdroid lint` and `fdroid build`, open the merge request ([guide](https://f-droid.org/en/docs/Submitting_to_F-Droid_Quick_Start_Guide/)).
 - [ ] FD-7. Once on F-Droid, check that HopMap appears in App Lounge; if not, report it to the e Foundation.
+
+**Second route: Google Play, after F-Droid.** Reason: F-Droid is not a usual way to install an app for a standard Android user (owner, 2026-12-27). Cost: US$25 once per developer account, not per app ([guide](https://support.google.com/googleplay/android-developer/answer/6112435?hl=en)). Check all the rules again before starting.
+
+- [ ] GP-1. Signing, decide together with FD-1: use the same key on both stores so users can move between them without uninstalling. This needs reproducible builds on F-Droid, and giving Google our own key (Play App Signing) instead of letting it generate one.
+- [ ] GP-2. OWNER: create the developer account (US$25, identity check; decide which name and contact details are shown publicly).
+- [ ] GP-3. OWNER: closed test, required for new personal accounts: at least 12 testers, opted in for 14 days in a row ([rule](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en)).
+- [ ] GP-4. Raise `targetSdk` (34 today) to the level Play requires, 36 or more according to `docs/RELEASE-BETA.md`, and retest background work on the phone.
+- [ ] GP-5. Background location: justification, demo video and privacy policy for Google's review. Main risk of refusal for HopMap.
+- [ ] GP-6. Data safety form (shared location, end-to-end encrypted) and store page, reusing the texts of FD-3.
+- [ ] GP-7. Check Google's developer identity checks for apps installed outside Play on certified phones: possible effect on F-Droid installs and on the APK betas.
+- [ ] GP-8. OWNER DECISION: publish FrogTick first as a trial, since it does not use location?
 
 If HopMap uses `pond-kit` by then, F-Droid needs it as a git submodule or as a published Maven artifact. The same applies to FrogTick.
 
