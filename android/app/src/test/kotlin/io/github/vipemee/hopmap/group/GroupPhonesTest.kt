@@ -290,10 +290,103 @@ class GroupPhonesTest {
         assertNull(SecureStore.loadAccount(app))
         assertNull(SecureStore.loadSoloMlsState(app))
         assertFalse(SecureStore.isSignOutPending(app))
-        assertFalse(SecureStore.isGroupSharingEnabled(app, id))
         assertFalse(SecureStore.loadSharingActive(app))
         assertNull(GroupSync.active(app))
+        assertTrue(GroupSync.sharing(app).isEmpty())
+        assertTrue(SecureStore.loadPositionsToRemove(app).isEmpty())
         assertEquals(77, SecureStore.loadUserRetentionDays(app))
         assertEquals(device, SecureStore.getOrCreateMemberId(app))
+    }
+
+    private fun signOut() {
+        var done = false
+        alice.signOut { done = true }
+        waitFor("signed out") { done }
+    }
+
+    private fun signIn(name: String) {
+        alice.signedIn(account(name))
+        waitFor("groups looked for") { GroupSync.known(app) }
+    }
+
+    @Test fun signingInAgainBringsTheGroupBackWithItsChoices() {
+        val family = together()
+        val work = alice.now { create("Work") }
+        for (id in listOf(family, work)) SecureStore.setGroupSharingEnabled(app, id, id == family)
+        SecureStore.saveActiveGroup(app, work)
+        SecureStore.saveActiveGroup(app, family)
+        SecureStore.saveMemberStyles(app, family, mapOf("bob" to 4))
+        SecureStore.saveHiddenDevices(app, family, setOf("x"))
+        val joinedAt = SecureStore.loadGroupJoinedAt(app, family)
+        GroupSync.publish(app, position("2026-12-27T10:00:00.000Z"))
+        bobSends(family, position("2026-12-27T10:01:00.000Z", 3.0))
+        assertNull(round())
+        val file = mine(family)
+        assertTrue(file in server.files)
+        signOut()
+        assertTrue(file !in server.files)
+
+        // Another account in between: its own group, its own answers.
+        signIn("eve")
+        assertNull(GroupSync.active(app))
+        val eve = alice.now { create("Eve's") }
+        SecureStore.saveActiveGroup(app, eve)
+        SecureStore.setGroupSharingEnabled(app, eve, true)
+        assertEquals(listOf(eve), GroupSync.sharing(app).map { it.id })
+        assertNull(round())
+        signOut()
+
+        signIn("alice")
+        assertEquals(family, GroupSync.active(app)!!.id)
+        assertEquals(listOf(family), GroupSync.sharing(app).map { it.id })
+        assertTrue(SecureStore.wasSharingAsked(app, work))
+        assertEquals(mapOf("bob" to 4), SecureStore.loadMemberStyles(app, family))
+        assertEquals(setOf("x"), SecureStore.loadHiddenDevices(app, family))
+        assertEquals(joinedAt, SecureStore.loadGroupJoinedAt(app, family))
+        assertEquals(3.0, longitude(shown().single()), 0.0)
+        // Recording is off: nothing leaves until the user starts it. Then the same position goes out again.
+        assertFalse(SecureStore.loadSharingActive(app))
+        GroupSync.publish(app, position("2026-12-27T10:00:00.000Z"))
+        assertNull(round())
+        assertTrue(mine(family) !in server.files)
+        SecureStore.saveSharingActive(app, true)
+        assertNull(GroupSync.publish(app, position("2026-12-27T10:00:00.000Z")))
+        assertEquals(1, reads(bob, family).size)
+    }
+
+    @Test fun aPositionLeftBehindIsDeletedOnceTheAccountIsBack() {
+        val id = together()
+        SecureStore.setGroupSharingEnabled(app, id, true)
+        GroupSync.publish(app, position("2026-12-27T10:00:00.000Z"))
+        val file = mine(id)
+        server.offline = true
+        signOut()
+        server.offline = false
+        assertTrue(file in server.files)
+        // Not with another account, which must not forget it either.
+        signIn("eve")
+        assertNull(round())
+        signOut()
+        assertEquals(setOf(id), SecureStore.loadPositionsToRemove(app))
+        // The app was stopped before the end of the sign-out.
+        SecureStore.saveAccount(app, null)
+        SecureStore.clearAccountData(app)
+        assertEquals(setOf(id), SecureStore.loadPositionsToRemove(app))
+        signIn("alice")
+        assertNull(round())
+        assertTrue(file !in server.files)
+        assertTrue(SecureStore.loadPositionsToRemove(app).isEmpty())
+    }
+
+    @Test fun leavingForgetsTheChoices() {
+        together()
+        val work = alice.now { create("Work") }
+        SecureStore.saveActiveGroup(app, work)
+        SecureStore.setGroupSharingEnabled(app, work, true)
+        alice.now { leave(work) }
+        waitFor("forgotten") { !SecureStore.isGroupSharingEnabled(app, work) }
+        assertFalse(SecureStore.wasSharingAsked(app, work))
+        assertTrue(work !in SecureStore.loadActiveGroups(app))
+        assertFalse(alice.keeps(work))
     }
 }

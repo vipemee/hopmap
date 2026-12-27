@@ -48,6 +48,10 @@ Everyone who shares with a group has a Murena account; its password is never ent
 accounts of the members, whose invitation appears in their app. The code is the library `pond-kit`, shared
 with FrogTick (BACKEND-WEBDAV.md §3).
 
+Signing out deletes the app password and pauses the groups. **Their keys stay on the phone**, encrypted (Android
+Keystore), bound to the server and the account: the same account gets its groups back when it signs in again,
+another account neither sees nor uses them. Leaving or deleting a group deletes its keys.
+
 The app password is stored encrypted on the Android side (`EncryptedSharedPreferences` +
 Android Keystore MasterKey, reused from ShareMyLoc). It can be revoked at any time in the Murena
 account settings.

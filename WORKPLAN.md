@@ -14,6 +14,16 @@ How findings were verified:
 
 ---
 
+# Signing out keeps the groups (owner's phone test of beta43, 2026-12-27, branch keep-groups)
+
+Signing out and in again lost the groups for good. Signing out now pauses them; only leaving or deleting gives one up.
+
+- [x] KG1. pond-kit 0.2.1: the groups stay on the phone, encrypted, bound to the server and the account; the same account gets them back, another one neither sees nor touches them.
+- [x] KG2. Kept with them: the group on the map, the answer about sharing the position, the looks. The shared position is still deleted at sign-out; if the network prevents it, once the account is back.
+- [x] KG3. Recording does not start by itself after a sign-in that brings groups back.
+- [x] KG4. Words (English, French), documents, tests.
+- [ ] KG5. Tag pond-kit v0.2.1 before the release (after merging).
+
 # Shared groups and account: pond-kit (owner request 2026-12-27, branch shared-groups)
 
 The account and the groups become the code FrogTick already uses (library `pond-kit` 0.2.0), and HopMap's own copies are deleted. Owner decision: groups made with an earlier version are not converted, they are created again. Kept by the update: the Murena sign-in, the trace, the solo MLS state, every setting, the pairing with the desktop viewer. The viewer reads no group: no contract change.

@@ -88,9 +88,11 @@ open class HopMapHost(private val context: Context) : PondHost() {
 
     private var left: List<GroupView> = emptyList()
 
-    /** The recording stops; the trace, the settings and the id of this phone stay. */
+    /** The recording stops; the trace, the settings, the id of this phone and what was chosen for each group stay. */
     override fun signedOut(groups: List<GroupView>) {
         left = groups.filter { it.joined }
+        // Whatever happens next: what is not deleted now is deleted once this account is back.
+        left.forEach { SecureStore.setPositionToRemove(context, it.id, true) }
         LocationForegroundService.stop(context)
         SyncScheduler.cancel(context)
     }
@@ -98,8 +100,11 @@ open class HopMapHost(private val context: Context) : PondHost() {
     override fun beforeRevoke(account: LoginFlow.Account) = synchronized(accountLock) {
         val cloud = connect(account, Confinement(rootFolder) { left.map { it.folder } })
         PublishSerializer.lock.withLock { // an upload may still be running
-            for (g in left) for (file in memberFiles(g.memberId)) {
-                runCatching { cloud.delete("${g.folder}/$file") }.onFailure { failed("sign-out", it) }
+            for (g in left) {
+                val done = memberFiles(g.memberId).map { file ->
+                    runCatching { cloud.delete("${g.folder}/$file") }.onFailure { failed("sign-out", it) }.isSuccess
+                }
+                if (done.all { it }) SecureStore.setPositionToRemove(context, g.id, false)
             }
             for (url in SecureStore.loadPositionsToRemove(context)) if ("://" in url) {
                 runCatching { GroupSync.removeAt(url, account) }.onFailure { failed("sign-out", it) }
@@ -112,7 +117,11 @@ open class HopMapHost(private val context: Context) : PondHost() {
         LogFile.log(TAG, "signed out")
     }
 
-    override fun joined(group: GroupView) = SecureStore.saveActiveGroup(context, group.id)
+    override fun joined(group: GroupView) {
+        // Another account of this phone may have been in it: its answer about sharing is not this one's.
+        SecureStore.forgetSharingAnswer(context, group.id)
+        SecureStore.saveActiveGroup(context, group.id)
+    }
 
     /** The newcomer cannot read what was sent before: they get the last position now, not at the next upload. */
     override fun memberAdmitted(group: GroupView) {
