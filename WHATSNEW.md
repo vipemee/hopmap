@@ -2,7 +2,7 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
-## Not released yet (0.1.0-beta44-dev1)
+## 0.1.0-beta45 (vs 0.1.0-beta44), pre-release
 
 ### Fixes
 - After a drive, walking away from the car ends "vehicle" at the second check that counts steps at a walking speed, about 1 to 4 minutes after the first steps, depending on how often the position is checked. It could take 7 minutes or more before.
@@ -12,7 +12,8 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 
 ### Good to know
 - This needs the step counter (Settings: Count my steps). Without it, "vehicle" ends as before.
-- Days already recorded are not changed. The values are in the advanced settings.
+- Days already recorded are not changed: the trips of 24 and 27 December are not repaired. The values are in the advanced settings.
+- Not tried on a phone before this release: checked with automatic tests and by replaying a recorded trace on a computer.
 
 ## 0.1.0-beta44 (vs 0.1.0-beta43), pre-release
 

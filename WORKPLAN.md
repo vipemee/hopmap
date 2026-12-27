@@ -14,7 +14,7 @@ How findings were verified:
 
 ---
 
-# Vehicle ends at the first steps (owner's trace of 2026-12-27, branch vehicle-exit-steps)
+# Vehicle ends at the first steps (owner's trace of 2026-12-27, branch vehicle-exit-steps, released in 0.1.0-beta45)
 
 After the car stopped, the state stayed "vehicle" for almost 7 minutes of walking: steps were not used to leave the state, and a short pause restarted the 5 minute timer. The walk was then counted in the car trip. No contract change: the stored `movement` of a point stays raw evidence and no stored or uploaded point is rewritten.
 
@@ -23,7 +23,7 @@ After the car stopped, the state stayed "vehicle" for almost 7 minutes of walkin
 - [x] VE3. (0.1.0-beta44-dev1; unit tests, not seen on a phone) The start of the walk is dated back to the first steps: kept on the phone as a small list of times, applied when the days, the parking and the activity labels are computed.
 - [x] VE4. (0.1.0-beta44-dev1; unit tests, not seen on a phone) Parking: the car's place is no longer moved by a brisk walk still labelled "vehicle".
 - [x] VE5. (0.1.0-beta44-dev1; unit tests, not seen on a phone) Unit tests (synthetic), local replay of the owner's backup.
-- [ ] VE6. Owner tests on the next published beta (checklist.md section 0, ve1 to ve5).
+- [ ] VE6. Owner tests on 0.1.0-beta45 (versionCode 44; released 2026-12-27, owner decision, not tried on a phone before) (checklist.md section 0, ve1 to ve5).
 
 ---
 
