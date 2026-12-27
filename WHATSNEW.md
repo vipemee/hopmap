@@ -2,6 +2,11 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## Next version (not released)
+
+### Fixes
+- The sign-in text and the guided tour said, or let you think, that your trace survives a lost or reset phone. That was wrong: its copy in Murena cannot be brought back to a new phone. Only a computer paired beforehand can still show your trace. Nothing else changes.
+
 ## 0.1.0-beta44 (vs 0.1.0-beta43), pre-release
 
 ### Fixes
