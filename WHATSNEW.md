@@ -9,6 +9,7 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 - A short pause while walking away no longer restarts the 5 minute wait.
 - In the journal, the walk starts at the first steps: its distance, time and steps are no longer counted in the car trip.
 - The parked car is no longer placed further along your walk when you walk away quickly.
+- The sign-in text and the guided tour said, or let you think, that your trace survives a lost or reset phone. That was wrong: its copy in Murena cannot be brought back to a new phone. Only a computer paired beforehand can still show your trace. Nothing else changes.
 
 ### Good to know
 - This needs the step counter (Settings: Count my steps). Without it, "vehicle" ends as before.

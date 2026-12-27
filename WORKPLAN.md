@@ -27,6 +27,13 @@ After the car stopped, the state stayed "vehicle" for almost 7 minutes of walkin
 
 ---
 
+# The trace does not survive a lost phone: texts (owner, 2026-12-27, branch backup-text, released in 0.1.0-beta45)
+
+Checked in the code: `hist/` and `pos.bin` are sealed with a key that only this phone has, and MLS keeps none for its own messages; there is no restore. A paired desktop app reads its own copy (`keystore.sealed.viewer`, `viewer-delta/`, `days/`). A real backup is HB1, still open.
+
+- [x] BT1. Sign-in text and guided tour, English and French; note at decision 17.
+- [x] BT2. Test on the texts in both languages.
+
 # Signing out keeps the groups (owner's phone test of beta43, 2026-12-27, branch keep-groups)
 
 Signing out and in again lost the groups for good. Signing out now pauses them; only leaving or deleting gives one up.
