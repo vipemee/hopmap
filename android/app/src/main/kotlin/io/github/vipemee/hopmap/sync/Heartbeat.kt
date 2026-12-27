@@ -1,10 +1,9 @@
 package io.github.vipemee.hopmap.sync
 
 import android.content.Context
-import io.github.vipemee.hopmap.auth.MurenaClient
 import io.github.vipemee.hopmap.auth.SecureStore
+import io.github.vipemee.hopmap.group.GroupSync
 import io.github.vipemee.hopmap.location.PositionPolicy
-import io.github.vipemee.hopmap.mls.MlsEngines
 import io.github.vipemee.hopmap.util.LogFile
 import io.github.vipemee.hopmap.webdav.DavCredentials
 import io.github.vipemee.hopmap.webdav.WebDavClient
@@ -54,25 +53,19 @@ object Heartbeat {
             LogFile.log(TAG, "heartbeat: unparseable cached position: ${LogFile.brief(e)}")
             return
         }
-        val account: MurenaClient.AppCredentials? = SecureStore.loadAccount(context)
-        val session = SecureStore.loadGroupSession(context)
-        if (session != null) {
-            runCatching {
-                GroupSync.forSession(WebDavClient(), MlsEngines.forGroup(session.groupId), session, account)
-                    .publishHeartbeat(context, stamped)
-            }.onFailure { LogFile.log(TAG, "heartbeat group failed: ${LogFile.brief(it)}") }
-        }
+        val account = SecureStore.loadAccount(context)
+        GroupSync.publish(context, stamped)
         if (account != null) {
             runCatching {
                 val base = WebDavClient().findAccountBase(
                     account.server,
-                    DavCredentials.Account(account.loginName, account.appPassword),
+                    DavCredentials.Account(account.login, account.appPassword),
                 )
                 SoloSync.prepare(context, WebDavClient(), account, base, SecureStore.getOrCreateMemberId(context))
                     .publishHeartbeat(context, stamped)
             }.onFailure { LogFile.log(TAG, "heartbeat solo failed: ${LogFile.brief(it)}") }
         }
-        if (session != null || account != null) {
+        if (account != null) {
             LogFile.log(TAG, "heartbeat: shared position datetime refreshed (no GPS fix)")
         }
     }

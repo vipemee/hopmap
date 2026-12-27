@@ -1,6 +1,5 @@
 package io.github.vipemee.hopmap.sync
 
-import io.github.vipemee.hopmap.mls.MlsKmpEngine
 import io.github.vipemee.hopmap.webdav.DavCredentials
 import io.github.vipemee.hopmap.webdav.WebDavClient
 import org.junit.Assert.assertEquals
@@ -10,7 +9,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** F6: seal, rules, and the check against an in-memory WebDAV (solo) and a real MLS group. Synthetic ids only. */
+/** F6: seal, rules, and the check against an in-memory WebDAV (solo). The groups: GroupPhonesTest. Synthetic ids only. */
 class WatchRequestTest {
 
     private val creds = DavCredentials.Account("user", "secret")
@@ -155,57 +154,5 @@ class WatchRequestTest {
             assertFalse("case $case", r.granted)
             assertEquals("case $case", 0L, r.state.leaseUntil)
         }
-    }
-
-    // ---- group: a real MLS group, the sender must be the file's member --------------------
-
-    private fun hex() = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
-
-    private class Pair2(val alice: MlsKmpEngine, val bob: MlsKmpEngine, val aliceId: String, val bobId: String)
-
-    private fun group(): Pair2 {
-        val gid = hex(); val a = hex(); val b = hex()
-        val alice = MlsKmpEngine(); alice.createGroup(gid, a)
-        val bob = MlsKmpEngine(); val kp = bob.prepareJoin(b)
-        bob.joinGroup(alice.addMember(kp).welcome)
-        return Pair2(alice, bob, a, b)
-    }
-
-    @Test fun aGroupMembersRequestIsGrantedAndOnlyOnceUntilItsEtagChanges() {
-        val g = group()
-        val f = FakeDav()
-        f.folders += f.path("watch")
-        val dav = WebDavClient(f.client())
-        f.put("watch/${g.bobId}.bin", "")
-        f.files[f.path("watch/${g.bobId}.bin")] = g.bob.encryptApplicationMessage(req(t0).toByteArray())
-        val etags = HashMap<String, String>()
-        val r = WatchChecker.checkGroup(dav, creds, f.base, g.alice, g.aliceId, t0, params, WatchRequest.State(), etags)
-        assertEquals("granted", r.outcome)
-        assertEquals(t0 + 10 * min, r.state.leaseUntil)
-        val gets = f.count("GET")
-        val r2 = WatchChecker.checkGroup(dav, creds, f.base, g.alice, g.aliceId, t0 + min, params, r.state, etags)
-        assertEquals("no download when the ETag is unchanged", gets, f.count("GET"))
-        assertEquals(r.state.leaseUntil, r2.state.leaseUntil)
-    }
-
-    @Test fun aFileNamedAfterAnotherMemberIsRefusedBecauseTheMlsSenderDiffers() {
-        val g = group()
-        val f = FakeDav()
-        f.folders += f.path("watch")
-        val dav = WebDavClient(f.client())
-        val forged = hex() // some third member id
-        f.put("watch/$forged.bin", "")
-        f.files[f.path("watch/$forged.bin")] = g.bob.encryptApplicationMessage(req(t0).toByteArray())
-        val r = WatchChecker.checkGroup(dav, creds, f.base, g.alice, g.aliceId, t0, params, WatchRequest.State(), HashMap())
-        assertFalse(r.granted)
-        assertEquals(0L, r.state.leaseUntil)
-    }
-
-    @Test fun aGroupWithoutAWatchFolderCostsOneListing() {
-        val g = group()
-        val f = FakeDav()
-        val r = WatchChecker.checkGroup(WebDavClient(f.client()), creds, f.base, g.alice, g.aliceId, t0, params, WatchRequest.State(), HashMap())
-        assertEquals("none", r.outcome)
-        assertEquals(1, f.requests.size)
     }
 }

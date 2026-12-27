@@ -191,8 +191,8 @@ plus the slack of section 3.
 ## 10. Optional look of a phone in a group: `hopmap_style` and `hopmap_joined` (U7-3, V-U2)
 
 The position GeoJSON feature of a group (inside the MLS-encrypted `pos/<memberId>.bin`) already carries private properties
-next to the coordinates: `_login_hash` (sha256 of the account login with the group id, so one person's phones
-are told apart from other people), `hopmap_status` (section 6) and now two more. All are optional; an old app or a reader that
+next to the coordinates (up to 0.1.0-beta42 also `_login_hash`; the account of a member is now in the group's
+own member list): `hopmap_status` (section 6) and now two more. All are optional; an old app or a reader that
 does not know them ignores them and keeps its automatic assignment of the eight looks.
 
 | Property | Meaning |

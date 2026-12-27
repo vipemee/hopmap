@@ -29,17 +29,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import io.github.vipemee.hopmap.R
 import io.github.vipemee.hopmap.auth.SecureStore
+import io.github.vipemee.hopmap.group.GroupPositions
+import io.github.vipemee.hopmap.group.GroupSync
+import io.github.vipemee.hopmap.group.HopMapHost
+import io.github.vipemee.pond.ui.AnimalStyles
+import io.github.vipemee.pond.ui.GroupsActivity
 import io.github.vipemee.hopmap.days.DaysRepository
 import io.github.vipemee.hopmap.databinding.ActivityMapBinding
 import io.github.vipemee.hopmap.location.LocationForegroundService
 import io.github.vipemee.hopmap.location.RecordingControl
 import io.github.vipemee.hopmap.location.RecordingPolicy
-import io.github.vipemee.hopmap.mls.InviteLink
-import io.github.vipemee.hopmap.mls.JoinPendingException
-import io.github.vipemee.hopmap.mls.MlsEngineUnavailableException
-import io.github.vipemee.hopmap.mls.MlsEngines
-import io.github.vipemee.hopmap.mls.GroupRepository
-import io.github.vipemee.hopmap.sync.GroupSync
 import io.github.vipemee.hopmap.sync.PositionOutbox
 import io.github.vipemee.hopmap.sync.SoloSync
 import io.github.vipemee.hopmap.sync.SyncScheduler
@@ -67,13 +66,11 @@ import java.util.Locale
  * - Highly visible floating button at the bottom right to start/stop location sharing.
  * - The group's positions (MLS-decrypted) are synced on open and every
  *   20 s (setting) while the screen is visible, then redrawn on the map.
- * - Without a group session, the app redirects to the setup screen (HomeActivity).
  */
 class MapActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "MapActivity"
-        @Volatile private var bouncedToHomeForJoin = false
         private const val SRC_TRACE_HEAT = "trace-heat"
         private const val SRC_TRACE_LINK = "trace-link"
         private const val LYR_TRACE_HEAT = "trace-heat-line"
@@ -89,9 +86,6 @@ class MapActivity : AppCompatActivity() {
         private const val SRC_TRACE_PADS = "trace-pads"
         private const val LYR_TRACE_PADS = "trace-pads-circle"
         private const val LYR_TRACE_STAY_PADS = "trace-stay-pads-circle"
-
-        /** Passed by HomeActivity after a Murena sign-in: starts solo recording. */
-        const val EXTRA_AUTO_START_SOLO = "auto_start_solo"
 
         /** D3: show only the trace between these two times (epoch ms), opened from the Days screens. */
         const val EXTRA_FROM_MS = "range_from_ms"
@@ -137,7 +131,7 @@ class MapActivity : AppCompatActivity() {
     private var lastPoints: JSONArray = JSONArray()
 
     private fun showPhonesPanel() {
-        val gid = SecureStore.loadGroupSession(this)?.groupId ?: ""
+        val gid = GroupSync.active(this)?.id ?: ""
         val pad = (16 * resources.displayMetrics.density).toInt()
         val box = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding(pad, pad, pad, pad) }
         val dialog = androidx.appcompat.app.AlertDialog.Builder(this).setTitle(R.string.phones_title).setView(box)
@@ -200,6 +194,7 @@ class MapActivity : AppCompatActivity() {
         binding = ActivityMapBinding.inflate(layoutInflater)
         setContentView(binding.root)
         readTraceIntent(intent)
+        explainOldLink(intent)
 
         // Init the native SDK + create the MapView only AFTER the first frame is drawn:
         // MapLibre's native-lib load reads tens of MB from the APK on the main thread and
@@ -244,20 +239,10 @@ class MapActivity : AppCompatActivity() {
         // All startup state reads (EncryptedSharedPreferences = disk+Keystore) run on IO,
         // never on the main thread (StrictMode violations / ANR); UI decisions hop back to main.
         uiScope.launch(Dispatchers.IO) {
-            // First launch (no Murena account, no group): the map still opens (ADR 15)
-            // with the device's current position, and an invitation to sign in or
-            // join a group is shown.
-            val freshInstall = SecureStore.loadGroupSession(this@MapActivity) == null &&
-                SecureStore.loadAccount(this@MapActivity) == null &&
-                SecureStore.loadPendingJoin(this@MapActivity) == null
+            // First launch (no Murena account): the map still opens (ADR 15)
+            // with the device's current position.
+            val freshInstall = SecureStore.loadAccount(this@MapActivity) == null
             val welcomeShown = SecureStore.isWelcomeShown(this@MapActivity)
-            // Fresh Murena sign-in without a group: start recording the solo trace.
-            // The extra is consumed immediately so a restored intent (process death)
-            // cannot re-enable recording after the user turned it OFF.
-            val autoStartSolo = intent.getBooleanExtra(EXTRA_AUTO_START_SOLO, false)
-            intent.removeExtra(EXTRA_AUTO_START_SOLO)
-            val hasAccount = SecureStore.loadAccount(this@MapActivity) != null
-            val hasSession = SecureStore.loadGroupSession(this@MapActivity) != null
             val sharing = SecureStore.loadSharingActive(this@MapActivity)
             val helpShown = SecureStore.loadHelpTourShown(this@MapActivity)
             // One-time trace migration is disk+CPU work: IO too.
@@ -280,10 +265,6 @@ class MapActivity : AppCompatActivity() {
                         // recording again (an explicit OFF must survive relaunches).
                         drawLastKnownOwnPosition()
                     }
-                }
-                if (autoStartSolo && hasAccount && !hasSession && !sharing) {
-                    pendingStartCause = RecordingPolicy.CAUSE_AUTO_START
-                    toggleSharing()
                 }
                 // Guided tour, shown once.
                 if (!helpShown && !openedForTrace) startTour()
@@ -443,12 +424,8 @@ class MapActivity : AppCompatActivity() {
                 askDismissWarning()
                 true
             }
-            R.id.action_login -> {
-                startActivity(Intent(this, AccountActivity::class.java))
-                true
-            }
-            R.id.action_manage_group -> {
-                startActivity(Intent(this, HomeActivity::class.java))
+            R.id.action_groups -> {
+                startActivity(Intent(this, GroupsActivity::class.java))
                 true
             }
             R.id.action_settings -> {
@@ -566,24 +543,12 @@ class MapActivity : AppCompatActivity() {
                 try {
                     RecordingControl.setActive(this@MapActivity, false, cause)
                     SyncScheduler.enqueue(this@MapActivity) // sharing off: cancels the background alarm
+                    GroupSync.withdraw(this@MapActivity) // the groups do not keep showing a stale point
                 } catch (e: Exception) {
                     LogFile.log(TAG, "stop-sharing IO failed: ${e.stackTraceToString()}")
                 }
             }
             LocationForegroundService.stop(this)
-            // Remove our shared position from the group folder so the group does not
-            // keep showing a stale point with an aging timestamp (best effort).
-            val session = SecureStore.loadGroupSession(this)
-            if (session != null) {
-                uiScope.launch(Dispatchers.IO) {
-                    try {
-                        GroupSync.forSession(dav, MlsEngines.forGroup(session.groupId), session, SecureStore.loadAccount(this@MapActivity))
-                            .deleteOwnPosition()
-                    } catch (e: Exception) {
-                        LogFile.log(TAG, "stop sharing: could not remove shared position: ${e.message}")
-                    }
-                }
-            }
             updateShareUi()
             Toast.makeText(this, R.string.sharing_stopped_msg, Toast.LENGTH_LONG).show()
         }
@@ -684,26 +649,25 @@ class MapActivity : AppCompatActivity() {
         // SecureStore = Keystore disk I/O: account/session loads go to IO, icons hop back to main.
         uiScope.launch(Dispatchers.IO) {
             val account = SecureStore.loadAccount(this@MapActivity)
-            val session = SecureStore.loadGroupSession(this@MapActivity)
+            val shared = GroupSync.sharing(this@MapActivity)
             withContext(Dispatchers.Main) {
                 val accountOk = account != null
                 setStatus(binding.ivAccount, accountOk, R.drawable.ic_person, R.string.status_account, R.string.status_account_off)
                 binding.ivAccount.setOnClickListener {
                     val a = account
                     val msg = if (a != null) {
-                        this@MapActivity.getString(R.string.status_tip_account_on, a.loginName)
+                        this@MapActivity.getString(R.string.status_tip_account_on, a.login)
                     } else {
                         this@MapActivity.getString(R.string.status_tip_account_off)
                     }
                     Toast.makeText(this@MapActivity, msg, Toast.LENGTH_LONG).show()
                 }
 
-                val groupOk = session != null
+                val groupOk = shared.isNotEmpty()
                 setStatus(binding.ivGroup, groupOk, R.drawable.ic_group, R.string.status_group, R.string.status_group_off)
                 binding.ivGroup.setOnClickListener {
-                    val s = session
-                    val msg = if (s != null) {
-                        this@MapActivity.getString(R.string.status_tip_group_on, s.groupName.ifEmpty { s.groupId.take(8) })
+                    val msg = if (groupOk) {
+                        this@MapActivity.getString(R.string.status_tip_group_on, shared.joinToString { it.name.ifEmpty { it.id.take(8) } })
                     } else {
                         this@MapActivity.getString(R.string.status_tip_group_off)
                     }
@@ -719,9 +683,26 @@ class MapActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        explainOldLink(intent)
         if (!readTraceIntent(intent)) return
         if (map?.style?.isFullyLoaded == true) showTrace() else pendingTrace = true
     }
+
+    /** An invitation link of an earlier version (hopmap://join). */
+    private fun explainOldLink(intent: Intent) {
+        if (intent.data?.scheme != "hopmap") return
+        intent.data = null
+        pointToGroups(R.string.old_link_title, R.string.old_link_text)
+    }
+
+    private fun pointToGroups(title: Int, text: Int, seen: () -> Unit = {}) {
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle(title).setMessage(text)
+            .setPositiveButton(R.string.pond_groups) { _, _ -> seen(); startActivity(Intent(this, GroupsActivity::class.java)) }
+            .setNegativeButton(android.R.string.ok) { _, _ -> seen() }
+            .setCancelable(false).show()
+    }
+
+    private var oldGroupsShown = false
 
     /** OF-C3: what to show (a part of the trace, or all of it); false when the intent asks for no trace. */
     private fun readTraceIntent(intent: Intent): Boolean {
@@ -749,28 +730,25 @@ class MapActivity : AppCompatActivity() {
         refreshCarButton()
         if (!traceMode && lastPoints.length() > 0 && SecureStore.loadOwnStyle(this) != drawnOwnStyle) drawPoints(lastPoints) // U7-2: a new choice in Settings shows at once
         if (::mapView.isInitialized) mapView.onResume()
-        // Join pending admin approval: HomeActivity resumes it and will open
-        // the map as soon as the Welcome arrives. SecureStore reads off the main thread.
+        // SecureStore reads off the main thread.
         uiScope.launch(Dispatchers.IO) {
-            val noSession = SecureStore.loadGroupSession(this@MapActivity) == null
-            val pendingJoin = SecureStore.loadPendingJoin(this@MapActivity) != null
+            SecureStore.forgetOldGroups(this@MapActivity) // normally done by the application already
             val sharing = SecureStore.loadSharingActive(this@MapActivity)
-            // Own account hash + own member id: lets drawPoints keep MY other devices as separate dots.
-            val activeSession = SecureStore.loadGroupSession(this@MapActivity)
-            val login = SecureStore.loadAccount(this@MapActivity)?.loginName
-            ownLoginHash = if (activeSession != null && login != null) {
-                io.github.vipemee.hopmap.mls.GroupRepository.memberHash(activeSession.groupId, login)
-            } else null
-            ownMemberId = activeSession?.memberId
+            // A sign-in without a group starts recording the solo trace.
+            val start = HopMapHost.justSignedIn && !sharing && GroupSync.active(this@MapActivity) == null
+            HopMapHost.justSignedIn = false
+            val oldGroups = SecureStore.hasOldGroupsNotice(this@MapActivity)
             withContext(Dispatchers.Main) {
                 sharingActive = sharing
-                // Once per app run only: bouncing on EVERY resume locked the user in the Home
-                // screen (no way to reach the map menu, settings or the log export).
-                if (noSession && pendingJoin && !bouncedToHomeForJoin) {
-                    bouncedToHomeForJoin = true
-                    startActivity(Intent(this@MapActivity, HomeActivity::class.java))
+                if (start) {
+                    pendingStartCause = RecordingPolicy.CAUSE_AUTO_START
+                    toggleSharing()
                 }
                 updateShareUi()
+                if (oldGroups && !oldGroupsShown && !openedForTrace) {
+                    oldGroupsShown = true
+                    pointToGroups(R.string.old_groups_title, R.string.old_groups_text) { SecureStore.clearOldGroupsNotice(this@MapActivity) }
+                }
             }
         }
         invalidateOptionsMenu()
@@ -785,16 +763,7 @@ class MapActivity : AppCompatActivity() {
                 first = false
                 // F6: a group member who looks at the map asks the others for fast updates (renewed
                 // about every 4 minutes); F10: the plain-words status of this phone.
-                SecureStore.loadGroupSession(this@MapActivity)?.let { s ->
-                    if (SecureStore.isGroupSharingEnabled(this@MapActivity, s.groupId)) {
-                        runCatching {
-                            io.github.vipemee.hopmap.sync.GroupSync.forSession(
-                                io.github.vipemee.hopmap.webdav.WebDavClient(),
-                                io.github.vipemee.hopmap.mls.MlsEngines.forGroup(s.groupId), s, SecureStore.loadAccount(this@MapActivity),
-                            ).requestWatch(this@MapActivity)
-                        }
-                    }
-                }
+                GroupSync.requestWatch(this@MapActivity)
                 updateStatusLine()
                 // Network sync and local trace redraw are decoupled: a sync failure must NOT
                 // prevent the trace view from showing points recorded locally meanwhile.
@@ -805,6 +774,7 @@ class MapActivity : AppCompatActivity() {
                     if (!traceMode && fresh.length() > 0) {
                         withContext(Dispatchers.Main) { if (!traceMode) drawPoints(fresh) }
                     }
+                    if (!openedForTrace && GroupSync.active(this@MapActivity) != null) withContext(Dispatchers.Main) { GroupCard.askToShare(this@MapActivity) }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e // F3: a cancelled job (screen closed, mode switched) is no error
                 } catch (e: Exception) {
@@ -997,13 +967,12 @@ class MapActivity : AppCompatActivity() {
                     } else {
                         SecureStore.saveOwnTracePoint(this@MapActivity, geojson, retentionDays)
                     }
-                    val session = SecureStore.loadGroupSession(this@MapActivity)
                     val account = SecureStore.loadAccount(this@MapActivity)
                     // Account private folder: every position is recorded there (trace).
                     if (account != null) {
                         val base = dav.findAccountBase(
                             account.server,
-                            io.github.vipemee.hopmap.webdav.DavCredentials.Account(account.loginName, account.appPassword),
+                            io.github.vipemee.hopmap.webdav.DavCredentials.Account(account.login, account.appPassword),
                         )
                         val solo = SoloSync.prepare(this@MapActivity, dav, account, base, SecureStore.getOrCreateMemberId(this@MapActivity))
                         try {
@@ -1012,15 +981,7 @@ class MapActivity : AppCompatActivity() {
                             PositionOutbox.enqueue(this@MapActivity, geojson)
                         }
                     }
-                    // Group shared folder: latest position only.
-                    if (session != null) {
-                        val sync = GroupSync.forSession(dav, MlsEngines.forGroup(session.groupId), session, account)
-                        try {
-                            sync.publishPosition(this@MapActivity, geojson, currentGeojson = current)
-                        } catch (e: Exception) {
-                            PositionOutbox.enqueue(this@MapActivity, geojson)
-                        }
-                    }
+                    GroupSync.publish(this@MapActivity, current)
                     } // end of run fix@
                 } catch (e: Exception) {
                     LogFile.log(TAG, "refresh: current position unavailable: ${e.message}")
@@ -1055,20 +1016,8 @@ class MapActivity : AppCompatActivity() {
     }
 
     private suspend fun syncOnce(): JSONArray {
-        val session = SecureStore.loadGroupSession(this@MapActivity)
-        if (session != null) {
-            val engine = MlsEngines.get()
-            val sync = GroupSync.forSession(dav, engine, session, SecureStore.loadAccount(this@MapActivity))
-            try {
-                // Flushed raw points go to the history only — never overwrite the displayed position.
-                PositionOutbox.flush(this@MapActivity) { pending ->
-                    sync.publishPosition(this@MapActivity, pending, currentGeojson = SecureStore.loadOwnLastPosition(this@MapActivity) ?: pending)
-                }
-            } catch (e: Exception) {
-                LogFile.log(TAG, "flush outbox: ${e.message}")
-            }
-            return sync.syncPositions(this@MapActivity, all = true) // map = all positions
-        }
+        GroupSync.round(this@MapActivity)?.let { LogFile.log(TAG, "sync of the groups: ${LogFile.brief(it)}") }
+        GroupSync.active(this@MapActivity)?.let { return GroupSync.positions(this@MapActivity, it) }
         // Local-only mode (no account): the current position comes from the local cache.
         val account = SecureStore.loadAccount(this@MapActivity)
         if (account == null) {
@@ -1077,7 +1026,7 @@ class MapActivity : AppCompatActivity() {
         }
         val base = dav.findAccountBase(
             account.server,
-            io.github.vipemee.hopmap.webdav.DavCredentials.Account(account.loginName, account.appPassword),
+            io.github.vipemee.hopmap.webdav.DavCredentials.Account(account.login, account.appPassword),
         )
         val solo = SoloSync.prepare(this@MapActivity, dav, account, base, SecureStore.getOrCreateMemberId(this@MapActivity))
         try {
@@ -1248,7 +1197,7 @@ class MapActivity : AppCompatActivity() {
             try {
                 val base = dav.findAccountBase(
                     account.server,
-                    io.github.vipemee.hopmap.webdav.DavCredentials.Account(account.loginName, account.appPassword),
+                    io.github.vipemee.hopmap.webdav.DavCredentials.Account(account.login, account.appPassword),
                 )
                 val solo = SoloSync.prepare(this@MapActivity, dav, account, base, SecureStore.getOrCreateMemberId(this@MapActivity))
                 // Single account trace (private HopMap/solo/ folder + systematic local cache):
@@ -1838,15 +1787,15 @@ class MapActivity : AppCompatActivity() {
     }
 
     /** OF-B6: the name shown for a phone: its username, else a plain word. [styleKey] see [StyleKeys]. */
-    private fun nameOf(styleKey: String, p: JSONObject?): String = when {
+    private fun nameOf(styleKey: String, p: JSONObject?, accounts: Collection<String>): String = when {
         styleKey == StyleKeys.SELF -> SecureStore.loadOwnUsername(this).ifEmpty { getString(R.string.phones_this_phone) }
         styleKey.startsWith("own:") -> io.github.vipemee.hopmap.sync.GroupUsername.read(p) ?: getString(R.string.phones_my_other_phone)
-        else -> io.github.vipemee.hopmap.sync.GroupUsername.read(p) ?: getString(R.string.phones_member, styleKey.take(4))
+        else -> io.github.vipemee.hopmap.sync.GroupUsername.read(p) ?: if (styleKey in accounts) styleKey else getString(R.string.phones_member, styleKey.take(4))
     }
 
-    /** OF-B7: the Murena account behind that name, when THIS phone knows it (its own, or a member it invited or was invited by). */
-    private fun accountLine(styleKey: String, labels: Map<String, String>): String {
-        val login = if (styleKey.startsWith("own:")) SecureStore.loadAccount(this)?.loginName else labels[styleKey]
+    /** OF-B7: the Murena account behind that name; [styleKey] is that account for a member of the group. */
+    private fun accountLine(styleKey: String, accounts: Collection<String>): String {
+        val login = if (styleKey.startsWith("own:")) SecureStore.loadAccount(this)?.login else styleKey.takeIf { it in accounts }
         return when {
             login != null -> getString(R.string.map_account, login)
             styleKey.startsWith("own:") -> getString(R.string.username_no_account)
@@ -1919,9 +1868,6 @@ class MapActivity : AppCompatActivity() {
     private fun formatLocalMs(ms: Long): String =
         java.text.SimpleDateFormat(getString(R.string.fmt_date_time), Locale.getDefault()).apply { timeZone = java.util.TimeZone.getDefault() }.format(java.util.Date(ms))
 
-    @Volatile private var ownLoginHash: String? = null
-    @Volatile private var ownMemberId: String? = null
-
     private fun drawPoints(points: JSONArray) {
         lastPoints = points
         // OF-C3: live positions belong to the live view. Drawn over a trace they removed its layers, and took its one camera fit.
@@ -1932,16 +1878,23 @@ class MapActivity : AppCompatActivity() {
         val all = mutableListOf<LatLng>()
         try {
             // One dot per user: several devices of the same account publish with different
-            // memberIds but the same _login_hash — keep only the most recent point per hash.
+            // memberIds — keep only the most recent point per account.
             // EXCEPT for MY OWN account: my other device is shown as its own dot (this device
             // is "self"), otherwise two phones of one account could never be told apart.
+            val group = GroupSync.active(this)
+            val accounts = group?.members.orEmpty().filter { it.account.isNotEmpty() }.associate { it.id.lowercase() to it.account }
+            val ownAccount = SecureStore.loadAccount(this)?.login
             val newestByUser = linkedMapOf<String, Int>()
             for (i in 0 until points.length()) {
                 val f = points.optJSONObject(i) ?: continue
                 val p = f.optJSONObject("properties")
-                val hash = p?.optString("_login_hash", "")?.ifEmpty { null }
-                val sender = p?.optString("_sender", "")?.ifEmpty { null }
-                val key = StyleKeys.keyOf(hash, sender, ownLoginHash, ownMemberId, SecureStore.loadGroupSession(this) == null, i)
+                val sender = p?.optString(GroupPositions.SENDER, "")?.ifEmpty { null }
+                val account = when {
+                    group == null || sender == null -> null
+                    sender.equals(group.memberId, ignoreCase = true) -> ownAccount
+                    else -> accounts[sender.lowercase()] ?: sender
+                }
+                val key = StyleKeys.keyOf(account, sender, ownAccount, group?.memberId, group == null, i)
                 val ts = io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(f.toString())
                 val prev = newestByUser[key]
                 if (prev == null || ts >= io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(points.optJSONObject(prev).toString())) {
@@ -1949,13 +1902,12 @@ class MapActivity : AppCompatActivity() {
                 }
             }
             // Stable animal per device (persisted): this phone = 0, then first free style.
-            val gid = SecureStore.loadGroupSession(this)?.groupId ?: ""
+            val gid = group?.id ?: ""
             val styles = SecureStore.loadMemberStyles(this, gid).toMutableMap()
             var stylesChanged = false
             deviceRows.clear()
             hiddenDevices = SecureStore.loadHiddenDevices(this, gid)
             val density = resources.displayMetrics.density
-            val memberLabels = SecureStore.loadMemberLabels(this)
             // U7-2/U7-3: my own choice, and in a group the wishes of the others with the "joined first keeps it" rule.
             val solo = gid.isEmpty()
             val ownChoice = SecureStore.loadOwnStyle(this)
@@ -1986,7 +1938,7 @@ class MapActivity : AppCompatActivity() {
                     DeviceRow(
                         styleKey, styleIdx, ll,
                         io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(f.toString()),
-                        nameOf(styleKey, f.optJSONObject("properties")), accountLine(styleKey, memberLabels),
+                        nameOf(styleKey, f.optJSONObject("properties"), accounts.values), accountLine(styleKey, accounts.values),
                     )
                 )
                 if (styleKey in hiddenDevices) continue
@@ -1995,7 +1947,7 @@ class MapActivity : AppCompatActivity() {
                 val p = f.optJSONObject("properties")
                 // Kept (reused) points show the replaced fix's datetime instead of their own.
                 // The motion-type icon identifies how the device was moving at that point.
-                val title = nameOf(styleKey, p) + " · " + motionIcon(p) + formatLocalTs(io.github.vipemee.hopmap.location.PositionPolicy.displayTimestamp(p).ifEmpty { "?" })
+                val title = nameOf(styleKey, p, accounts.values) + " · " + motionIcon(p) + formatLocalTs(io.github.vipemee.hopmap.location.PositionPolicy.displayTimestamp(p).ifEmpty { "?" })
                 val snippet = StringBuilder()
                 if (p != null) {
                     val acc = p.optDouble("accuracy_m", Double.NaN)
@@ -2007,7 +1959,7 @@ class MapActivity : AppCompatActivity() {
                     lastSeenLabel(io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(f.toString()))
                         ?.let { snippet.append(" · ").append(it) }
                 }
-                snippet.append("\n").append(accountLine(styleKey, memberLabels))
+                snippet.append("\n").append(accountLine(styleKey, accounts.values))
                 // ST1, OF-C8: a problem adds a small warning badge and its sentence; a normal state or a hidden warning says nothing.
                 val isOwn = styleKey == StyleKeys.SELF
                 val memberSentence = if (isOwn) null else memberSentence(p)

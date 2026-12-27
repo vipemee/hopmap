@@ -10,6 +10,7 @@ import android.os.BatteryManager
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import io.github.vipemee.hopmap.auth.SecureStore
+import io.github.vipemee.hopmap.group.GroupSync
 import io.github.vipemee.hopmap.location.PositionPolicy
 import io.github.vipemee.hopmap.util.LogFile
 import io.github.vipemee.hopmap.webdav.DavCredentials
@@ -150,7 +151,7 @@ object StatusPublisher {
             val prev = SecureStore.loadLastStatusJson(context)?.let { StatusReport.fromJson(it) }
             if (!force && fix == null && !StatusReport.needsWrite(prev, next, now)) return false
             val dav = WebDavClient()
-            val creds = DavCredentials.Account(account.loginName, account.appPassword)
+            val creds = DavCredentials.Account(account.login, account.appPassword)
             val base = dav.findAccountBase(account.server, creds)
             val id = SecureStore.getOrCreateMemberId(context)
             var toWrite = next
@@ -196,12 +197,7 @@ object StatusPublisher {
             WatchChecker.run(context)
             if (WatchMode.active(context)) {
                 publishSolo(context, answerFix = true)
-                val session = SecureStore.loadGroupSession(context)
-                val current = SecureStore.loadOwnLastPosition(context)
-                if (session != null && current != null) {
-                    val engine = io.github.vipemee.hopmap.mls.MlsEngines.forGroup(session.groupId)
-                    GroupSync.forSession(WebDavClient(), engine, session, SecureStore.loadAccount(context)).publishSlot(context, current)
-                }
+                SecureStore.loadOwnLastPosition(context)?.let { GroupSync.publish(context, it, always = true) }
             } else if (wasActive || SecureStore.loadWatchLastAnswerFixTs(context) > 0L) {
                 publishSolo(context, force = true) // the lease ended: say so once
                 SecureStore.saveWatchLastAnswerFixTs(context, 0L)
@@ -214,14 +210,7 @@ object StatusPublisher {
     /** A change that must be announced at once (last gasp, location switch): solo status and, in a group, the position file. */
     fun publishNow(context: Context) {
         publishSolo(context, force = true)
-        val session = SecureStore.loadGroupSession(context) ?: return
-        val current = SecureStore.loadOwnLastPosition(context) ?: return
-        try {
-            val engine = io.github.vipemee.hopmap.mls.MlsEngines.forGroup(session.groupId)
-            GroupSync.forSession(WebDavClient(), engine, session, SecureStore.loadAccount(context)).publishSlot(context, current)
-        } catch (e: Exception) {
-            LogFile.log(TAG, "group status not sent: ${LogFile.brief(e)}")
-        }
+        SecureStore.loadOwnLastPosition(context)?.let { GroupSync.publish(context, it, always = true) }
     }
 
     /** Deletes the status and the request files of this device (unpair, delete all my trace). Best effort. */

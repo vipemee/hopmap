@@ -8,14 +8,12 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import org.json.JSONArray
 import org.json.JSONObject
-import io.github.vipemee.hopmap.mls.DavMode
-import io.github.vipemee.hopmap.mls.GroupRole
-import io.github.vipemee.hopmap.mls.GroupSession
+import io.github.vipemee.pond.LoginFlow
 import java.security.SecureRandom
 
 /**
- * At-rest storage of HopMap secrets: Murena app password, active group session
- * and serialized MLS state.
+ * At-rest storage of HopMap secrets: Murena app password, MLS state of the private trace,
+ * and what the user chose for each group (the groups themselves are kept by pond-kit).
  *
  * EncryptedSharedPreferences: the AES-256-GCM master key is stored in the Android Keystore
  * (hardware-backed when the device allows it), and the preferences are encrypted
@@ -32,30 +30,13 @@ object SecureStore {
     private const val KEY_LOGIN = "login_name"
     private const val KEY_APP_PASSWORD = "app_password"
 
-    // Active group session
-    private const val KEY_GROUP_SERVER = "group_server"
-    private const val KEY_GROUP_ID = "group_id"
-    private const val KEY_GROUP_NAME = "group_name"
-    private const val KEY_MEMBER_ID = "member_id"
     private const val KEY_DEVICE_ID = "device_id"
-    private const val KEY_ROLE = "role"
-    private const val KEY_DAV_MODE = "dav_mode"
-    private const val KEY_WEBDAV_BASE = "webdav_base"
-    private const val KEY_PUBLIC_TOKEN = "public_token"
-    private const val KEY_PUBLIC_PASSWORD = "public_password"
-    private const val KEY_RETENTION_DAYS = "retention_days"
-    private const val KEY_INVITE_LINK = "invite_link"
-
-    // Serialized MLS state (base64), itself stored encrypted by EncryptedSharedPreferences
-    private const val KEY_MLS_STATE = "mls_state_b64"
+    /** Before device_id: the id of this phone, shared with its group. */
+    private const val KEY_MEMBER_ID = "member_id"
 
     // Solo-mode MLS state (single-member MLS group, HopMap/solo/ folder of the account):
-    // stored separately from the shared-group state so both can be restored.
+    // stored separately from the shared groups.
     private const val KEY_SOLO_MLS_STATE = "solo_mls_state_b64"
-
-    // ETags of the last synced files (JSON href -> etag), to only re-download
-    // new/modified files on PROPFIND polling
-    private const val KEY_SYNC_ETAGS = "sync_etags_json"
 
     // Was live sharing active when the app closed (restart on reopen)
     private const val KEY_SHARING_ACTIVE = "sharing_active"
@@ -76,13 +57,8 @@ object SecureStore {
     private const val KEY_PENDING_POSITIONS = "pending_positions_json" // legacy, migrated to TraceStore
     private const val KEY_EVENT_LOG_MAX = "event_log_max"
 
-    // Plaintext config of the active group (JSON): config.bin encrypted with MLS may become unreadable
-    // after a restore (same reason) -> local copy encrypted by EncryptedSharedPreferences.
-    private const val KEY_GROUP_CONFIG = "group_config_json"
-
     // User's preferred history depth (days, 0 = unlimited): user setting in the settings
-    // used as the default when creating a group and
-    // applied to the active group session (hist/ purge).
+    // applied to the private history (hist/ purge).
     private const val KEY_USER_RETENTION_DAYS = "user_retention_days"
 
     // Cached: MasterKey.Builder.build() + EncryptedSharedPreferences.create() do Android
@@ -113,162 +89,39 @@ object SecureStore {
         }
     }
 
-    fun saveAccount(context: Context, creds: MurenaClient.AppCredentials) {
-        try {
-            prefs(context).edit()
-                .putString(KEY_SERVER, creds.server)
-                .putString(KEY_LOGIN, creds.loginName)
-                .putString(KEY_APP_PASSWORD, creds.appPassword)
-                .apply()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to store credentials encrypted", e)
-        }
+    /** For pond-kit: throws when it cannot be read, so that a failure never looks like a sign-out. */
+    fun readAccount(context: Context): LoginFlow.Account? {
+        val p = prefs(context)
+        return LoginFlow.Account(
+            p.getString(KEY_SERVER, null) ?: return null,
+            p.getString(KEY_LOGIN, null) ?: return null,
+            p.getString(KEY_APP_PASSWORD, null) ?: return null,
+        )
     }
 
-    fun loadAccount(context: Context): MurenaClient.AppCredentials? {
-        try {
-            val p = prefs(context)
-            val server = p.getString(KEY_SERVER, null)
-            val login = p.getString(KEY_LOGIN, null)
-            val appPassword = p.getString(KEY_APP_PASSWORD, null)
-            if (server != null && login != null && appPassword != null) {
-                return MurenaClient.AppCredentials(server, login, appPassword)
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to read credentials encrypted", e)
-        }
-        return null
-    }
-
-    // Group creation in progress (name shown as "creation in progress" until confirmed/failed).
-    private const val KEY_PENDING_GROUP_CREATION = "pending_group_creation"
-
-    fun savePendingGroupCreation(context: Context, name: String) {
-        try {
-            prefs(context).edit().putString(KEY_PENDING_GROUP_CREATION, name).apply()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to store pending group creation", e)
-        }
-    }
-
-    fun loadPendingGroupCreation(context: Context): String? {
-        return try {
-            prefs(context).getString(KEY_PENDING_GROUP_CREATION, null)
-        } catch (e: Exception) {
-            null
-        }
-    }
-
-    fun clearPendingGroupCreation(context: Context) {
-        try {
-            prefs(context).edit().remove(KEY_PENDING_GROUP_CREATION).apply()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to clear pending group creation", e)
-        }
-    }
-
-    fun saveGroupSession(context: Context, s: GroupSession) {
-        try {
-            prefs(context).edit()
-                .putString(KEY_GROUP_SERVER, s.server)
-                .putString(KEY_GROUP_ID, s.groupId)
-                .putString(KEY_GROUP_NAME, s.groupName)
-                .putString(KEY_MEMBER_ID, s.memberId)
-                .putString(KEY_ROLE, s.role.name)
-                .putString(KEY_DAV_MODE, s.davMode.name)
-                .putString(KEY_WEBDAV_BASE, s.webdavBase)
-                .putString(KEY_PUBLIC_TOKEN, s.publicToken)
-                .putString(KEY_PUBLIC_PASSWORD, s.publicPassword)
-                .putInt(KEY_RETENTION_DAYS, s.retentionDays)
-                .putString(KEY_INVITE_LINK, s.inviteLink)
-                .apply()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to store the group session encrypted", e)
-        }
-    }
-
-    fun loadGroupSession(context: Context): GroupSession? {
-        try {
-            val p = prefs(context)
-            val server = p.getString(KEY_GROUP_SERVER, null)
-            val groupId = p.getString(KEY_GROUP_ID, null)
-            val memberId = p.getString(KEY_MEMBER_ID, null)
-            if (server == null || groupId == null || memberId == null) {
-                return null
-            }
-            return GroupSession(
-                server = server,
-                groupId = groupId,
-                groupName = p.getString(KEY_GROUP_NAME, "") ?: "",
-                memberId = memberId,
-                role = GroupRole.valueOf(p.getString(KEY_ROLE, GroupRole.MEMBER.name)!!),
-                davMode = DavMode.valueOf(p.getString(KEY_DAV_MODE, DavMode.ACCOUNT.name)!!),
-                webdavBase = p.getString(KEY_WEBDAV_BASE, "") ?: "",
-                publicToken = p.getString(KEY_PUBLIC_TOKEN, null),
-                publicPassword = p.getString(KEY_PUBLIC_PASSWORD, null),
-                retentionDays = p.getInt(KEY_RETENTION_DAYS, 30),
-                inviteLink = p.getString(KEY_INVITE_LINK, "") ?: "",
-            )
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to read the group session encrypted", e)
-            return null
-        }
-    }
-
-    private const val KEY_MLS_STATE_PREFIX = "mls_state_"
-    /** A0-5: MLS state of ONE group (several groups each keep their own state). CR-B5: throws when it is not on disk. */
-    fun saveMlsStateFor(context: Context, groupId: String, state: ByteArray) {
-        val ok = try {
-            prefs(context).edit()
-                .putString(KEY_MLS_STATE_PREFIX + groupId.lowercase(), Base64.encodeToString(state, Base64.NO_WRAP))
-                .commit() // synchronous: the epoch secrets must be on disk before we act on them
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to store a group MLS state", e)
-            throw IllegalStateException("group MLS state not stored", e)
-        }
-        check(ok) { "group MLS state not stored (commit failed)" }
-    }
-
-    fun loadMlsStateFor(context: Context, groupId: String): ByteArray? = try {
-        prefs(context).getString(KEY_MLS_STATE_PREFIX + groupId.lowercase(), null)?.let { Base64.decode(it, Base64.NO_WRAP) }
+    fun loadAccount(context: Context): LoginFlow.Account? = try {
+        readAccount(context)
     } catch (e: Exception) {
-        Log.e(TAG, "Failed to read a group MLS state", e)
+        Log.e(TAG, "Failed to read credentials encrypted", e)
         null
     }
 
-    fun removeMlsStateFor(context: Context, groupId: String) {
-        try { prefs(context).edit().remove(KEY_MLS_STATE_PREFIX + groupId.lowercase()).commit() } catch (e: Exception) { Log.e(TAG, "Failed to remove a group MLS state", e) }
-    }
+    private const val KEY_SIGN_OUT_PENDING = "sign_out_pending"
 
-    private fun removeAllGroupMlsStates(e: android.content.SharedPreferences.Editor, p: android.content.SharedPreferences) {
-        p.all.keys.filter { it.startsWith(KEY_MLS_STATE_PREFIX) }.forEach { e.remove(it) }
-    }
-
-    /** Legacy single MLS state (before A0-5): read once at startup, then moved to its group. */
-    fun clearLegacyMlsState(context: Context) {
-        try { prefs(context).edit().remove(KEY_MLS_STATE).commit() } catch (e: Exception) { Log.e(TAG, "Failed to clear the legacy MLS state", e) }
-    }
-
-    /** MLS state serialized by MlsEngine.exportState(), base64-encoded (legacy single state). */
-    fun saveMlsState(context: Context, state: ByteArray) {
-        try {
-            prefs(context).edit()
-                .putString(KEY_MLS_STATE, Base64.encodeToString(state, Base64.NO_WRAP))
-                .commit() // synchronous: the epoch secrets must be on disk before we act on them
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to store the MLS state encrypted", e)
+    /** Null: signed out. Nothing uses the account any more; [clearAccountData] is still to be done, whatever happens. */
+    fun saveAccount(context: Context, account: LoginFlow.Account?) {
+        val e = prefs(context).edit()
+        if (account != null) {
+            e.putString(KEY_SERVER, account.server).putString(KEY_LOGIN, account.login).putString(KEY_APP_PASSWORD, account.appPassword)
+        } else {
+            e.remove(KEY_SERVER).remove(KEY_LOGIN).remove(KEY_APP_PASSWORD)
+                .putBoolean(KEY_SHARING_ACTIVE, false).putBoolean(KEY_SIGN_OUT_PENDING, true)
         }
+        check(e.commit()) { "account not stored" }
     }
 
-    fun loadMlsState(context: Context): ByteArray? {
-        try {
-            val b64 = prefs(context).getString(KEY_MLS_STATE, null) ?: return null
-            return Base64.decode(b64, Base64.NO_WRAP)
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to read the MLS state encrypted", e)
-            return null
-        }
-    }
+    /** The app was stopped during a sign-out. */
+    fun isSignOutPending(context: Context): Boolean = getBoolPref(context, KEY_SIGN_OUT_PENDING, false)
 
     /** Solo-mode MLS state (single-member group), base64-encoded. CR-B5: throws when it is not on disk (the result must not be used). */
     fun saveSoloMlsState(context: Context, state: ByteArray) {
@@ -293,17 +146,13 @@ object SecureStore {
         }
     }
 
-    /**
-     * Random member identifier (128-bit hex): file name `keypackages/<memberId>.bin`,
-     * `pos/<memberId>.bin`, etc. The name reveals nothing about the member's identity.
-     */
+    /** Random identifier of this phone (128-bit hex): names HopMap/solo/<id>, reveals nothing about its owner. */
     @Synchronized
     fun getOrCreateMemberId(context: Context): String {
         try {
             val p = prefs(context)
-            // Stable DEVICE id (names HopMap/solo/<id>): its own key, so leaving a group
-            // (clearGroupSession removes the session's member_id) no longer changes it and no
-            // longer orphans the solo history (A0-6). Migration: adopt the legacy shared value.
+            // Its own key, so that leaving a group does not change it, which would orphan the
+            // solo history (A0-6). Migration: adopt the legacy shared value.
             p.getString(KEY_DEVICE_ID, null)?.let { return it }
             val hex = p.getString(KEY_MEMBER_ID, null) ?: run {
                 val id = ByteArray(16)
@@ -315,53 +164,6 @@ object SecureStore {
         } catch (e: Exception) {
             Log.e(TAG, "Failed to generate memberId", e)
             throw IllegalStateException("Secure storage unavailable", e)
-        }
-    }
-
-    private const val KEY_MEMBER_ID_SALT = "member_id_salt"
-
-    /**
-     * A1-12: this device's memberId in [groupId] — a pseudonym, different in every group and
-     * from the solo device id, so the server (or a member of two groups) cannot link them.
-     * Derived from a local random salt that never leaves the phone, so the same group always
-     * gives the same id (a pending join completes with the id its KeyPackage was made with).
-     */
-    fun groupMemberId(context: Context, groupId: String): String {
-        val p = prefs(context)
-        val salt = p.getString(KEY_MEMBER_ID_SALT, null) ?: run {
-            val b = ByteArray(32).also { SecureRandom().nextBytes(it) }
-            val s = android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP)
-            p.edit().putString(KEY_MEMBER_ID_SALT, s).commit()
-            s
-        }
-        val mac = javax.crypto.Mac.getInstance("HmacSHA256")
-        mac.init(javax.crypto.spec.SecretKeySpec(android.util.Base64.decode(salt, android.util.Base64.NO_WRAP), "HmacSHA256"))
-        return mac.doFinal("HopMap-member-id-v1|${groupId.lowercase()}".toByteArray(Charsets.US_ASCII))
-            .copyOf(16).joinToString("") { "%02x".format(it) }
-    }
-
-    fun saveSyncEtags(context: Context, etags: Map<String, String>) {
-        try {
-            prefs(context).edit()
-                .putString(KEY_SYNC_ETAGS, JSONObject(etags).toString())
-                .apply()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to store sync ETags", e)
-        }
-    }
-
-    fun loadSyncEtags(context: Context): MutableMap<String, String> {
-        try {
-            val s = prefs(context).getString(KEY_SYNC_ETAGS, null) ?: return mutableMapOf()
-            val o = JSONObject(s)
-            val m = mutableMapOf<String, String>()
-            for (k in o.keys()) {
-                m[k] = o.getString(k)
-            }
-            return m
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to read sync ETags", e)
-            return mutableMapOf()
         }
     }
 
@@ -398,7 +200,7 @@ object SecureStore {
 
     /**
      * Animal look (index in AnimalStyles) of each device shown on a group's map, keyed by
-     * "own:self" / "own:<memberId>" for my own phones and by the account hash for other people.
+     * "own:self" / "own:<memberId>" for my own phones and by the account for other people.
      * Stored so a phone keeps its animal for good (the viewer lists this as open).
      */
     fun loadMemberStyles(context: Context, groupId: String): Map<String, Int> = try {
@@ -414,8 +216,7 @@ object SecureStore {
     fun saveOwnStyle(context: Context, index: Int) { prefs(context).edit().putInt("own_style", index.coerceIn(0, 7)).apply() }
 
     /**
-     * U7-3: when this phone joined [groupId] (epoch ms), sent as `hopmap_joined`. A group joined before this version has no record:
-     * the first call stores "now", so the order of such members follows the first launch of this version (stated in the contract).
+     * U7-3: when this phone joined [groupId] (epoch ms), sent as `hopmap_joined`: the time of the first call.
      */
     fun loadGroupJoinedAt(context: Context, groupId: String): Long {
         val key = "group_joined_at_" + groupId.lowercase()
@@ -443,30 +244,6 @@ object SecureStore {
         } catch (e: Exception) {
             Log.e(TAG, "Failed to store the member styles", e)
         }
-    }
-
-    private const val KEY_POSITION_CACHE = "position_cache"
-
-    /**
-     * Decrypted positions of the other members, href -> (etag, point JSON). MLS deletes a message key
-     * after ONE use, so a position file can be decrypted only once: this cache (encrypted prefs, kept
-     * across restarts) is what lets every later read (map, service, a concurrent sync) still show it.
-     */
-    fun savePositionCache(context: Context, entries: Map<String, Pair<String, String>>) {
-        try {
-            val o = org.json.JSONObject()
-            entries.forEach { (href, v) -> o.put(href, org.json.JSONObject().put("e", v.first).put("p", v.second)) }
-            prefs(context).edit().putString(KEY_POSITION_CACHE, o.toString()).apply()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to store the position cache", e)
-        }
-    }
-
-    fun loadPositionCache(context: Context): Map<String, Pair<String, String>> = try {
-        val o = org.json.JSONObject(prefs(context).getString(KEY_POSITION_CACHE, null) ?: "{}")
-        o.keys().asSequence().associateWith { k -> o.getJSONObject(k).let { it.getString("e") to it.getString("p") } }
-    } catch (e: Exception) {
-        emptyMap()
     }
 
     fun loadOwnLastPosition(context: Context): String? {
@@ -880,22 +657,6 @@ object SecureStore {
     fun loadPendingPositions(context: Context): JSONArray =
         try { store(context).loadPending() } catch (e: Exception) { JSONArray() }
 
-    fun saveGroupConfig(context: Context, configJson: String) {
-        try {
-            prefs(context).edit().putString(KEY_GROUP_CONFIG, configJson).apply()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to cache group config", e)
-        }
-    }
-
-    fun loadGroupConfig(context: Context): String? {
-        return try {
-            prefs(context).getString(KEY_GROUP_CONFIG, null)
-        } catch (e: Exception) {
-            null
-        }
-    }
-
     /** User's preferred history depth (days, 0 = unlimited). Default: 30 d. */
     fun saveUserRetentionDays(context: Context, days: Int) {
         try {
@@ -992,7 +753,6 @@ object SecureStore {
     private const val KEY_LOG_MAX_BYTES = "log_max_bytes"
     private const val KEY_GAP_DETECT_FACTOR = "gap_detect_factor"
     private const val KEY_RECEIVER_WORK_TIMEOUT_MS = "receiver_work_timeout_ms"
-    private const val KEY_ENGINE_INIT_TIMEOUT_MS = "engine_init_timeout_ms"
     private const val KEY_USE_ALARM_CLOCK = "use_alarm_clock"
     private const val KEY_WATCHDOG_BLOCK_MS = "watchdog_block_ms"
     private const val KEY_VIEWER_PASSPHRASE = "viewer_passphrase"
@@ -1361,10 +1121,6 @@ object SecureStore {
 
     /** Main-thread block duration (ms) above which the watchdog logs the main stack. */
     fun loadWatchdogBlockMs(context: Context): Long = getLongPref(context, KEY_WATCHDOG_BLOCK_MS, 5_000L)
-
-    /** Max wait (ms) for the MLS engine background init on a cold process start (service / alarm). */
-    fun loadEngineInitTimeoutMs(context: Context): Long =
-        getLongPref(context, KEY_ENGINE_INIT_TIMEOUT_MS, 20_000L)
 
     /**
      * Alarm type of the background sync wake-up. true = setAlarmClock (always delivered in Doze,
@@ -2016,357 +1772,99 @@ object SecureStore {
             if (!p.contains(KEY_LAST_SPEED_MPS)) null else p.getFloat(KEY_LAST_SPEED_MPS, -1f).takeIf { it >= 0f }
         } catch (e: Exception) { null }
 
-    // Join request pending admin approval: invite link used +
-    // serialized MLS join bundle (private keys of the published KeyPackage, to restore in
-    // the engine before processing the Welcome relayed in mls/).
-    private const val KEY_PENDING_INVITE = "pending_invite_link"
-    private const val KEY_PENDING_BUNDLE = "pending_bundle_b64"
+    // --- The user's choices about each group -----------------------------------------------------
 
-    /** Pending join request: hopmap://join#... link + MLS bundle of the published KeyPackage. */
-    /** Invitations no longer to be offered (GroupRepository.invitationKey): refused, used, left. */
-    fun loadDismissedInvites(context: Context): Set<String> = try {
-        prefs(context).getStringSet(KEY_DISMISSED_INVITES, emptySet())?.toSet() ?: emptySet()
-    } catch (e: Exception) { emptySet() }
-
-    fun addDismissedInvites(context: Context, keys: Collection<String>) {
-        if (keys.isEmpty()) return
-        try {
-            prefs(context).edit().putStringSet(KEY_DISMISSED_INVITES, loadDismissedInvites(context) + keys).commit()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to save the dismissed invitations", e)
-        }
-    }
-
-    private const val KEY_DISMISSED_INVITES = "dismissed_invites"
-
-    data class PendingJoin(val inviteLink: String, val bundle: ByteArray)
-
-    fun savePendingJoin(context: Context, inviteLink: String, bundle: ByteArray) {
-        try {
-            prefs(context).edit()
-                .putString(KEY_PENDING_INVITE, inviteLink)
-                .putString(KEY_PENDING_BUNDLE, Base64.encodeToString(bundle, Base64.NO_WRAP))
-                .apply()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to store the pending join", e)
-        }
-    }
-
-    fun loadPendingJoin(context: Context): PendingJoin? {
-        try {
-            val p = prefs(context)
-            val link = p.getString(KEY_PENDING_INVITE, null) ?: return null
-            val bundle = p.getString(KEY_PENDING_BUNDLE, null)?.let { Base64.decode(it, Base64.NO_WRAP) }
-                ?: return null
-            return PendingJoin(link, bundle)
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to read the pending join", e)
-            return null
-        }
-    }
-
-    // All groups the user created or joined (multi-group list in the Group panel).
-    private const val KEY_GROUP_SESSIONS = "group_sessions"
-
-    fun loadGroupSessions(context: Context): List<io.github.vipemee.hopmap.mls.GroupSession> {
-        return try {
-            val arr = org.json.JSONArray(prefs(context).getString(KEY_GROUP_SESSIONS, null) ?: "[]")
-            (0 until arr.length()).map { io.github.vipemee.hopmap.mls.GroupSession.fromJson(arr.getString(it)) }
-        } catch (e: Exception) {
-            emptyList()
-        }
-    }
-
-    /** Adds or replaces a group session in the list (keyed by groupId). */
-    fun addGroupSession(context: Context, s: io.github.vipemee.hopmap.mls.GroupSession) {
-        try {
-            val list = loadGroupSessions(context).toMutableList()
-            list.removeAll { it.groupId == s.groupId }
-            list.add(s)
-            prefs(context).edit().putString(
-                KEY_GROUP_SESSIONS,
-                org.json.JSONArray(list.map { org.json.JSONObject(it.toJson()) }).toString(),
-            ).apply()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to store group session list", e)
-        }
-    }
-
-    fun removeGroupSession(context: Context, groupId: String) {
-        try {
-            val list = loadGroupSessions(context).filter { it.groupId != groupId }
-            prefs(context).edit().putString(
-                KEY_GROUP_SESSIONS,
-                org.json.JSONArray(list.map { org.json.JSONObject(it.toJson()) }).toString(),
-            ).apply()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to remove group session", e)
-        }
-    }
-
-    // Expected member emails (sha256 hashes) entered by the admin for join verification.
-    private const val KEY_EXPECTED_MEMBER_EMAILS = "expected_member_emails"
-    // emailHash -> OCS share id (to revoke folder access when the member is excluded).
-    private const val KEY_EXPECTED_MEMBER_SHARES = "expected_member_shares"
-    // emailHash -> MLS memberId (recorded when the join is approved).
-    private const val KEY_MEMBER_ID_BY_EMAIL_HASH = "member_id_by_email_hash"
-    // accountHash -> per-invitee join secret (A1-4).
-    private const val KEY_INVITE_SECRETS = "invite_secrets"
-    // groupIds the user agreed to publish their position to (A1-7).
+    private const val KEY_ACTIVE_GROUP = "active_group_id"
+    /** Groups the user agreed to send this phone's position to (A1-7). Joining or creating one is not agreeing. */
     private const val KEY_GROUP_SHARE_CONSENT = "group_share_consent"
-    private const val KEY_GROUP_SHARE_CONSENT_MIGRATED = "group_share_consent_migrated"
+    private const val KEY_GROUP_SHARE_ASKED = "group_share_asked"
+    private const val KEY_POSITIONS_TO_REMOVE = "positions_to_remove"
 
-    fun addExpectedMemberEmail(context: Context, groupId: String, email: String) {
-        val h = io.github.vipemee.hopmap.mls.GroupRepository.memberHash(groupId, email)
-        saveMemberLabel(context, h, email.trim()) // A4-2: local name for the member list
-        val set = loadExpectedMemberEmails(context).toMutableSet()
-        set.add(h)
-        try {
-            prefs(context).edit().putString(KEY_EXPECTED_MEMBER_EMAILS, org.json.JSONArray(set).toString()).apply()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to store expected email", e)
-        }
+    private fun loadSet(context: Context, key: String): Set<String> =
+        try { prefs(context).getStringSet(key, null)?.toSet().orEmpty() } catch (e: Exception) { emptySet() }
+
+    /** On disk when it returns. */
+    @Synchronized
+    private fun change(context: Context, key: String, value: String, present: Boolean) {
+        val before = loadSet(context, key)
+        val after = if (present) before + value else before - value
+        if (after != before) check(prefs(context).edit().putStringSet(key, after).commit()) { "$key not stored" }
     }
 
-    fun loadExpectedMemberEmails(context: Context): Set<String> {
-        return try {
-            val arr = org.json.JSONArray(prefs(context).getString(KEY_EXPECTED_MEMBER_EMAILS, null) ?: "[]")
-            (0 until arr.length()).map { arr.getString(it) }.toSet()
-        } catch (e: Exception) {
-            emptySet()
-        }
-    }
+    /** The group shown on the map. */
+    fun loadActiveGroup(context: Context): String? = try { prefs(context).getString(KEY_ACTIVE_GROUP, null) } catch (e: Exception) { null }
+    fun saveActiveGroup(context: Context, groupId: String) = prefs(context).edit().putString(KEY_ACTIVE_GROUP, groupId).apply()
 
-    fun removeExpectedMemberEmail(context: Context, groupId: String, email: String) {
-        val h = io.github.vipemee.hopmap.mls.GroupRepository.memberHash(groupId, email)
-        val set = loadExpectedMemberEmails(context).toMutableSet()
-        set.remove(h)
-        try {
-            val p = prefs(context).edit()
-            p.putString(KEY_EXPECTED_MEMBER_EMAILS, org.json.JSONArray(set).toString())
-            val shares = loadExpectedMemberShares(context).toMutableMap(); shares.remove(h)
-            p.putString(KEY_EXPECTED_MEMBER_SHARES, org.json.JSONObject().apply { shares.forEach { (k, v) -> put(k, v.toString()) } }.toString())
-            val ids = loadMemberIdsByEmailHash(context).toMutableMap(); ids.remove(h)
-            val ks = loadInviteSecrets(context).toMutableMap(); ks.remove(h)
-            p.putString(KEY_INVITE_SECRETS, org.json.JSONObject().apply { ks.forEach { (k, v) -> put(k, v) } }.toString())
-            p.putString(KEY_MEMBER_ID_BY_EMAIL_HASH, org.json.JSONObject().apply { ids.forEach { (k, v) -> put(k, v) } }.toString())
-            p.apply()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to remove expected email", e)
-        }
-    }
+    fun isGroupSharingEnabled(context: Context, groupId: String): Boolean = groupId in loadSet(context, KEY_GROUP_SHARE_CONSENT)
 
-    /** Removes an expected member by its hash directly (used when excluding a member). */
-    fun removeExpectedMemberEmailHash(context: Context, emailHash: String) {
-        val set = loadExpectedMemberEmails(context).toMutableSet()
-        set.remove(emailHash)
-        try {
-            val p = prefs(context).edit()
-            p.putString(KEY_EXPECTED_MEMBER_EMAILS, org.json.JSONArray(set).toString())
-            val shares = loadExpectedMemberShares(context).toMutableMap(); shares.remove(emailHash)
-            p.putString(KEY_EXPECTED_MEMBER_SHARES, org.json.JSONObject().apply { shares.forEach { (k, v) -> put(k, v.toString()) } }.toString())
-            val ids = loadMemberIdsByEmailHash(context).toMutableMap(); ids.remove(emailHash)
-            val ks = loadInviteSecrets(context).toMutableMap(); ks.remove(emailHash)
-            p.putString(KEY_INVITE_SECRETS, org.json.JSONObject().apply { ks.forEach { (k, v) -> put(k, v) } }.toString())
-            p.putString(KEY_MEMBER_ID_BY_EMAIL_HASH, org.json.JSONObject().apply { ids.forEach { (k, v) -> put(k, v) } }.toString())
-            p.apply()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to remove expected email hash", e)
-        }
-    }
-
-    fun saveExpectedMemberShare(context: Context, groupId: String, email: String, shareId: Long) {
-        val h = io.github.vipemee.hopmap.mls.GroupRepository.memberHash(groupId, email)
-        try {
-            val map = loadExpectedMemberShares(context).toMutableMap()
-            map[h] = shareId
-            prefs(context).edit()
-                .putString(KEY_EXPECTED_MEMBER_SHARES, org.json.JSONObject().apply { map.forEach { (k, v) -> put(k, v.toString()) } }.toString())
-                .apply()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to store member share id", e)
-        }
-    }
-
-    fun loadExpectedMemberShares(context: Context): Map<String, Long> {
-        return try {
-            val o = org.json.JSONObject(prefs(context).getString(KEY_EXPECTED_MEMBER_SHARES, null) ?: "{}")
-            o.keys().asSequence().associateWith { o.getString(it).toLong() }
-        } catch (e: Exception) {
-            emptyMap()
-        }
-    }
-
-    fun saveMemberIdForEmailHash(context: Context, emailHash: String, memberId: String) {
-        try {
-            val map = loadMemberIdsByEmailHash(context).toMutableMap()
-            map[emailHash] = memberId
-            prefs(context).edit().putString(KEY_MEMBER_ID_BY_EMAIL_HASH, org.json.JSONObject().apply { map.forEach { (k, v) -> put(k, v) } }.toString()).apply()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to store memberId mapping", e)
-        }
-    }
-
-    fun loadMemberIdsByEmailHash(context: Context): Map<String, String> {
-        return try {
-            val o = org.json.JSONObject(prefs(context).getString(KEY_MEMBER_ID_BY_EMAIL_HASH, null) ?: "{}")
-            o.keys().asSequence().associateWith { o.getString(it) }
-        } catch (e: Exception) {
-            emptyMap()
-        }
-    }
-
-    /**
-     * Admin: per-invitee join secrets (A1-4, mls/JoinAuth.kt), accountHash -> secret. Each secret
-     * is only ever in that invitee's invitation link and here; it authenticates their join request.
-     */
-    fun saveInviteSecret(context: Context, accountHash: String, secret: String) {
-        try {
-            val map = loadInviteSecrets(context).toMutableMap()
-            map[accountHash] = secret
-            prefs(context).edit().putString(KEY_INVITE_SECRETS, org.json.JSONObject().apply { map.forEach { (k, v) -> put(k, v) } }.toString()).commit()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to store an invite secret", e)
-        }
-    }
-
-    /**
-     * Per-group consent to publish MY position to that group (A1-7). Joining a group never starts
-     * sending positions by itself: the member says yes explicitly (default on only for the creator).
-     */
-    fun isGroupSharingEnabled(context: Context, groupId: String): Boolean = try {
-        val p = prefs(context)
-        if (!p.getBoolean(KEY_GROUP_SHARE_CONSENT_MIGRATED, false)) {
-            // Groups joined before this setting existed were already receiving positions:
-            // keep that behaviour once; only NEW joins need the explicit yes.
-            val existing = (loadGroupSessions(context).map { it.groupId } + listOfNotNull(loadGroupSession(context)?.groupId)).toSet()
-            val set = (p.getStringSet(KEY_GROUP_SHARE_CONSENT, emptySet()) ?: emptySet()) + existing
-            p.edit().putStringSet(KEY_GROUP_SHARE_CONSENT, set).putBoolean(KEY_GROUP_SHARE_CONSENT_MIGRATED, true).commit()
-        }
-        (p.getStringSet(KEY_GROUP_SHARE_CONSENT, emptySet()) ?: emptySet()).contains(groupId)
-    } catch (e: Exception) { false }
-
-    private const val KEY_MEMBER_KEYS = "mls_member_keys"
-
-    /**
-     * A1-8: per group, the remembered signature-key fingerprint of each member (trust on first
-     * use) and the members the user verified in person. JSON {groupId: {"keys":{id:fp}, "verified":[id]}}.
-     */
-    class MemberKeys(val keys: Map<String, String>, val verified: Set<String>)
-
-    fun loadMemberKeys(context: Context, groupId: String): MemberKeys = try {
-        val all = org.json.JSONObject(prefs(context).getString(KEY_MEMBER_KEYS, "{}") ?: "{}")
-        val g = all.optJSONObject(groupId) ?: org.json.JSONObject()
-        val k = g.optJSONObject("keys") ?: org.json.JSONObject()
-        val v = g.optJSONArray("verified") ?: org.json.JSONArray()
-        MemberKeys(k.keys().asSequence().associateWith { k.getString(it) }, (0 until v.length()).map { v.getString(it) }.toSet())
-    } catch (e: Exception) { MemberKeys(emptyMap(), emptySet()) }
-
-    fun saveMemberKeys(context: Context, groupId: String, mk: MemberKeys) {
-        try {
-            val all = org.json.JSONObject(prefs(context).getString(KEY_MEMBER_KEYS, "{}") ?: "{}")
-            all.put(groupId, org.json.JSONObject()
-                .put("keys", org.json.JSONObject().apply { mk.keys.forEach { (id, fp) -> put(id, fp) } })
-                .put("verified", org.json.JSONArray(mk.verified.toList())))
-            prefs(context).edit().putString(KEY_MEMBER_KEYS, all.toString()).commit()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to store member keys", e)
-        }
-    }
-
+    /** The user's answer: not asked again. */
     fun setGroupSharingEnabled(context: Context, groupId: String, enabled: Boolean) {
-        try {
-            val set = (prefs(context).getStringSet(KEY_GROUP_SHARE_CONSENT, emptySet()) ?: emptySet()).toMutableSet()
-            if (enabled) set.add(groupId) else set.remove(groupId)
-            prefs(context).edit().putStringSet(KEY_GROUP_SHARE_CONSENT, set).commit()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to store the group sharing consent", e)
-        }
+        change(context, KEY_GROUP_SHARE_CONSENT, groupId, enabled)
+        change(context, KEY_GROUP_SHARE_ASKED, groupId, true)
     }
 
-    fun removeInviteSecret(context: Context, accountHash: String) {
-        try {
-            val map = loadInviteSecrets(context).toMutableMap()
-            if (map.remove(accountHash) == null) return
-            prefs(context).edit().putString(KEY_INVITE_SECRETS, org.json.JSONObject().apply { map.forEach { (k, v) -> put(k, v) } }.toString()).commit()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to remove an invite secret", e)
-        }
+    fun wasSharingAsked(context: Context, groupId: String): Boolean = groupId in loadSet(context, KEY_GROUP_SHARE_ASKED)
+
+    /** Where this phone's position is still to be deleted: ids of groups, or addresses of files in groups of an earlier version. */
+    fun loadPositionsToRemove(context: Context): Set<String> = loadSet(context, KEY_POSITIONS_TO_REMOVE)
+    fun setPositionToRemove(context: Context, what: String, remove: Boolean) = change(context, KEY_POSITIONS_TO_REMOVE, what, remove)
+
+    /** Left, deleted, or excluded from it. */
+    fun forgetGroup(context: Context, groupId: String) {
+        for (key in listOf(KEY_GROUP_SHARE_CONSENT, KEY_GROUP_SHARE_ASKED, KEY_POSITIONS_TO_REMOVE)) change(context, key, groupId, false)
+        val p = prefs(context)
+        val e = p.edit()
+        (io.github.vipemee.hopmap.ui.StyleKeys.purgeKeys(groupId) + "group_joined_at_$groupId").forEach { e.remove(it) }
+        p.all.keys.filter { it.startsWith("${KEY_LAST_PUBLISHED_TS}_$groupId") }.forEach { e.remove(it) }
+        e.apply()
     }
 
-    fun loadInviteSecrets(context: Context): Map<String, String> {
-        return try {
-            val o = org.json.JSONObject(prefs(context).getString(KEY_INVITE_SECRETS, null) ?: "{}")
-            o.keys().asSequence().associateWith { o.getString(it) }
-        } catch (e: Exception) {
-            emptyMap()
-        }
-    }
+    // --- Groups of the versions before pond-kit (0.1.0-beta42 and earlier) -------------------------
 
-    /** Reverse lookup: emailHash of a memberId (null if unknown). */
-    fun findEmailHashForMemberId(context: Context, memberId: String): String? {
-        return loadMemberIdsByEmailHash(context).entries.firstOrNull { it.value == memberId }?.key
-    }
-
-    private const val KEY_MEMBER_LABELS = "member_labels"
+    private const val KEY_OLD_GROUPS_FORGOTTEN = "old_groups_forgotten"
+    private const val KEY_OLD_GROUPS_NOTICE = "old_groups_notice"
 
     /**
-     * A4-2: admin only, LOCAL: memberHash -> the login the admin typed when inviting, so the member
-     * list shows names instead of hex ids. Never sent anywhere (the server only sees hashes).
+     * Once: those groups cannot be used any more, all this phone knew of them goes, at once or not at all.
+     * What must survive is not touched: account, id of this phone, private trace and its MLS state, pairing,
+     * settings. The position shared there is noted for deletion ([loadPositionsToRemove]). When there was a
+     * group, the user has to be told ([hasOldGroupsNotice]).
      */
-    fun saveMemberLabel(context: Context, hash: String, label: String) {
-        try {
-            val o = org.json.JSONObject(prefs(context).getString(KEY_MEMBER_LABELS, "{}") ?: "{}")
-            o.put(hash, label)
-            prefs(context).edit().putString(KEY_MEMBER_LABELS, o.toString()).apply()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to store a member label", e)
+    @Synchronized
+    fun forgetOldGroups(context: Context) {
+        val p = prefs(context)
+        if (p.getBoolean(KEY_OLD_GROUPS_FORGOTTEN, false)) return
+        getOrCreateMemberId(context) // may still be the id of the group
+        fun positionFile(mode: String?, base: String?, member: String?): String? =
+            if (mode != "ACCOUNT" || base.isNullOrEmpty() || member.isNullOrEmpty()) null else "${base.trimEnd('/')}/pos/$member.bin"
+        val files = LinkedHashSet<String>()
+        positionFile(p.getString("dav_mode", null), p.getString("webdav_base", null), p.getString(KEY_MEMBER_ID, null))?.let { files.add(it) }
+        val sessions = try { JSONArray(p.getString("group_sessions", null) ?: "[]") } catch (e: Exception) { JSONArray() }
+        for (i in 0 until sessions.length()) sessions.optJSONObject(i)?.let { s ->
+            positionFile(s.optString("davMode"), s.optString("webdavBase"), s.optString("memberId"))?.let { files.add(it) }
         }
+        val had = p.contains("group_id") || sessions.length() > 0 || p.contains("pending_invite_link")
+        val e = p.edit()
+        for (key in OLD_GROUP_KEYS) e.remove(key)
+        // The names without an id belong to the map without a group: kept.
+        p.all.keys.filter { key -> GROUP_PREFIXES.any { key.startsWith(it) && key.length > it.length } }.forEach { e.remove(it) }
+        e.putStringSet(KEY_POSITIONS_TO_REMOVE, files).putBoolean(KEY_OLD_GROUPS_NOTICE, had).putBoolean(KEY_OLD_GROUPS_FORGOTTEN, true)
+        check(e.commit()) { "old groups not removed" }
     }
 
-    fun loadMemberLabels(context: Context): Map<String, String> = try {
-        val o = org.json.JSONObject(prefs(context).getString(KEY_MEMBER_LABELS, "{}") ?: "{}")
-        o.keys().asSequence().associateWith { o.getString(it) }
-    } catch (e: Exception) { emptyMap() }
+    /** Groups of an earlier version were removed, and the user has not been told yet. */
+    fun hasOldGroupsNotice(context: Context): Boolean = getBoolPref(context, KEY_OLD_GROUPS_NOTICE, false)
+    fun clearOldGroupsNotice(context: Context) = prefs(context).edit().remove(KEY_OLD_GROUPS_NOTICE).apply()
 
-    /** The admin-side label of [memberId], if this phone invited that member. */
-    fun labelForMemberId(context: Context, memberId: String): String? =
-        findEmailHashForMemberId(context, memberId)?.let { loadMemberLabels(context)[it] }
-
-    /** Clears the active group session (leave/delete group). */
-    fun clearGroupSession(context: Context) {
-        try {
-            // U7-1: the animal table and the hidden phones of the group go with it; the "no group" table is never fed from a group.
-            loadGroupSession(context)?.groupId?.lowercase()?.let { g ->
-                prefs(context).edit().also { ed -> io.github.vipemee.hopmap.ui.StyleKeys.purgeKeys(g).forEach { ed.remove(it) }; ed.remove("group_joined_at_$g") }.apply()
-            }
-            prefs(context).edit()
-                .remove(KEY_GROUP_SERVER)
-                .remove(KEY_GROUP_ID)
-                .remove(KEY_MEMBER_ID)
-                .remove(KEY_ROLE)
-                .remove(KEY_DAV_MODE)
-                .remove(KEY_WEBDAV_BASE)
-                .remove(KEY_PUBLIC_TOKEN)
-                .remove(KEY_PUBLIC_PASSWORD)
-                .remove(KEY_RETENTION_DAYS)
-                .remove(KEY_INVITE_LINK)
-                .apply()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to clear group session", e)
-        }
-    }
-
-    fun clearPendingJoin(context: Context) {
-        try {
-            prefs(context).edit()
-                .remove(KEY_PENDING_INVITE)
-                .remove(KEY_PENDING_BUNDLE)
-                .apply()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to clear the pending join", e)
-        }
-    }
+    private val OLD_GROUP_KEYS = listOf(
+        "group_server", "group_id", "group_name", KEY_MEMBER_ID, "role", "dav_mode", "webdav_base", "public_token", "public_password",
+        "retention_days", "invite_link", "mls_state_b64", "group_config_json", "pending_group_creation", "pending_invite_link",
+        "pending_bundle_b64", "group_sessions", "dismissed_invites", "expected_member_emails", "expected_member_shares",
+        "member_id_by_email_hash", "invite_secrets", KEY_GROUP_SHARE_CONSENT, "group_share_consent_migrated", "mls_member_keys",
+        "member_labels", "member_id_salt", "position_cache", "sync_etags_json", "engine_init_timeout_ms",
+    )
+    /** Followed by the id of a group. */
+    private val GROUP_PREFIXES = listOf("mls_state_", "group_joined_at_", "member_styles_", "hidden_devices_", "${KEY_LAST_PUBLISHED_TS}_")
 
     // Startup configuration reminders dismissed by the user ("don't show again").
     private const val KEY_ONBOARDING_DISMISSED = "onboarding_dismissed"
@@ -2405,34 +1903,22 @@ object SecureStore {
         }
     }
 
-    /** Clears all local secrets (sign-out). */
     /**
-     * Logout: removes everything bound to the Murena account (credentials, groups, MLS states,
-     * pending joins/invites, offline queue, desktop pairing, sync caches) but KEEPS the local
-     * trace (the primary store, ADR 17), the event log, the stable device id and the settings.
-     * Sharing is switched off.
+     * The end of a sign-out ([saveAccount] with null): removes what was bound to the Murena account (MLS
+     * state of the private trace, choices about the groups, offline queue, desktop pairing) but KEEPS the
+     * local trace (the primary store, ADR 17), the event log, the id of this phone and the settings.
      */
     fun clearAccountData(context: Context) {
-        try {
-            val e = prefs(context).edit()
-            for (k in listOf(
-                KEY_SERVER, KEY_LOGIN, KEY_APP_PASSWORD,
-                KEY_GROUP_SERVER, KEY_GROUP_ID, KEY_GROUP_NAME, KEY_MEMBER_ID, KEY_ROLE, KEY_DAV_MODE, KEY_WEBDAV_BASE,
-                KEY_PUBLIC_TOKEN, KEY_PUBLIC_PASSWORD, KEY_RETENTION_DAYS, KEY_INVITE_LINK,
-                KEY_MLS_STATE, KEY_SOLO_MLS_STATE, KEY_SYNC_ETAGS, KEY_PENDING_POSITIONS, KEY_GROUP_CONFIG,
-                KEY_PENDING_GROUP_CREATION, KEY_PENDING_INVITE, KEY_PENDING_BUNDLE, KEY_GROUP_SESSIONS,
-                KEY_EXPECTED_MEMBER_EMAILS, KEY_EXPECTED_MEMBER_SHARES, KEY_MEMBER_ID_BY_EMAIL_HASH, KEY_INVITE_SECRETS, KEY_GROUP_SHARE_CONSENT,
-                KEY_MEMBER_KEYS, KEY_MEMBER_LABELS, KEY_DISMISSED_INVITES,
-                KEY_VIEWER_PASSPHRASE, KEY_VIEWER_RESEALED_AT, KEY_LAST_PUBLISHED_TS,
-            )) e.remove(k)
-            removeAllGroupMlsStates(e, prefs(context))
-            e.putBoolean(KEY_SHARING_ACTIVE, false)
-            e.apply()
-            // The offline queue belongs to the account: drop it too (it now lives in the store).
-            runCatching { store(context).clearPending() }
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to clear account data", e)
-        }
+        val p = prefs(context)
+        // The offline queue belongs to the account: drop it too (it lives in the store).
+        runCatching { store(context).clearPending() }
+        val e = p.edit()
+        for (key in listOf(
+            KEY_SOLO_MLS_STATE, KEY_PENDING_POSITIONS, KEY_ACTIVE_GROUP, KEY_GROUP_SHARE_CONSENT, KEY_GROUP_SHARE_ASKED,
+            KEY_POSITIONS_TO_REMOVE, KEY_VIEWER_PASSPHRASE, KEY_VIEWER_RESEALED_AT, KEY_LAST_PUBLISHED_TS, KEY_SIGN_OUT_PENDING,
+        )) e.remove(key)
+        p.all.keys.filter { key -> GROUP_PREFIXES.any { key.startsWith(it) && key.length > it.length } }.forEach { e.remove(it) }
+        check(e.commit()) { "account data not removed" }
     }
 
     fun clearAll(context: Context) {

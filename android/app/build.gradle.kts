@@ -12,7 +12,7 @@ android {
         minSdk = 26 // requis par mls-android (MLS, ADR 15)
         targetSdk = 34
         versionCode = 41
-        versionName = "0.1.0-beta42"
+        versionName = "0.1.0-beta42-dev1"
         // Ship only arm64 (virtually all phones since 2019): the 4-ABI build was ~58 MB
         // because of 4 copies of libmaplibre.so — huge APK = slow cold start = ANR when an
         // alarm wakes a dead process.
@@ -58,7 +58,7 @@ android {
         release {
             // Signature de release à configurer (clé dédiée, jamais commitée).
             isMinifyEnabled = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             signingConfig = signingConfigs.getByName("release")
         }
     }
@@ -76,6 +76,10 @@ android {
         viewBinding = true
         buildConfig = true
     }
+    // The release check of lint fails on the included library with this Android plugin (same in FrogTick).
+    lint { checkReleaseBuilds = false }
+    testOptions { unitTests { isIncludeAndroidResources = true } }
+    packaging { resources.excludes += "META-INF/versions/**" } // the same file in several libraries of the tests
 }
 
 dependencies {
@@ -88,9 +92,9 @@ dependencies {
     // Repris de ShareMyLoc (SecureStore).
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
 
-    // HTTP : PROPFIND/MKCOL (vérification du mot de passe d'app Murena) refusés par
-    // HttpURLConnection -> OkHttp. TLS = autorités système, aucun TrustManager custom.
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Murena account, groups and MLS (RFC 9420, mls-kmp), the same code as FrogTick (see settings.gradle.kts). It brings
+    // OkHttp, also used for the private trace (WebDAV methods refused by HttpURLConnection; TLS = system authorities).
+    implementation("io.github.vipemee:pond-kit:0.2.0")
 
     // Carte FOSS : MapLibre Native + tuiles OSM (assets/osm-style.json, URL configurable, cache local).
     implementation("org.maplibre.gl:android-sdk:11.13.5")
@@ -102,10 +106,6 @@ dependencies {
     // goal). The platform LocationManager is used directly (AOSP fused provider when present,
     // GPS + network otherwise) — see location/LocationProvider.kt.
 
-    // Chiffrement de bout en bout : MLS (RFC 9420) via mls-kmp (vitorpamplona.mls:mls),
-    // implémentation 100 % Kotlin (stdlib + crypto-kmp), interop testée avec OpenMLS et ts-mls.
-    // Moteur branché dans MlsEngines.engine (voir mls/MlsKmpEngine.kt).
-    implementation("com.vitorpamplona.mls:mls:1.3.0")
     // QR scanning for the desktop-pairing deep link (FOSS, no Google services).
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
 
@@ -113,7 +113,9 @@ dependencies {
     // au premier plan + alarme AlarmManager ~15 min en arrière-plan (setAndAllowWhileIdle).
     // TODO(V2): connecteur UnifiedPush (android-connector) avec le serveur dédié (ntfy).
 
-    // Tests unitaires JVM (round-trip MLS de MlsKmpEngine).
+    // Unit tests on the JVM; Robolectric for those that need Android (stored data, screens).
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
+    testImplementation("org.robolectric:robolectric:4.12.2")
+    testImplementation("androidx.test:core:1.5.0")
 }

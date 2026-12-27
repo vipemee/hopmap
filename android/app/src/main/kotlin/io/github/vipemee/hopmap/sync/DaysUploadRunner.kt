@@ -77,7 +77,7 @@ object DaysUploadRunner {
         try {
             val account = SecureStore.loadAccount(context) ?: return
             val dav = WebDavClient()
-            val base = dav.findAccountBase(account.server, DavCredentials.Account(account.loginName, account.appPassword))
+            val base = dav.findAccountBase(account.server, DavCredentials.Account(account.login, account.appPassword))
             val solo = SoloSync.prepare(context, dav, account, base, SecureStore.getOrCreateMemberId(context))
             run(context, solo)
         } catch (e: Exception) {

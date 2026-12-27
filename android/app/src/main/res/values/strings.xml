@@ -195,9 +195,7 @@
     <string name="set_login_poll_attempts">Login poll max attempts</string>
 
     <!-- Map (app home screen) -->
-    <string name="menu_paste_invite">Paste invite link</string>
     <string name="menu_settings">Settings</string>
-    <string name="menu_group">Group…</string>
     <string name="sharing_on">Sharing active</string>
     <string name="sharing_off">Sharing inactive</string>
     <string name="sharing_toggle_start">Start location recording</string>
@@ -212,8 +210,6 @@
     <string name="recording_reminder_channel">Recording reminder</string>
     <string name="recording_reminder_title">HopMap recording is off</string>
     <string name="recording_reminder_text">Your moves are not being recorded. Tap to open the map and turn recording on.</string>
-    <string name="no_group_title">No group configured</string>
-    <string name="no_group_hint">Sign in to Murena or join a group with an invite link.</string>
     <string name="no_positions">No positions yet</string>
     <string name="err_offline">No connection to the server. Check the network; HopMap retries by itself.</string>
     <string name="err_timeout">The server took too long to answer. HopMap retries by itself.</string>
@@ -222,13 +218,9 @@
     <string name="err_server">The server had a problem. Try again later.</string>
     <string name="err_security">A security check failed, so the data was refused. See the diagnostic log.</string>
     <string name="err_other">Something went wrong. Details are in the diagnostic log.</string>
-    <string name="pending_join_error">Join request waiting: %1$s</string>
     <string name="no_positions_hint">No positions yet.\nPress the round button at the bottom right to start recording.</string>
     <string name="positions_count">%1$d position(s)</string>
     <string name="syncing">Syncing…</string>
-    <string name="clipboard_empty">No invite link in the clipboard</string>
-    <string name="clipboard_invalid">The clipboard does not contain a hopmap://join#… link</string>
-    <string name="clipboard_joined">Group joined from the clipboard</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
@@ -331,7 +323,6 @@
     <string name="progress_cancel">Cancel</string>
     <string name="progress_pairing">Pairing with the desktop viewer...</string>
     <string name="progress_unpair">Unpairing the desktop viewer...</string>
-    <string name="progress_login_page">Loading the sign-in page...</string>
     <string name="menu_stats">Stats</string>
     <string name="stats_title">Stats</string>
     <string name="stats_empty">Nothing to show yet.</string>
@@ -365,31 +356,6 @@
     <string name="export_backup_done">Backup exported: %1$s</string>
     <string name="pair_confirm_msg">A desktop app will get read access to your location trace. Continue only if YOU just started pairing on YOUR own computer.</string>
     <string name="pair_confirm_ok">Pair</string>
-    <string name="share_confirm_title">Share the group with this account?</string>
-    <string name="share_confirm_msg">The group folder will be shared with: %1$s\n\nCheck that this is the right person: they will be able to request to join and, once approved, see the group\'s positions.</string>
-    <string name="share_confirm_ok">Share</string>
-    <string name="create_members_title">Create the group and invite these members?</string>
-    <string name="create_members_found">The group folder will be shared with:</string>
-    <string name="create_members_missing">NOT found (or ambiguous) — they will be skipped. You can add them later from the group\'s admin page:</string>
-    <string name="create_members_ok">Create</string>
-    <string name="invite_sent_title">Invitation sent</string>
-    <string name="invite_sent_msg">HopMap will show the invitation to %1$s by itself as soon as they open the app, signed in with their Murena account. Nothing to click. You can also notify them by e-mail.</string>
-    <string name="invite_notify_email">Notify by e-mail</string>
-    <string name="invite_done">Done</string>
-    <string name="invite_failed">The invitation could not be delivered. %1$s</string>
-    <string name="join_check_now">Check now</string>
-    <string name="join_cancel">Cancel join request</string>
-    <string name="join_cancel_confirm">Cancel this join request? The invitation can only be used once: the admin will have to invite you again.</string>
-    <string name="own_account_title">Invite your other device?</string>
-    <string name="own_account_msg">This is your own Murena account. Nothing is shared: the group folder is already in your account. Install HopMap on your other phone, sign in with the same account, and open the invitation e-mail there — that phone joins as a separate member with its own key.</string>
-    <string name="own_account_ok">Send invitation</string>
-    <string name="own_account_label">You (other device)</string>
-    <string name="lookup_in_progress">Looking up the Murena account…</string>
-    <string name="lookup_failed">Could not look up the account. %1$s</string>
-    <string name="share_pick_title">Several accounts match «%1$s» — pick one</string>
-    <string name="invitee_joined">joined</string>
-    <string name="invitee_waiting">folder shared, waiting for them to join</string>
-    <string name="invitee_not_shared">folder NOT shared yet (the share failed)</string>
     <string name="export_backup_in_progress">Preparing the backup…</string>
     <string name="export_backup_failed">Backup export failed, see the diagnostic log.</string>
     <string name="delete_all_trace_confirm">Delete ALL your recorded positions, your day summaries (trips, stays, steps and the place names), the parking mark, and the GPX files you exported from the app — on this device AND in your Murena backup (HopMap/solo/)? This cannot be undone.\n\nNote: Murena (Nextcloud) keeps deleted files in its Trash and older copies in file Versions for a while. They stay encrypted, but to remove them now, empty the Trash and delete the versions of the HopMap folder on murena.io.</string>
@@ -398,71 +364,11 @@
     <string name="delete_all_trace_server_pending">" (Murena backup: not everything could be deleted now, HopMap retries at the next upload and sends nothing before it is done)"</string>
     <string name="history_depth">Position history kept</string>
     <string name="history_depth_summary">Older positions are deleted from the server (WebDAV).</string>
-    <string name="logout">Log out</string>
-    <string name="logout_done">Signed out: the app password was revoked on the server. Your local trace is kept on this phone.</string>
-    <string name="logout_done_not_revoked">Signed out on this phone, but the server could not be reached to revoke the app password. Revoke it in your Murena account security settings. Your local trace is kept.</string>
-    <string name="logout_confirm">Recording stops, this phone forgets your Murena account and groups, and the app password is revoked on the server. Your local trace, your day summaries and the parking mark stay on this phone; use "Delete all my trace" in Settings to erase them.</string>
-    <string name="section_admin">Group administration</string>
-    <string name="admin_only">Reserved for the group administrator</string>
-    <string name="copy_invite">Copy invite link</string>
-    <string name="share_no_account">No Murena account found for «%1$s». Ask the member for the e-mail address of their Murena account (for example name@murena.io) and make sure they already have an account on this server.</string>
-    <string name="process_join_requests">Process join requests</string>
-    <string name="add_member_title">Add a member (their Murena e-mail address; you confirm who it is before anything is shared)</string>
-    <string name="member_email_hint">Member\'s Murena e-mail address</string>
-    <string name="add_member">Add expected member</string>
-    <string name="send_invitation">Add member &amp; send invitation e-mail</string>
-    <string name="expected_emails_title">Expected members:</string>
-    <string name="pending_requests_title">Pending requests:</string>
-    <string name="pending_matched">✓ %1$s (expected)</string>
-    <string name="pending_unknown">\? %1$s… (not an expected e-mail)</string>
-    <string name="join_requires_account">Joining a group requires a Murena account — sign in first (Account menu), then open the invitation link received by e-mail.</string>
-    <string name="exclude_member">Exclude member</string>
-    <string name="delete_group">Delete group</string>
-    <string name="leave_group">Leave group</string>
-    <string name="delete_group_confirm">Delete the group « %1$s » for ALL members? The shared folder is removed from Murena. This cannot be undone.</string>
-    <string name="leave_group_confirm">Leave the group « %1$s »? Your shared position is removed; your private trace is kept.</string>
-    <string name="group_deleted">Group deleted.</string>
-    <string name="group_left">You left the group.</string>
-    <string name="member_you_admin">You (creator)</string>
-    <string name="member_unnamed">Member %1$s…</string>
-    <string name="members_none">No members yet.</string>
-    <string name="exclude_member_confirm">Exclude %1$s from the group? Their access is revoked and their shared files are deleted. They would need a new invitation to come back.</string>
-    <string name="exclude_member_named">Exclude %1$s</string>
-    <string name="member_excluded">Member %1$s… excluded (new MLS epoch, files deleted).</string>
-    <string name="members_title">Group members</string>
 
     <!-- Setup screen (sign in / create / join) -->
-    <string name="group_title">Group</string>
-    <string name="my_groups_title">My groups</string>
 
 
-    <string name="no_groups_yet">No group yet — create one below, or open the invitation link you received by e-mail.</string>
-    <string name="group_creation_pending">⏳ %1$s — creation in progress…</string>
-    <string name="creating_group_wait">Creating group «%1$s»… you will be notified when it is done.</string>
-    <string name="group_created_ok">Group «%1$s» created.</string>
-    <string name="group_created_failed">Group creation failed: %1$s</string>
-    <string name="waiting_mail_app">Invitation mail app opened — HopMap actions resume when you come back.</string>
-    <string name="group_tagline">Create or join a group to share your latest position (end-to-end encrypted, MLS).</string>
-    <string name="account_title">Murena account</string>
-    <string name="account_tagline">Sign in to enable your private trace (HopMap/solo/) and group administration.</string>
-    <string name="account_benefits_title">What a Murena account brings:</string>
-    <string name="account_benefits">• Backup: your trace is copied, encrypted, to your own Murena storage, so it survives a lost or reset phone\n• Desktop app: pair the HopMap desktop app once (menu › Associated device, by QR code) to see your latest position and your trace on your computer, for example to find a lost phone\n• Share with others: create a group and share your latest position in near real time with its members (MLS end-to-end encryption)</string>
-    <string name="log_in_murena">Log in to Murena</string>
-    <string name="admin_of_group">Administration of the group «%1$s»</string>
 
-    <string name="invite_dialog_title">Group invitation</string>
-    <string name="invite_dialog_message">You have been invited to join a HopMap group. Do you want to join it?</string>
-    <string name="invite_dialog_details">Invited by: %1$s\nGroup: %2$s\nServer: %3$s\n\nJoining does not share your position yet: you will be asked.</string>
-    <string name="invite_unknown">(not given)</string>
-    <string name="login_page_host">Page from: %1$s</string>
-    <string name="login_cancel">Cancel</string>
-    <string name="login_title_signin">Approve the sign-in on %1$s</string>
-    <string name="login_title_signup">Create your account on %1$s, then come back here</string>
-    <string name="login_signup_done">Account created, continue to sign in</string>
-    <string name="login_status_signin">Sign in to your Murena account, then approve access.</string>
-    <string name="login_status_signup">Create your account, then tap the button above.</string>
-    <string name="login_status_preparing">Preparing secure sign-in...</string>
-    <string name="login_status_failed">Sign-in not completed. Cancel and start again.</string>
     <string name="set_vehicle_continuous">Keep the GPS on while in a vehicle (denser track, faster fixes)</string>
     <string name="set_vehicle_gps_interval">Vehicle GPS interval (seconds)</string>
     <string name="set_vehicle_gps_distance">Vehicle GPS minimum distance between fixes (metres)</string>
@@ -502,41 +408,17 @@
     <string name="set_pad_position">Pad each encrypted position to a multiple of (bytes)</string>
     <string name="set_pad_trace">Pad the desktop-app trace file to a multiple of (bytes)</string>
     <string name="set_login_hosts">Extra sign-in hosts allowed (comma separated; \".example.org\" allows its sub-domains)</string>
-    <string name="verify_members_link">Verify members…</string>
-    <string name="verify_title">Verify \"%1$s\"</string>
-    <string name="verify_group_code">Group check code: %1$s (epoch %2$d)</string>
-    <string name="verify_you">You</string>
-    <string name="verify_creator">Creator</string>
-    <string name="verify_member">Member</string>
-    <string name="verify_changed">key changed</string>
-    <string name="verify_howto">Compare these numbers with the other members, in person or on a call. Everyone must see the same group check code, and the same number for each member. If they match, no one has slipped a different key into the group.</string>
-    <string name="verify_mark_all">They match</string>
-    <string name="verify_close">Close</string>
-    <string name="login_blocked_host">Blocked: the sign-in page tried to open %1$s, which is not your server.</string>
     <string name="group_share_ask_title">Share your position?</string>
-    <string name="group_share_ask_msg">Send your position to the members of « %1$s »? You can change this at any time on the home screen.</string>
+    <string name="group_share_ask_msg">Send your position to the members of « %1$s »? You can change this at any time, in the group’s card on the groups screen.</string>
     <string name="group_share_yes">Share</string>
     <string name="group_share_not_now">Not now</string>
     <string name="group_share_switch">Share my position with this group</string>
-    <string name="accept">Accept</string>
-    <string name="refuse">Refuse</string>
-    <string name="invite_refused">Invitation declined.</string>
-    <string name="email_subject">HopMap — invitation to join the group «%1$s»</string>
-    <string name="email_body">Hello,\n\nYou have been invited to join the HopMap group «%1$s».\n\nOpen this link on your phone (with the HopMap app installed) to accept or decline the invitation:\n\n%2$s\n\nIf the link is not clickable in your mail app, copy it and paste it into your browser\'s address bar — it will open HopMap directly.\n\n— HopMap</string>
-    <string name="email_body_html">&lt;p&gt;Hello,&lt;/p&gt;&lt;p&gt;You have been invited to join the HopMap group «%1$s».&lt;/p&gt;&lt;p&gt;&lt;a href="%3$s"&gt;Accept or decline the invitation (opens HopMap)&lt;/a&gt;&lt;/p&gt;&lt;p&gt;If the link is not clickable, copy it (&lt;code&gt;%2$s&lt;/code&gt;) and paste it into your browser\'s address bar — it will open HopMap directly.&lt;/p&gt;&lt;p&gt;— HopMap&lt;/p&gt;</string>
-    <string name="no_mail_app">No e-mail app installed on this device — copy the invite link instead (tap the group name above).</string>
-    <string name="group_section">Create a group</string>
-    <string name="group_name_hint">Group name</string>
-    <string name="member_emails_create_hint">Members\' Murena e-mail addresses to invite (optional, comma separated)</string>
-    <string name="create_group">Create group</string>
-    <string name="signup_murena">Create a Murena account</string>
 
     <!-- Solo mode (ADR 15) and first launch -->
     <string name="welcome_login">Sign in to Murena</string>
     <string name="solo_scope">solo mode</string>
     <string name="not_connected_scope">not connected</string>
     <string name="menu_trace">My trace</string>
-    <string name="menu_account">Account…</string>
     <string name="menu_refresh">Refresh positions</string>
     <string name="positions_pending">%1$d pending (offline)</string>
     <string name="focus_my_position">Center on my position / view my trace</string>
@@ -673,7 +555,7 @@
     <string name="tour_lost_note">Later: menu › Associated device. The phone must still be recording and connected to send new positions.</string>
     <string name="tour_you_title">Your name and icon</string>
     <string name="tour_you_solo">They are shown on your map.</string>
-    <string name="tour_you_group">The members of your group see them on their map. Without a name they see “Member” and a few letters.</string>
+    <string name="tour_you_group">The members of your group see them on their map. Without a name they see your Murena account.</string>
     <string name="tour_you_note">Both can be changed in Settings, with the name of this phone and the step counter.</string>
     <string name="tour_perm_title">What HopMap asks Android, and why</string>
     <string name="tour_perm_intro_solo">For your own trace. You can refuse any of them, and change your mind later.</string>
@@ -715,13 +597,13 @@
     <string name="status_account">Murena account connected</string>
     <string name="status_account_off">Not connected to Murena</string>
     <string name="status_group">Position shared with a group</string>
-    <string name="status_group_off">No group shared</string>
+    <string name="status_group_off">Position not shared with a group</string>
     <string name="status_tip_loc_on">📍 Location: active (GPS or network). Used to record your position.</string>
     <string name="status_tip_loc_off">📍 Location: inactive (missing permission or GPS off). Tap to re-enable.</string>
     <string name="status_tip_account_on">☁️ Murena account: connected (%1$s). Your private trace is stored in HopMap/solo/.</string>
     <string name="status_tip_account_off">☁️ Murena account: not connected. Sign in to record your trace (Settings menu).</string>
     <string name="status_tip_group_on">👥 Group: “%1$s” — your latest position is shared with its members.</string>
-    <string name="status_tip_group_off">👥 Group: none. Only your private (solo) trace is active; join or create a group to share.</string>
+    <string name="status_tip_group_off">👥 Your position is not shared with a group: only your private trace is active. Create or join a group, or turn on sharing in its card, on the groups screen.</string>
 
     <!-- Startup settings check (daemon mode) -->
     <string name="onboarding_title">Recommended settings</string>
@@ -848,56 +730,6 @@
     <string name="size_bytes">%1$d B</string>
     <string name="size_kb">%1$d kB</string>
     <string name="size_mb">%1$.1f MB</string>
-    <string name="animal_frog">Frog</string>
-    <string name="animal_toad">Toad</string>
-    <string name="animal_tadpole">Tadpole</string>
-    <string name="animal_tree_frog">Tree frog</string>
-    <string name="animal_red_frog">Red frog</string>
-    <string name="animal_teal_toad">Teal toad</string>
-    <string name="animal_pink_tadpole">Pink tadpole</string>
-    <string name="animal_slate_tree_frog">Slate tree frog</string>
-    <string name="account_password_received">App password received for « %1$s ». Verifying…</string>
-    <string name="account_signin_cancelled">Sign-in cancelled or not approved.</string>
-    <string name="account_signed_in_as">Signed in as « %1$s ».</string>
-    <string name="account_not_signed_in">Not signed in.</string>
-    <string name="account_requesting">Requesting sign-in to %1$s…</string>
-    <string name="account_approve_window">Approve the sign-in in the secure window…</string>
-    <string name="account_signin_error">Sign-in error: %1$s</string>
-    <string name="account_creating">Creating account on %1$s…</string>
-    <string name="account_signed_in_to">Signed in to %1$s as « %2$s ».</string>
-    <string name="account_signin_ok">Sign-in successful</string>
-    <string name="account_invalid_session">Invalid session: %1$s</string>
-    <string name="login_authorized">Sign-in authorized for «%1$s»</string>
-    <string name="login_no_approval">No approval received within 3 minutes. If Murena shows «Access forbidden — state token does not match», cancel and restart: the WebView starts from a fresh session.</string>
-    <string name="error_prefix">Error: %1$s</string>
-    <string name="server_url_empty">Empty server URL</string>
-    <string name="server_url_invalid">Invalid URL: %1$s</string>
-    <string name="server_url_https">HTTPS mandatory: credentials never transit in cleartext.</string>
-    <string name="no_invite_link">No invite link for this group (recreate the group).</string>
-    <string name="sign_in_first">Sign in first (Account menu)</string>
-    <string name="mls_unavailable">MLS engine unavailable: %1$s</string>
-    <string name="group_needs_account">Group creation requires a Murena account.</string>
-    <string name="join_checking">Checking admin approval…</string>
-    <string name="group_joined_named">Group « %1$s » joined</string>
-    <string name="join_still_waiting">Still waiting for admin approval.</string>
-    <string name="group_gone_revoked">The group no longer exists (deleted by its admin). Join request revoked.</string>
-    <string name="group_gone">The group no longer exists (deleted by its admin).</string>
-    <string name="group_create_needs_account">Creating a group requires a Murena account (you become its admin). Sign in via the Account menu (person icon, top bar).</string>
-    <string name="group_name_missing">Give the group a name</string>
-    <string name="invite_link_invalid">Invalid invite link (expected: hopmap://join#…)</string>
-    <string name="already_member">You are already a member of this group (%1$s).</string>
-    <string name="join_via_link">Joining via the invitation link…</string>
-    <string name="join_waiting_admin">Waiting for admin approval</string>
-    <string name="join_error">Join error: %1$s</string>
-    <string name="role_admin">administrator</string>
-    <string name="role_member">member</string>
-    <string name="group_not_shared_yet">This group has not been shared with your Murena account yet — ask the admin to add your e-mail to the group.</string>
-    <string name="access_rejected">Access rejected — sign in again with your Murena account.</string>
-    <string name="group_folder_unreachable">Group folder unreachable (HTTP %1$d)</string>
-    <string name="invite_link_old">This invitation link is incomplete or from an older version: ask the group admin for a new one.</string>
-    <string name="join_no_welcome">KeyPackage published, but no Welcome received after %1$d s. Ask the admin to open the app («Process join requests» button).</string>
-    <string name="group_fallback_name">Group %1$s</string>
-    <string name="no_murena_account_share">No Murena account «%1$s» on this server — the member must have an account there, and you must enter exactly their Murena login.</string>
     <string name="pair_old_method">This desktop app uses an old pairing method: update it</string>
     <string name="pair_not_code">Not a HopMap pairing code</string>
     <string name="pair_bad_id">Invalid pairing code (id)</string>
@@ -950,20 +782,17 @@
         <item quantity="one">%1$d day was sent with an older analysis. It gets new labels and your desktop copy (about %2$d KB) is uploaded once, at the next upload. Nothing is sent without this tap.</item>
         <item quantity="other">%1$d days were sent with an older analysis. They get new labels and your desktop copy (about %2$d KB) is uploaded once, at the next upload. Nothing is sent without this tap.</item>
     </plurals>
-    <plurals name="invites_delivered">
-        <item quantity="one">%1$d invitation delivered: it appears in HopMap when the member opens it.</item>
-        <item quantity="other">%1$d invitations delivered: they appear in HopMap when the members open it.</item>
-    </plurals>
-    <plurals name="invites_failed">
-        <item quantity="one">%1$d invitation could not be delivered — add that member again from the group admin page.</item>
-        <item quantity="other">%1$d invitations could not be delivered — add those members again from the group admin page.</item>
-    </plurals>
-    <plurals name="join_requests_done">
-        <item quantity="one">%1$d join request processed.</item>
-        <item quantity="other">%1$d join requests processed.</item>
-    </plurals>
-    <plurals name="verify_key_changed_banner">
-        <item quantity="one">Warning: the security key of %1$d member changed. Verify the group again.</item>
-        <item quantity="other">Warning: the security key of %1$d members changed. Verify the group again.</item>
-    </plurals>
+
+    <!-- Account and groups: the screens are pond-kit's; a sentence with the same name replaces its own. -->
+    <string name="pond_groups">Account and groups</string>
+    <string name="pond_sign_in_why">HopMap also works without an account. A Murena account adds:\n• Backup: your trace is copied, encrypted, to your own Murena storage, so it survives a lost or reset phone\n• Desktop app: pair the HopMap desktop app once (menu › Associated device, by QR code) to see your latest position and your trace on your computer, for example to find a lost phone\n• Share with others: create a group and share your latest position in near real time with its members (MLS end-to-end encryption)</string>
+    <string name="pond_sign_out_text">Recording stops, this phone leaves its groups and forgets your Murena account. Your local trace, your day summaries and the parking mark stay on this phone; use “Delete all my trace” in Settings to erase them.</string>
+    <string name="pond_invited">Invitation sent. They accept it in %1$s, under Account and groups.</string>
+    <string name="pond_invited_own">This is your own account. On your other phone, open %1$s, then Account and groups, and accept the invitation.</string>
+    <string name="group_show_on_map">Show this group on the map</string>
+    <string name="group_on_map">Shown on the map</string>
+    <string name="old_groups_title">Groups must be created again</string>
+    <string name="old_groups_text">This version uses new, simpler groups. The groups of the earlier version no longer work and were removed from this phone: one member creates the group again and invites the others, and everyone needs this version of HopMap.\n\nYour account, your trace, your settings and your associated device are kept. The encrypted folders of the old groups stay in the HopMap folder of their creator’s Murena files, where they can be deleted.</string>
+    <string name="old_link_title">Invitation of an earlier version</string>
+    <string name="old_link_text">Invitation links are no longer used. Ask for a new invitation: it appears by itself on the groups screen, once you are signed in to your Murena account.</string>
 </resources>

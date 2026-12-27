@@ -1,38 +1,42 @@
 # WebDAV backend — Murena Workspace (Nextcloud)
 
-Storage and flow details for the MVP (ADR 14). Everything goes over HTTPS; contents are
-MLS-encrypted on the client (zero-knowledge). Group folders are shared only to the declared
-members' Murena accounts (OCS user share, shareType=0) — joining requires a Murena account,
-and the server binds each writer to that account.
+Everything goes over HTTPS; contents are encrypted on the phone (zero-knowledge). The Murena account and the
+groups are handled by the library [`pond-kit`](https://github.com/vipemee/pond-kit), shared with FrogTick:
+this page gives what HopMap stores and how the groups work, the code of `Groups.kt` in the library is the
+reference. The private trace (`HopMap/solo/`) is HopMap's own.
 
 ## 1. Endpoints
 
 | Role | Endpoint | Auth |
 |---|---|---|
-| Creator/admin (Murena account) | `{server}/remote.php/dav/files/{login}/` (or `/remote.php/webdav/`) | Basic Auth `login` + **app password** (Login Flow v2) |
-| Members (public link) | `{server}/public.php/webdav/` (variant: `/public.php/dav/files/{token}/` — to be verified on the instance) | Basic Auth: **link token** as username, link password if set |
-| Creating the public share | `POST {server}/ocs/v2.php/apps/files_sharing/api/v1/shares` (header `OCS-APIRequest: true`) | Basic Auth Murena account |
+| Files of the account, and folders others shared with it | `{server}/remote.php/dav/files/{login}/` (HopMap's own trace client also tries `/remote.php/webdav/`) | Basic Auth `login` + **app password** (Login Flow v2) |
+| Shares and account lookup | `{server}/ocs/v2.php/apps/files_sharing/api/v1/shares`, `.../sharees` (header `OCS-APIRequest: true`) | same |
 
-- Creating the public link: `shareType=3`, `permissions=15` (read 1 + update 2 + create 4
-  + delete 8), `path=/HopMap/<groupId>`, `password` optional but recommended.
-- WebDAV: `PROPFIND` (Depth:0/1), `MKCOL`, `PUT`, `GET`, `DELETE`. OkHttp on the Android side
-  (HttpURLConnection refuses arbitrary methods). TLS = system authorities, no custom CA.
+- Every member needs a Murena account. There is no public link and no invitation link.
+- WebDAV: `PROPFIND` (Depth:0/1), `MKCOL`, `PUT`, `GET`, `DELETE`, with OkHttp. TLS = system authorities.
+- An app password opens the whole account, so the app limits itself, before any network call: only `HopMap/`,
+  and the exact folders of the groups it joined (`Confinement` in the library, `WebDavClient.isAllowedDavPath`
+  for the trace).
 
-## 2. Group folder layout
+## 2. Group folder
 
-Created by the admin at the root of the Murena account: `HopMap/<groupId>/`, shared publicly.
+Created by the group's creator in their own files, `HopMap/<groupId>/`; each member's account sees it as a
+received folder.
 
 ```
 HopMap/<groupId>/
-├── config.bin                    encrypted config (MLS app-message): group name, retentionDays, members
-├── keypackages/<memberId>.bin    member's MLS KeyPackage (public by design), for invitations
-├── mls/<timestamp>-<rand>.bin    relayed opaque MLS messages: Welcome / Commit / Proposal (encrypted)
-├── pos/<memberId>.bin            member's current position (encrypted MLS message, rewritten on each publish)
-└── (no hist/ in the shared folder — ADR 15 revised: only the latest position is shared;
-     each member's full trace is in their private HopMap/solo/)
+├── config.bin               name of the group and its members (encrypted for the group)
+├── keypackages/             requests to join (MLS KeyPackage), checked against the secret of the invitation
+├── mls/<time>-<rand>-c.bin  MLS commits, applied in the order of their names; -w.bin: the welcomes
+├── pos/<memberId>.bin       last position of a member (one MLS message, rewritten at each send)
+└── watch/<memberId>.bin     request for fast updates (WATCH-REQUEST.md)
 ```
 
-- `<groupId>` and `<memberId>`: random identifiers (128 bits, hex) — file names reveal nothing.
+- `HopMap/invites/<groupId>.txt` invites the creator's own other phones, which need no share.
+- `<groupId>` and `<memberId>`: random (128 bits, hex): names reveal nothing.
+- Any member can write any file of the folder. A position or a request counts only when the MLS sender is the
+  member the file is named after. Positions are padded (size buckets, a setting).
+- Never the trace: only the latest position is shared (ADR 15).
 
 ## 2bis. Private solo folder and sealed trace (ADR 16)
 
@@ -53,73 +57,47 @@ of the Murena password against this blob if the server is compromised (see ARCHI
 
 ## 3. Flows
 
-### Create a group (admin, Murena account)
+### Sign in
+Login Flow v2 in the app's window, or in the browser: the password of the account is never seen by HopMap, which
+receives an app password (encrypted on the phone, revoked on the server at sign-out).
 
-1. Login Flow v2 → app password (stored encrypted, Keystore).
-2. `MKCOL HopMap/<groupId>/` (+ subfolders). **No public link is created**: the folder stays
-   private to the admin until members are added.
-3. Creates the MLS group locally, writes `config.bin` (encrypted).
-4. Generates the invitation link `hopmap://join#group=<groupId> (short form; server omitted = the member's own Murena server)` — it carries **no
-   credential** (the group key never goes through the server or the link: MLS joining happens
-   via KeyPackage/Welcome relayed encrypted in the folder).
+### Create a group and invite
+1. The creator names the group: folder, MLS group and `config.bin` are created.
+2. They type the account or the e-mail address of someone on the same server. Only an exact match is accepted.
+   The folder is shared with that account (OCS user share); the note of the share carries the invitation.
+3. The other person opens HopMap > Account and groups: the invitation is there, with the account it comes
+   from (given by the server). Accepting it writes a signed request to join.
+4. The creator's phone checks the request and admits them by itself, at its next round.
 
-### Add a member (admin, by e-mail)
+### Send a position
+Off until the user agrees: asked once for each group, then a switch on the group's card. While recording is on,
+the position of the slot (or of the opened map) is encrypted for the group and written to `pos/<memberId>.bin`.
+Someone who has just been admitted, or who has just agreed to share, does not wait for the next slot. Stopping
+the recording, switching sharing off, leaving the group or signing out deletes the file; if the network prevents
+it, it is tried again at the next rounds.
 
-1. The admin enters the member's Murena e-mail (stored locally only as a sha256 hash).
-2. OCS `POST .../shares` with `shareType=0`, `shareWith=<Murena login>`, `permissions=15`: a **user
-   share** of `HopMap/<groupId>/` to that account. From then on the SERVER restricts the
-   folder to that account — this is what binds a joiner to the declared e-mail.
-3. The app opens the mail composer pre-filled with the `hopmap://join#...` link (a
-   server-generated link would be an https:// web link and would not open the app, so the
-   invitation e-mail is sent from the admin's own mail account on the device).
+### Read
+A round of the groups (invitations accepted, members, keys, then the positions of the group shown on the map)
+goes with each upload slot and with each refresh of the open map. It has no timer of its own: while recording is
+off, it happens only when HopMap is open. The tag of each file (ETag) says what is new. An MLS message can be
+decrypted once: the position read is kept, encrypted, on the phone.
 
-### Join (member, Murena account required)
+### Exclude or leave
+The creator excludes a member: MLS removal (new keys), share revoked, their files deleted. A member who leaves
+deletes their own files. When the creator deletes the group, its folder is deleted.
 
-1. The member opens the `hopmap://join#group=<groupId> (short form; server omitted = the member's own Murena server)` link from the invitation e-mail
-   on their phone: the app shows an accept/decline dialog — nothing is sent before Accept.
-2. On Accept, the app lists the shares received by the member's own account
-   (OCS `GET .../shares?shared_with_me=true`), locates the mounted group folder, and connects
-   with the member's OWN app-password — the server guarantees the writer is the owner of the
-   shared-to account.
-3. Publishes its MLS KeyPackage as `keypackages/<sha256(member email)>.bin`; the hash lets the
-   admin verify the joiner against the declared e-mail (unmatched KeyPackages are never
-   approved).
-4. The admin's app ("Process join requests") emits an MLS Welcome → `mls/...bin`; the member
-   reads it and joins the group (current epoch). Until then the request stays pending and is
-   retried automatically on each background sync.
+## 4. Groups of 0.1.0-beta42 and earlier
 
-### Send a location
+They used another format (invitation links, other names and messages) and are neither read nor converted. At the first
+start after the update, HopMap forgets them, says so once, and deletes on the server only this phone's own
+`pos/<memberId>.bin` in each of them (with retry). The folders stay in `HopMap/` of their creator's files until the
+creator deletes them. A folder shared with an old invitation has another note: it is not offered.
 
-1. `LocationManager` (no Play Services) → GeoJSON RFC 7946.
-2. MLS encryption (current epoch) → blob.
-3. `PUT pos/<memberId>.bin` + update of `hist/<date>/<memberId>.bin`.
+## 5. Points of attention
 
-### Receive (polling, no push in the MVP)
-
-1. `PROPFIND Depth:1` on the folder (and subfolders) → list + ETags + dates.
-2. `GET` only new/modified files.
-3. MLS decryption on the client, map display (MapLibre).
-4. Frequency: 30–60 s in the foreground; AlarmManager alarm setAndAllowWhileIdle in the background
-   (~15 min minimum under Doze); local geofencing for zone alerts without polling.
-
-### Exclude a member (admin)
-
-1. Removal Commit MLS (new epoch: the excluded member can no longer decrypt).
-2. `DELETE` of the member's files (`pos/`, `hist/`, `keypackages/`).
-3. Revoke the member's OCS **user share** (`DELETE .../shares/<id>`) so the server refuses any
-   further WebDAV access from that account — folder access and decryption are both revoked.
-
-### Retention (cooperative, no server)
-
-At each sync, each client `DELETE`s the `hist/YYYY-MM-DD/` folders older than `retentionDays`
-(read from `config.bin`). GPX export on the client.
-
-## 4. Points of attention (reused from ShareMyLoc)
-
-- Editable public links are sometimes disabled by instance admins; verify on murena.io.
 - Instance quotas/throughput (Murena free tier): monitor the folder size.
-- A link holder can write/delete: encryption protects reading; link password recommended;
-  revocation via MLS epoch + admin DELETE.
-- CORS: Nextcloud does not allow cross-origin WebDAV calls from a browser → the V2 "find my
-  phone" web app requires the dedicated server mode (or a user-configured CORS proxy).
-- Always HTTPS: `normalizeServerUrl` enforces https, cleartext blocked on the Android side.
+- A member can delete or overwrite files of the group folder: encryption protects reading and authorship, not
+  availability.
+- CORS: Nextcloud does not allow cross-origin WebDAV calls from a browser.
+- Not checked yet against every Nextcloud set-up: the group client uses the login name in
+  `remote.php/dav/files/<login>`; a server where it differs from the user id would refuse the groups.

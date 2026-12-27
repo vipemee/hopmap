@@ -12,27 +12,11 @@ import java.util.concurrent.locks.ReentrantLock
  * the daemon alarm (SyncReceiver) and a manual refresh run on different IO threads and
  * would otherwise race on pos/ (out-of-order last-writer-wins PUTs) and on hist/
  * (lost updates on the read-modify-write append). The lock is reentrant so nested calls
- * on the same thread (e.g. PositionOutbox.flush → publishPosition) don't deadlock.
+ * on the same thread (e.g. PositionOutbox.flushBatched → publishSlot) don't deadlock.
  */
 object PublishSerializer {
     val lock = ReentrantLock()
 }
-
-/**
- * Conflict-tolerant history append: GET the day's blob array, append, PUT it back.
- * On a write conflict (another writer got there first: 412 or 409) the array is re-read and the
- * append retried, up to [maxAttempts] (user setting). Any other failure is NOT retried at once (B1-4):
- * a deterministic failure goes through the backoff of the caller, a network failure waits for the next slot.
- * The caller must hold [PublishSerializer.lock] so same-process writers cannot interleave.
- */
-internal fun appendHistPoint(
-    dav: WebDavClient,
-    histUrl: String,
-    creds: DavCredentials,
-    blobB64: String,
-    tag: String,
-    maxAttempts: Int,
-) = appendHistPoints(dav, histUrl, creds, listOf(blobB64), tag, maxAttempts)
 
 /** B1-2: what a repair of a damaged day file needs from the caller (the phone is the source of truth). */
 internal class DayRepair(

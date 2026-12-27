@@ -40,6 +40,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Invitation links of the versions before pond-kit: a message points to the groups screen. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="hopmap" android:host="join" />
+            </intent-filter>
         </activity>
         <!-- D3: Days list and day timeline (computed on the phone from the filtered trace, no permission). -->
         <!-- U1: the Journal, second screen of the bottom bar; Days and Stats open above it. -->
@@ -64,36 +71,11 @@
             android:name=".ui.DayActivity"
             android:exported="false"
             android:parentActivityName=".ui.DaysActivity" />
-        <!-- Account screen: Murena sign-in (Login Flow v2). -->
-        <activity
-            android:name=".ui.AccountActivity"
-            android:exported="false" />
-        <!-- Group screen: group creation/join. -->
-        <activity
-            android:name=".ui.HomeActivity"
-            android:exported="true"
-            android:launchMode="singleTask">
-            <!-- Invitation link hopmap://join#... (opened from a browser / QR code). -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="hopmap" android:host="join" />
-            </intent-filter>
-        </activity>
-        <!-- Group administration page: opened after selecting an administered group. -->
-        <activity
-            android:name=".ui.GroupAdminActivity"
-            android:exported="false"
-            android:parentActivityName=".ui.HomeActivity" />
         <!-- OF-D1: the interactive guided tour. -->
         <activity
             android:name=".ui.TourActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
-        <activity
-            android:name=".auth.LoginFlowActivity"
-            android:exported="false" />
         <activity
             android:name=".ui.SettingsActivity"
             android:exported="false"
@@ -120,7 +102,7 @@
             android:foregroundServiceType="location" />
 
         <!-- On boot: reschedules the sync alarm (the foreground service is resumed
-             by HomeActivity the next time the app opens; Android 12+ forbids starting
+             by MapActivity the next time the app opens; Android 12+ forbids starting
              a foreground service from BOOT_COMPLETED). -->
         <receiver
             android:name=".location.BootReceiver"

@@ -2,9 +2,9 @@ package io.github.vipemee.hopmap.sync
 
 import android.content.Context
 import io.github.vipemee.hopmap.auth.SecureStore
+import io.github.vipemee.hopmap.group.GroupSync
 import io.github.vipemee.hopmap.location.MovementState
 import io.github.vipemee.hopmap.location.PositionPolicy
-import io.github.vipemee.hopmap.mls.MlsEngines
 import io.github.vipemee.hopmap.util.LogFile
 import io.github.vipemee.hopmap.webdav.DavCredentials
 import io.github.vipemee.hopmap.webdav.WebDavClient
@@ -29,9 +29,8 @@ object UploadPacer {
 
     fun enabled(context: Context): Boolean = SecureStore.loadFixedUploadEnabled(context)
 
-    /** Nothing to upload to (no account, no group): no slot wake-up is needed. */
-    fun hasUploadTarget(context: Context): Boolean =
-        SecureStore.loadAccount(context) != null || SecureStore.loadGroupSession(context) != null
+    /** Nothing to upload to (no account, so no group either): no slot wake-up is needed. */
+    fun hasUploadTarget(context: Context): Boolean = SecureStore.loadAccount(context) != null
 
     private fun params(context: Context) = UploadSchedule.Params(
         baseMs = SecureStore.loadFixedUploadIntervalMs(context),
@@ -46,7 +45,7 @@ object UploadPacer {
         val state = MovementState.fromLabel(SecureStore.loadMovementClass(context))
         return UploadSchedule.effectiveIntervalMs(
             params(context),
-            hasGroup = SecureStore.loadGroupSession(context) != null,
+            hasGroup = GroupSync.sharing(context).isNotEmpty(),
             vehicle = state == MovementState.VEHICLE,
             stillSinceMs = SecureStore.loadStillSinceMs(context),
             nowMs = nowMs,
@@ -103,28 +102,23 @@ object UploadPacer {
             // F6 hook: the conditional watch-request check (If-None-Match) rides here. Nothing yet.
             WatchCheck.run(context)
             StatusPublisher.publishSolo(context) // F10: only when changed or the promise runs out
-            val session = SecureStore.loadGroupSession(context)
             val account = SecureStore.loadAccount(context)
             val current = SecureStore.loadOwnLastPosition(context)
             var uploaded = false
             val doPurge = purgeDue(context, now)
-            if (session != null) {
-                try {
-                    MlsEngines.await(SecureStore.loadEngineInitTimeoutMs(context))
-                    val sync = GroupSync.forSession(WebDavClient(), MlsEngines.forGroup(session.groupId), session, account) // A0-5
-                    if (current != null) { sync.publishSlot(context, current); uploaded = true }
-                    sync.syncPositions(context)
-                    if (doPurge) sync.purgeRetention()
-                } catch (e: Exception) {
-                    LogFile.log(TAG, "group slot error: ${LogFile.brief(e)}")
-                    NetBackoff.noteFailure(context, e, now)
+            // The groups: members, keys and positions, then this phone's own. A failure there does not stop the rest.
+            if (account != null) {
+                val failure = GroupSync.roundAndPublish(context, current, always = true)
+                if (failure != null) {
+                    LogFile.log(TAG, "group slot error: ${LogFile.brief(failure)}")
+                    if (failure is Exception) NetBackoff.noteFailure(context, failure, now)
                 }
             }
             // CR-B3: a "Delete all my trace" whose server part failed is retried first, whatever else is due.
             if (account != null && ServerWipe.decode(SecureStore.loadServerWipePending(context)).isNotEmpty()) {
                 try {
                     val dav = WebDavClient()
-                    val base = dav.findAccountBase(account.server, DavCredentials.Account(account.loginName, account.appPassword))
+                    val base = dav.findAccountBase(account.server, DavCredentials.Account(account.login, account.appPassword))
                     SoloSync.prepare(context, dav, account, base, SecureStore.getOrCreateMemberId(context)).finishPendingWipe(context)
                 } catch (e: Exception) {
                     if (UploadFailure.isCancellation(e)) throw e
@@ -144,9 +138,8 @@ object UploadPacer {
                     if (!UploadSchedule.needsUpload(work)) {
                         LogFile.log(TAG, "slot: nothing new, no upload")
                     } else {
-                        MlsEngines.await(SecureStore.loadEngineInitTimeoutMs(context))
                         val dav = WebDavClient()
-                        val base = dav.findAccountBase(account.server, DavCredentials.Account(account.loginName, account.appPassword))
+                        val base = dav.findAccountBase(account.server, DavCredentials.Account(account.login, account.appPassword))
                         val solo = SoloSync.prepare(context, dav, account, base, SecureStore.getOrCreateMemberId(context))
                         val batch = SecureStore.pendingPositionBatch(context, SecureStore.loadFixedUploadBatchMax(context))
                         // B1-4: after a deterministic failure the history waits for its backoff (5, 10, 20, 60 min);

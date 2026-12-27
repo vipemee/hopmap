@@ -2,15 +2,10 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
-        android:id="@+id/action_login"
-        android:icon="@drawable/ic_person"
-        android:title="@string/menu_account"
-        app:showAsAction="always" />
-    <item
-        android:id="@+id/action_manage_group"
+        android:id="@+id/action_groups"
         android:icon="@drawable/ic_group"
-        android:title="@string/menu_group"
-        app:showAsAction="ifRoom" />
+        android:title="@string/pond_groups"
+        app:showAsAction="always" />
     <item
         android:id="@+id/action_warnings"
         android:title="@string/menu_warnings"

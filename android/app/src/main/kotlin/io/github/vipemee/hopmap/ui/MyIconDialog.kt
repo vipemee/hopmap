@@ -8,6 +8,8 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import io.github.vipemee.hopmap.R
 import io.github.vipemee.hopmap.auth.SecureStore
+import io.github.vipemee.hopmap.group.GroupSync
+import io.github.vipemee.pond.ui.AnimalStyles
 
 /**
  * U7-2: "My icon". The eight looks drawn exactly as on the map (same bitmaps), name, a word (not only a colour) for the current one,
@@ -17,7 +19,7 @@ object MyIconDialog {
     fun show(activity: Activity, onChanged: () -> Unit) {
         val density = activity.resources.displayMetrics.density
         val pad = (16 * density).toInt()
-        val gid = SecureStore.loadGroupSession(activity)?.groupId ?: ""
+        val gid = GroupSync.active(activity)?.id ?: ""
         val table = if (gid.isEmpty()) emptyMap() else SecureStore.loadMemberStyles(activity, gid)
         val taken = StyleAssignment.takenByOthers(table)
         val current = SecureStore.loadOwnStyle(activity)
