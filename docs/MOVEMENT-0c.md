@@ -18,6 +18,11 @@ MV2: slow readings (speed, count, window) and the shortened downgrade delay.
 
 A ride is labelled `vehicle` until two good GPS readings under 0.5 m/s are seen about 2 minutes apart (before: 5 minutes after the first slow reading, and not at all while fused fixes without speed kept arriving, up to the 15 minute hold). Phases that end a ride at the first non-vehicle point will end it earlier.
 
+## Steps end the vehicle state (VE1 to VE3)
+
+- Two consecutive checks with walking steps and a walking GPS speed from a good fix change `vehicle` to `walking` at once. Unknown steps change nothing. Once walking steps were seen, a pause no longer restarts the 5 minute downgrade delay; without steps (red light, jam) that delay works as before.
+- The points stored between the first steps and that change keep `movement` = `vehicle` (raw evidence, never rewritten). The phone keeps the times of each such walk (stored value `vehicle_walks`, times only, deleted with the trace) and applies them when it computes the days, the parking and the `activity` labels. No contract change: a reader uses `activity` and the day summaries, as before.
+
 ## Parking and gap flags (MV3)
 
 - `gap_reason` values `timer_late`, `service_overdue` and `alarm_late` are not written on the first point of a cycle that ran late when the continuous GNSS stored fixes less than 120 s apart in between (36 such false flags in the owner's day). The contract is unchanged: the property stays optional and a reader that sees one still treats it as a gap.

@@ -22,7 +22,7 @@ object ParkingRecorder {
             val p = SecureStore.loadParkingParams(context)
             val store = SecureStore.parkingStore(context)
             val rows = store.loadTraceRowsBetween(TraceStore.KIND_FILTERED, nowMs - p.lookbackMin * 60_000L, nowMs + 60_000L)
-            val fixes = rows.mapNotNull { FixParser.parse(it) }.sortedBy { it.t }
+            val fixes = VehicleWalks.apply(rows.mapNotNull { FixParser.parse(it) }.sortedBy { it.t }, SecureStore.loadVehicleWalks(context))
             val rec = ParkingRule.find(fixes, p)
             if (rec == null) { LogFile.log(TAG, "no parking from ${fixes.size} points"); return false }
             if (rec.at <= SecureStore.loadParkingLastAt(context)) return true // already recorded (or forgotten): nothing more to look for

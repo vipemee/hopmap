@@ -2,6 +2,18 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## Not released yet (0.1.0-beta44-dev1)
+
+### Fixes
+- After a drive, walking away from the car ends "vehicle" at the second check that counts steps at a walking speed, usually within 40 seconds to 2 minutes. It could take 7 minutes or more before.
+- A short pause while walking away no longer restarts the 5 minute wait.
+- In the journal, the walk starts at the first steps: its distance, time and steps are no longer counted in the car trip.
+- The parked car is no longer placed further along your walk when you walk away quickly.
+
+### Good to know
+- This needs the step counter (Settings: Count my steps). Without it, "vehicle" ends as before.
+- Days already recorded are not changed. The values are in the advanced settings.
+
 ## 0.1.0-beta44 (vs 0.1.0-beta43), pre-release
 
 ### Fixes

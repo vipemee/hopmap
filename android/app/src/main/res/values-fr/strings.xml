@@ -135,6 +135,13 @@
     <string name="set_mv_slow_implied">Une seule mesure GPS lente rétrograde après le délai court quand la vitesse entre bonnes positions est inférieure à (m/s)</string>
     <string name="set_mv_slow_implied_span">...mesurée sur au moins (s)</string>
     <string name="set_mv_one_slow_downgrade">...le délai court de rétrogradation (s ; 0 = il faut deux mesures lentes)</string>
+    <string name="set_mv_steps_exit">Pas par seconde qui signifient que vous avez quitté le véhicule et marchez (0 = désactivé)</string>
+    <string name="set_mv_steps_exit_fixes">...ce nombre de contrôles de suite, chacun avec une vitesse de marche d’une bonne position GPS</string>
+    <string name="set_mv_steps_exit_min">...et au moins ce nombre de pas en tout</string>
+    <string name="set_mv_steps_exit_mps">...à une vitesse GPS inférieure à celle-ci (m/s ; aussi la marche la plus rapide pour retrouver la voiture garée)</string>
+    <string name="set_mv_steps_exit_max">...plus de pas par seconde que cela sont ignorés (pas livrés en retard)</string>
+    <string name="set_mv_steps_exit_gap">...un nombre de pas qui couvre plus de temps que cela est ignoré (s)</string>
+    <string name="set_mv_park_walk_steps">Parking : ce nombre de pas sur une position à vitesse de marche signifie que la voiture était déjà garée (0 = désactivé)</string>
     <string name="set_mv_disp_dt">Un déplacement vu par une source quelconque compte quand les deux positions sont espacées d’au moins (s ; 0 = désactivé)</string>
     <string name="set_mv_disp_factor">...et que le déplacement vaut au moins ce multiple de la somme des deux précisions</string>
     <string name="set_mv_disp_mps">...et que sa vitesse moyenne demande une vérification véhicule à (m/s)</string>

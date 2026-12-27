@@ -14,6 +14,19 @@ How findings were verified:
 
 ---
 
+# Vehicle ends at the first steps (owner's trace of 2026-12-27, branch vehicle-exit-steps)
+
+After the car stopped, the state stayed "vehicle" for almost 7 minutes of walking: steps were not used to leave the state, and a short pause restarted the 5 minute timer. The walk was then counted in the car trip. No contract change: the stored `movement` of a point stays raw evidence and no stored or uploaded point is rewritten.
+
+- [x] VE1. (0.1.0-beta44-dev1; unit tests, not seen on a phone) Two consecutive checks with walking steps and a walking GPS speed from a good GPS fix end "vehicle" (steps per real second between two step readings; unknown steps change nothing). Settings in Advanced.
+- [x] VE2. (0.1.0-beta44-dev1; unit tests, not seen on a phone) While in "vehicle", a pause in a walk no longer restarts the downgrade timer. Without walking steps (red light, jam) the timer works as before; the fast exits keep their own start.
+- [x] VE3. (0.1.0-beta44-dev1; unit tests, not seen on a phone) The start of the walk is dated back to the first steps: kept on the phone as a small list of times, applied when the days, the parking and the activity labels are computed.
+- [x] VE4. (0.1.0-beta44-dev1; unit tests, not seen on a phone) Parking: the car's place is no longer moved by a brisk walk still labelled "vehicle".
+- [x] VE5. (0.1.0-beta44-dev1; unit tests, not seen on a phone) Unit tests (synthetic), local replay of the owner's backup.
+- [ ] VE6. Owner tests on the next published beta (checklist.md section 0, ve1 to ve5).
+
+---
+
 # Signing out keeps the groups (owner's phone test of beta43, 2026-12-27, branch keep-groups)
 
 Signing out and in again lost the groups for good. Signing out now pauses them; only leaving or deleting gives one up.

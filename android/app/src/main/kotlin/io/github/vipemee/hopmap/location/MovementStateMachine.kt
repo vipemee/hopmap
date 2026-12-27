@@ -11,6 +11,8 @@ package io.github.vipemee.hopmap.location
  * - DOWNGRADE (vehicle→walking→stopped) is SLOW: the lower candidate must hold for
  *   [downgradeAfterMs] (user setting), so a red light or a 30 s crawl in a jam does not
  *   reclassify the device.
+ * - VE1, the exception: walking STEPS with a walking GPS speed end "vehicle" at once (nobody walks 30 steps in a car at
+ *   a red light). The first steps are remembered ([VehicleWalk]), so the walk can be dated from them.
  *
  * Evidence per evaluation: last GPS speed + accelerometer "moving" flag. A speed older than
  * [speedMaxAgeMs] (user setting) is ignored (network fixes carry no speed: the last speed must
@@ -101,6 +103,18 @@ class VehicleGate(
     val zeroDispMaxMps: Float = 2.5f,
     /** OF-A3: at least this many steps per second AND a displacement beyond the two accuracies mean walking, even when the GPS speed reads 0; 0 = off. */
     val walkStepsPerS: Float = 0.5f,
+    /** VE1: from this many steps per second a reading of the step counter is a walk; 0 = off (steps never end a vehicle state, nor date the walk). */
+    val stepsExitPerS: Float = 1f,
+    /** VE1: this many such readings in a row, each with a walking GPS speed from a good fix, end the vehicle state... */
+    val stepsExitFixes: Int = 2,
+    /** VE1: ...once they counted this many steps together... */
+    val stepsExitMinSteps: Int = 30,
+    /** VE1: ...with every GPS speed below this (m/s): a passenger who walks in a moving train is not out of it. */
+    val stepsExitMaxMps: Float = 2.5f,
+    /** VE1: more steps per second than this are a batch delivered late, not a walk of this moment. */
+    val stepsExitMaxPerS: Float = 4f,
+    /** VE1: a step reading that covers more time than this says nothing about now, and two readings further apart are not in a row (ms). */
+    val stepsExitMaxGapMs: Long = 300_000L,
 )
 
 /** B2-1: what the last [MovementStateMachine.evaluate] looked at (no coordinates), for the log and the event detail. */
@@ -109,13 +123,21 @@ class MovementDecision(
     val impliedMps: Float?, val impliedPairs: Int, val impliedSpanMs: Long, val gapMps: Float?,
     val holdAgeS: Long?, val hits: Int, val steps: Long?, val candidate: String, val moving: Boolean, val probation: String = "",
     val disp: String = "",
+    /** VE1: seconds since the first steps after the ride (null = no walk seen), and the walking readings in a row. */
+    val walkAgeS: Long? = null, val stepHits: Int = 0,
 ) {
     fun describe(): String {
         fun f(v: Float?) = if (v == null) "-" else String.format(java.util.Locale.US, "%.1f", v)
         return "gps_speed=${f(speedMps)}@${speedProvider ?: "-"}/${speedAccM?.let { Math.round(it) } ?: "-"}m(${speedUsed}) implied=${f(impliedMps)}(${impliedPairs}p,${impliedSpanMs / 1000}s) " +
-            "gap=${f(gapMps)} hold_age=${holdAgeS?.let { "${it}s" } ?: "-"} hits=$hits cand=$candidate steps=${steps ?: "-"} moving=$moving${if (probation.isEmpty()) "" else " probation=$probation"}${if (disp.isEmpty()) "" else " $disp"}"
+            "gap=${f(gapMps)} hold_age=${holdAgeS?.let { "${it}s" } ?: "-"} hits=$hits cand=$candidate steps=${steps ?: "-"} moving=$moving${if (probation.isEmpty()) "" else " probation=$probation"}${if (disp.isEmpty()) "" else " $disp"}${if (walkAgeS == null) "" else " walk_age=${walkAgeS}s step_hits=$stepHits"}"
     }
 }
+
+/**
+ * VE3: a walk that began while the state still said "vehicle": the first steps, the last ones, and the moment the state left "vehicle"
+ * (epoch ms). Between the last two the person stood still.
+ */
+data class VehicleWalk(val fromMs: Long, val walkToMs: Long, val endMs: Long)
 
 class MovementStateMachine(
     var state: MovementState = MovementState.WALKING,
@@ -138,8 +160,70 @@ class MovementStateMachine(
     /** F5: since when only [VehicleGate.lowSatMax] satellites or fewer were used (0 = not). */
     var lowSatSinceMs: Long = 0L,
 ) {
+    /** VE2: since when the state is VEHICLE without vehicle evidence; unlike [candidateSinceMs] a pause in a walk does not restart it (0 = not). */
+    var offVehicleSinceMs: Long = 0L
+
+    /** VE3: the first and the last walking steps since the last vehicle evidence (0 = none). */
+    var walkSinceMs: Long = 0L
+    var walkLastMs: Long = 0L
+
+    /** VE1: walking readings in a row, their steps, and the time of the last one. */
+    var stepHits: Int = 0
+    var stepHitSteps: Long = 0L
+    var lastStepHitAtMs: Long = 0L
+
+    /** VE3: the reading just before a walk, when it holds its first few steps: count, time covered, time of the reading (0 = none). */
+    var partialSteps: Long = 0L
+    var partialDtMs: Long = 0L
+    var partialAtMs: Long = 0L
+
+    /** VE3: set when this cycle left VEHICLE although a walk had begun before: when it began, how long it lasted. */
+    var vehicleWalk: VehicleWalk? = null
+        private set
+
+    private fun resetStepHits() { stepHits = 0; stepHitSteps = 0L; lastStepHitAtMs = 0L }
+
+    /** A vehicle again: the steps before it say nothing about the end of this ride. */
+    private fun forgetWalk() { walkSinceMs = 0L; walkLastMs = 0L; partialAtMs = 0L; resetStepHits() }
+
+    private fun noteVehicleWalk(nowMs: Long) {
+        if (walkSinceMs <= 0L) return
+        vehicleWalk = VehicleWalk(walkSinceMs, if (state == MovementState.WALKING) nowMs else walkLastMs, nowMs)
+    }
+
+    /** VE1/VE3: one reading of the step counter while nothing says "vehicle". [walkMps] = the GPS speed of a good fix taken during these steps, else null. */
+    private fun trackSteps(g: VehicleGate, steps: Long?, dtMs: Long, walkMps: Float?, walkingSpeedMps: Float, nowMs: Long) {
+        if (steps == null || dtMs <= 0L) return // unknown: no conclusion either way
+        val rate = steps * 1000f / dtMs
+        if (rate < g.stepsExitPerS || rate > g.stepsExitMaxPerS || dtMs > g.stepsExitMaxGapMs) {
+            resetStepHits()
+            partialAtMs = 0L
+            if (steps > 0L && rate < g.stepsExitPerS && dtMs <= g.stepsExitMaxGapMs && walkMps != null) { partialSteps = steps; partialDtMs = dtMs; partialAtMs = nowMs }
+            return
+        }
+        if (walkMps != null && walkMps >= g.stepsExitMaxMps) { partialAtMs = 0L; resetStepHits(); return }
+        if (walkMps == null || walkMps < walkingSpeedMps) {
+            // Steps, but no good GPS speed, or one that reads 0 as a walker's often does for one fix: neither for nor against.
+            partialAtMs = 0L
+            if (walkSinceMs > 0L) walkLastMs = nowMs
+            return
+        }
+        if (stepHits > 0 && nowMs - lastStepHitAtMs > g.stepsExitMaxGapMs) resetStepHits()
+        if (walkSinceMs <= 0L) {
+            // The reading just before may hold the first steps: they are the end of its time, at the pace of this one.
+            val from = if (partialAtMs > 0L && nowMs - dtMs <= partialAtMs) partialAtMs - minOf(partialDtMs, (partialSteps * 1000f / rate).toLong()) else nowMs - dtMs
+            walkSinceMs = maxOf(from, lastVehicleSpeedAtMs)
+        }
+        partialAtMs = 0L
+        walkLastMs = nowMs
+        stepHits++
+        stepHitSteps += steps
+        lastStepHitAtMs = nowMs
+    }
+
     /** MV8: the phone lies still and no good GPS fix arrives ([StillStop]): leave the vehicle state at once, clear the hold and the pending evidence. */
     fun forceStopped(nowMs: Long) {
+        val wasVehicle = state == MovementState.VEHICLE
         state = MovementState.STOPPED
         candidate = null
         candidateSinceMs = 0L
@@ -150,6 +234,9 @@ class MovementStateMachine(
         fastHits = 0
         lowSatSinceMs = 0L
         lastEvalAtMs = nowMs
+        offVehicleSinceMs = 0L
+        if (wasVehicle) noteVehicleWalk(nowMs)
+        forgetWalk()
     }
 
     /** B2-1: set by every [evaluate]. */
@@ -204,7 +291,10 @@ class MovementStateMachine(
         probation: Boolean = false,
         /** F5: satellites used by the GNSS chip at the time of this cycle's fix wait (null = not measured: a borrowed or continuous fix). */
         satsUsed: Int? = null,
+        /** VE1: the real time covered by [stepsDelta] (between two reads of the counter, not between two cycles); 0 = unknown, the steps then never end a vehicle state. */
+        stepsDtMs: Long = 0L,
     ): MovementState {
+        if (!probation) vehicleWalk = null
         probationWanted = false
         displacementSeen = false
         lastEvalAtMs = nowMs
@@ -288,6 +378,7 @@ class MovementStateMachine(
                 impliedMps = impliedSpeedMps, impliedPairs = impliedPairs, impliedSpanMs = impliedSpanMs, gapMps = gapSpeedMps,
                 holdAgeS = if (lastVehicleSpeedAtMs > 0L) (nowMs - lastVehicleSpeedAtMs) / 1000 else null,
                 hits = vehicleHits, steps = stepsDelta, candidate = c, moving = moving, probation = probationNote, disp = dispNote,
+                walkAgeS = if (walkSinceMs > 0L) (nowMs - walkSinceMs) / 1000 else null, stepHits = stepHits,
             )
         }
         if (speed != null && speed >= vThr) lastVehicleSpeedAtMs = nowMs
@@ -299,14 +390,41 @@ class MovementStateMachine(
                 state = MovementState.VEHICLE
                 candidate = null
                 candidateSinceMs = 0L
+                offVehicleSinceMs = 0L
+                forgetWalk()
                 note("gap_speed", null)
                 return state
             }
         }
         // F11: speed between successive good fixes. Trusted only with enough pairs.
         val implied = if (impliedSpeedMps != null && impliedPairs >= impliedMinPairs) impliedSpeedMps else null
-        val impliedVehicleOk = implied != null && implied >= vehicleSpeedMps && (gate == null || gate.impliedMinSpanMs <= 0L || impliedSpanMs >= gate.impliedMinSpanMs)
+        // VE1: a window that began before the first steps still holds the end of the ride: it says nothing about now.
+        val impliedStale = walkSinceMs > 0L && nowMs - impliedSpanMs < walkSinceMs
+        val impliedVehicleOk = implied != null && implied >= vehicleSpeedMps && !impliedStale && (gate == null || gate.impliedMinSpanMs <= 0L || impliedSpanMs >= gate.impliedMinSpanMs)
         if (speed == null && impliedVehicleOk) lastVehicleSpeedAtMs = nowMs
+        // VE1: walking steps with a walking GPS speed, twice in a row, end the vehicle state at once.
+        if (gate != null && gate.stepsExitPerS > 0f) {
+            val goodGps = speedProvider == "gps" && speedAccM != null && speedAccM > 0f && speedAccM <= gate.maxAccM
+            // One fast reading that is not confirmed yet already breaks the run of walking readings.
+            val vehicleEvidence = (speed != null && speed >= vThr) || (goodGps && rawFresh != null && rawFresh >= vThr) ||
+                (speed == null && impliedVehicleOk) || (gapSpeedMps != null && gapSpeedMps >= vehicleSpeedMps)
+            if (vehicleEvidence) forgetWalk()
+            else trackSteps(gate, stepsDelta, stepsDtMs, if (goodGps && speedAgeMs <= stepsDtMs) rawFresh else null, walkingSpeedMps, nowMs)
+            if (state == MovementState.VEHICLE && stepHits >= gate.stepsExitFixes && stepHitSteps >= gate.stepsExitMinSteps) {
+                state = MovementState.WALKING
+                candidate = null
+                candidateSinceMs = 0L
+                offVehicleSinceMs = 0L
+                // The ride is over: neither its hold nor its hits may bring the state back at the next fix without a speed.
+                lastVehicleSpeedAtMs = 0L
+                vehicleHits = 0
+                fastHits = 0
+                slowHits = 0
+                noteVehicleWalk(nowMs)
+                note("walking(steps)", null)
+                return state
+            }
+        } else forgetWalk()
         // B2-3: the hold is for GPS loss, not for evidence that contradicts it. Walking-level speed between good fixes for
         // holdOverrideMs ends the hold at once.
         if (gate != null && gate.holdOverrideMs > 0L) {
@@ -389,9 +507,13 @@ class MovementStateMachine(
             if (vehicleHeld && gate != null && gate.freezePending && candidate != null) return state
             candidate = null
             candidateSinceMs = 0L
+            offVehicleSinceMs = 0L
             return state
         }
         if (candidate != cand) {
+            // VE2: a pause in a walk (walking, stopped, walking) is not a new start. Only once walking steps were seen: a jam
+            // that crawls and stops without steps keeps restarting the timer, as before.
+            if (state != MovementState.VEHICLE || candidate == null || offVehicleSinceMs <= 0L || walkSinceMs <= 0L) offVehicleSinceMs = nowMs
             candidate = cand
             candidateSinceMs = nowMs
         }
@@ -420,10 +542,18 @@ class MovementStateMachine(
         if (oneSlowDown) down = minOf(down, gate!!.oneSlowDowngradeMs)
         if (satEnded && gate != null && gate.fastDowngradeMs > 0L) down = minOf(down, gate.fastDowngradeMs)
         val required = if (cand.ordinal > state.ordinal) upgradeConfirmMs else down
-        if (nowMs - candidateSinceMs >= required) {
-            state = cand
+        val due = nowMs - candidateSinceMs >= required
+        // VE2: the normal delay also runs from the end of the vehicle evidence; the fast delays above only from the candidate itself.
+        val walkDue = state == MovementState.VEHICLE && walkSinceMs > 0L && offVehicleSinceMs > 0L && nowMs - offVehicleSinceMs >= downgradeAfterMs
+        if (due || walkDue) {
+            val wasVehicle = state == MovementState.VEHICLE
+            // A walker who stands still at the very moment the delay ends is still on a walk.
+            state = if (!due && cand == MovementState.STOPPED && nowMs - walkLastMs <= upgradeConfirmMs) MovementState.WALKING else cand
             candidate = null
             candidateSinceMs = 0L
+            offVehicleSinceMs = 0L
+            if (wasVehicle) noteVehicleWalk(nowMs)
+            if (state == MovementState.VEHICLE) forgetWalk()
         }
         return state
     }

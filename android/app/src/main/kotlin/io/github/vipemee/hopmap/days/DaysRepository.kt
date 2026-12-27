@@ -153,7 +153,7 @@ object DaysRepository {
         val rawStill = ArrayList<Fix>()
         for (r in rawRows) if (r.contains("\"rejected\"")) FixParser.parse(r)?.let { if (it.t in from..to) rawStill.add(it) }
         rawStill.sortBy { it.t }
-        val allFixes = StillEvidence.merge(fixes, rawStill, p.stayRadiusM)
+        val allFixes = StillEvidence.merge(VehicleWalks.apply(fixes, SecureStore.loadVehicleWalks(context)), rawStill, p.stayRadiusM)
         val places = PlaceTable(store.loadPlaces().map { sp -> placeOf(sp) }, p.stayRadiusM)
         val steps = HashMap<String, Long>()
         for ((d, n) in store.loadSteps()) if (n > 0) steps[LocalDate.ofEpochDay(d).toString()] = n

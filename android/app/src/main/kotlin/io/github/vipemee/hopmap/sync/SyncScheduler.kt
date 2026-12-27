@@ -235,7 +235,8 @@ class SyncReceiver : BroadcastReceiver() {
                 SecureStore.saveMovementState(context, SecureStore.loadLastMoving(context), loc.speed)
             }
             // Hardware step counter (free non-wakeup read): delta since the last cycle.
-            val stepsDelta = io.github.vipemee.hopmap.location.StepCounter.sampleDelta(context)
+            val stepSample = io.github.vipemee.hopmap.location.StepCounter.sample(context)
+            val stepsDelta = stepSample.delta
             // Feed the shared movement state machine (same rule as the foreground loop):
             // fast upgrade on sustained higher speed, slow downgrade (traffic jam).
             val machine = SecureStore.restoreMovementMachine(context)
@@ -269,6 +270,7 @@ class SyncReceiver : BroadcastReceiver() {
                 gate = SecureStore.loadVehicleGate(context),
                 satsUsed = io.github.vipemee.hopmap.location.LocationProvider.satsUsedRecent(),
                 displacementM = dispD?.distM, displacementAccSumM = dispD?.accSumM, displacementDtMs = dispD?.dtMs ?: 0L,
+                stepsDtMs = stepSample.dtMs,
             )
             // AT1: during the after-trip watch the daemon also takes the ONE extra fix a probation asks for (as the foreground
             // loop does), so a ride seen by one check is confirmed now and not at a later check.
@@ -281,7 +283,8 @@ class SyncReceiver : BroadcastReceiver() {
                         val g2 = io.github.vipemee.hopmap.location.LocationProvider.buildGeoJson(loc2)
                         val d2 = io.github.vipemee.hopmap.location.MovementEvidence.displacement(context, g2)
                         val ev2 = io.github.vipemee.hopmap.location.MovementEvidence.observe(context, g2)
-                        val steps2 = io.github.vipemee.hopmap.location.StepCounter.sampleDelta(context)
+                        val stepSample2 = io.github.vipemee.hopmap.location.StepCounter.sample(context)
+                        val steps2 = stepSample2.delta
                         machine.evaluate(
                             moving = SecureStore.loadLastMoving(context),
                             speedMps = if (loc2.hasSpeed()) loc2.speed else null,
@@ -304,6 +307,7 @@ class SyncReceiver : BroadcastReceiver() {
                             displacementM = d2?.distM, displacementAccSumM = d2?.accSumM, displacementDtMs = d2?.dtMs ?: 0L,
                             probation = true,
                             satsUsed = io.github.vipemee.hopmap.location.LocationProvider.satsUsedRecent(),
+                            stepsDtMs = stepSample2.dtMs,
                         )
                         LogFile.log(TAG, "daemon probation: result ${machine.lastDecision?.describe()}")
                     }
@@ -319,6 +323,7 @@ class SyncReceiver : BroadcastReceiver() {
                 LogFile.log(TAG, "daemon: still phone, no good GPS fix: vehicle -> stopped")
                 machine.forceStopped(System.currentTimeMillis())
             }
+            if (prevState == io.github.vipemee.hopmap.location.MovementState.VEHICLE) machine.vehicleWalk?.let { SecureStore.addVehicleWalk(context, it, retention) } // VE3
             SecureStore.saveMovementAux(context, machine)
             SecureStore.saveMovementClass(context, machine.state.label, machine.candidate?.label, machine.candidateSinceMs)
             SecureStore.saveLastVehicleSpeedAtMs(context, machine.lastVehicleSpeedAtMs)

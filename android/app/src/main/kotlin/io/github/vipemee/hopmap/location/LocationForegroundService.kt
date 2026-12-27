@@ -217,7 +217,8 @@ class LocationForegroundService : Service() {
                 SecureStore.saveLastCheck(this, System.currentTimeMillis(), io.github.vipemee.hopmap.sync.CheckSource.classify(true, loc.provider, if (loc.hasAccuracy()) loc.accuracy else null, SecureStore.loadGoodAccuracyM(this))) // ST2: a real check, and what it got
                 // Hardware step counter (free non-wakeup read at each cycle): delta since the
                 // last cycle, used as walking evidence when no fresh GPS speed exists.
-                val stepsDelta = StepCounter.sampleDelta(this)
+                val stepSample = StepCounter.sample(this)
+                val stepsDelta = stepSample.delta
                 // Persist the raw movement inputs so the daemon (app closed) uses the same
                 // interval rule as this foreground loop.
                 SecureStore.saveMovementState(this, detector?.moving ?: true, lastSpeed)
@@ -243,9 +244,10 @@ class LocationForegroundService : Service() {
                 val gateNow = SecureStore.loadVehicleGate(this)
                 val disp = if (noFixNow) null else MovementEvidence.displacement(this, locGeo) // MV1: before observe/check advance anything
                 if (!noFixNow) evidence = MovementEvidence.observe(this, locGeo)
-                fun evalFix(l: android.location.Location, steps: Long?, ev: io.github.vipemee.hopmap.location.ImpliedSpeed.Evidence, d: MovementEvidence.Displacement?, probation: Boolean, since: Long) {
+                fun evalFix(l: android.location.Location, stepRead: StepCounter.Sample, ev: io.github.vipemee.hopmap.location.ImpliedSpeed.Evidence, d: MovementEvidence.Displacement?, probation: Boolean, since: Long) {
                     // MV2: the cycle's own fix may be a fused one without a speed: prefer the latest continuous GPS fix that has one.
                     val l0 = l
+                    val steps = stepRead.delta
                     val alt = if (!(l0.provider == "gps" && l0.hasSpeed())) ContinuousGnss.latestGpsSpeed(SecureStore.loadSpeedMaxAgeMs(this)) else null
                     val l = alt ?: l0
                     val spd = if (l.hasSpeed()) l.speed else null
@@ -273,9 +275,10 @@ class LocationForegroundService : Service() {
                         displacementM = d?.distM, displacementAccSumM = d?.accSumM, displacementDtMs = d?.dtMs ?: 0L,
                         probation = probation,
                         satsUsed = LocationProvider.satsUsedRecent(),
+                        stepsDtMs = stepRead.dtMs,
                     )
                 }
-                if (!noFixNow) evalFix(loc, stepsDelta, evidence, disp, false, prevCycleTs.takeIf { it > 0L } ?: (System.currentTimeMillis() - 60_000L))
+                if (!noFixNow) evalFix(loc, stepSample, evidence, disp, false, prevCycleTs.takeIf { it > 0L } ?: (System.currentTimeMillis() - 60_000L))
                 // MV1: ONE credible vehicle reading asks for ONE extra fix a few seconds later; it upgrades at once if it agrees.
                 if (machine.probationWanted) {
                     try {
@@ -289,7 +292,7 @@ class LocationForegroundService : Service() {
                             val g2 = LocationProvider.buildGeoJson(loc2)
                             val d2 = MovementEvidence.displacement(this, g2)
                             val ev2 = MovementEvidence.observe(this, g2)
-                            val steps2 = StepCounter.sampleDelta(this)
+                            val steps2 = StepCounter.sample(this)
                             val t2 = System.currentTimeMillis()
                             evalFix(loc2, steps2, ev2, d2, true, t2 - gateNow.probationDelayMs)
                             LogFile.log(TAG, "probation (${machine.lastDecision?.probation ?: "-"}): extra fix ${(loc2.time - loc.time) / 1000} s later, result ${machine.lastDecision?.describe()}")
@@ -317,6 +320,8 @@ class LocationForegroundService : Service() {
                     LogFile.log(TAG, "still phone, no good GPS fix: vehicle -> stopped (no movement for the still delay)")
                     machine.forceStopped(System.currentTimeMillis())
                 }
+                val vehicleWalk = if (prevState == MovementState.VEHICLE) machine.vehicleWalk else null // VE3: before the parking and the days look at the trace
+                if (vehicleWalk != null) SecureStore.addVehicleWalk(this, vehicleWalk, retention)
                 SecureStore.saveMovementAux(this, machine)
                 SecureStore.saveMovementClass(this, machine.state.label, machine.candidate?.label, machine.candidateSinceMs)
                 SecureStore.saveLastVehicleSpeedAtMs(this, machine.lastVehicleSpeedAtMs)
@@ -344,13 +349,14 @@ class LocationForegroundService : Service() {
                     }
                 }
                 for (f in drainedFixes) {
-                    val g = LocationProvider.stampGeoJson(LocationProvider.buildGeoJson(f), SecureStore.loadLastIntervalMs(this), movement = MovementState.VEHICLE.label)
+                    val fixState = if (vehicleWalk != null) io.github.vipemee.hopmap.days.VehicleWalks.stateAt(vehicleWalk, f.time) else MovementState.VEHICLE // VE3
+                    val g = LocationProvider.stampGeoJson(LocationProvider.buildGeoJson(f), SecureStore.loadLastIntervalMs(this), movement = fixState.label)
                     // F2: same acceptance rule as every other point (raw keeps it either way).
                     val v = PositionGate.check(this, g, MovementState.VEHICLE.label)
                     SecureStore.saveOwnTracePointRaw(this, PositionGate.markRaw(g, v), retention)
                     if (v.accepted && f.accuracy < SecureStore.loadGoodAccuracyM(this)) {
                         // F4-3: thinned in vehicle state; only final points reach the trace and the upload queue.
-                        for (t in io.github.vipemee.hopmap.trace.TraceRecorder.offer(this, g, vehicle = true)) {
+                        for (t in io.github.vipemee.hopmap.trace.TraceRecorder.offer(this, g, vehicle = fixState == MovementState.VEHICLE)) {
                             SecureStore.saveOwnTracePoint(this, t, retention)
                             if (io.github.vipemee.hopmap.sync.UploadPacer.enabled(this)) io.github.vipemee.hopmap.sync.UploadPacer.defer(this, t)
                         }

@@ -58,16 +58,23 @@ object StepCounter {
      * [StepSensor] running (the recording service) the newest counter value comes from a flush; without it (app closed: the alarm daemon,
      * the Map alone) the old one-shot read is the fallback.
      */
-    fun sampleDelta(context: Context, waitMs: Long = 2_000L): Long? {
+    fun sampleDelta(context: Context, waitMs: Long = 2_000L): Long? = sample(context, waitMs).delta
+
+    /** VE1: a delta and the real time it covers (ms, 0 = unknown): another reader (the Map's refresh) may have read the counter since the last cycle. */
+    class Sample(val delta: Long?, val dtMs: Long)
+
+    /** See [sampleDelta]. */
+    fun sample(context: Context, waitMs: Long = 2_000L): Sample {
+        val none = Sample(null, 0L)
         if (!allowed(context)) {
             // Switched off or no permission: no read at all. Forget the baseline so that steps walked before a later "allow"
             // (or while the permission was withdrawn) are never added to a day.
             if (SecureStore.loadLastStepCount(context) >= 0) SecureStore.saveLastStepCount(context, -1L)
-            return null
+            return none
         }
         if (LocationForegroundService.running && !StepSensor.active) StepSensor.start(context, MvSettings.ms(context, MvSettings.STEP_BATCH_S))
         val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        val sensor = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER, false) ?: return null
+        val sensor = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER, false) ?: return none
         val now = System.currentTimeMillis()
         var current = -1L
         var src = "oneshot"
@@ -104,7 +111,7 @@ object StepCounter {
         }
         if (current < 0) {
             logDiag(now, "$src(no event)", -1L, null, first, null, null, null, false, flushed)
-            return null
+            return none
         }
         val last = SecureStore.loadLastStepCount(context)
         val lastMs = SecureStore.loadLastStepMs(context)
@@ -121,7 +128,7 @@ object StepCounter {
         val aliveAfter = aliveBefore || anySteps
         val delta = StepEvidence.known(raw, aliveAfter)
         logDiag(now, src, current, eventAge, first, if (last >= 0 && lastMs > 0) now - lastMs else null, raw, delta, aliveAfter, flushed, aliveBefore)
-        return delta
+        return Sample(delta, if (lastMs > 0L) (now - lastMs).coerceAtLeast(0L) else 0L)
     }
 
     private fun logDiag(now: Long, src: String, counter: Long, eventAge: Long?, first: Long?, baselineAge: Long?, raw: Long?, delta: Long?, alive: Boolean, flushed: Boolean?, aliveBefore: Boolean = alive) {

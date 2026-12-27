@@ -73,6 +73,9 @@ class ParkingParams(
     val denseGapS: Long = 600,
     /** MV3: a "stopped" point at least this long after the rest time (s) also ends the drive, without a walk; 0 = only a walk does. */
     val stoppedConfirmS: Long = 180,
+    /** VE4: a point still labelled "vehicle" that counted this many steps, at a speed up to [footMaxKmh], belongs to the walk after the parking; 0 = off. */
+    val walkSteps: Long = 15,
+    val footMaxKmh: Double = 9.0,
 )
 
 object ParkingRule {
@@ -89,6 +92,7 @@ object ParkingRule {
      *    median speed while moving at least [ParkingParams.minMedianKmh] (B2-4: a walk labelled "vehicle" is no drive).
      * 3. The car came to REST at the first point of the trailing stretch of the run whose speeds between points are
      *    all below [ParkingParams.restKmh] (labels lag: "vehicle" is still stored for minutes after the stop).
+     *    VE4: a faster stretch at foot speed is walked back over too, when points with steps prove the walk.
      *    A stop in traffic is a stop that the drive resumes from: then the run goes on and L is later.
      * 4. Walking must follow within [ParkingParams.walkWithinS] of the rest time; otherwise it was a stop, not a
      *    parking.
@@ -128,10 +132,29 @@ object ParkingRule {
         var dist = 0.0
         for (k in start + 1..l) dist += Geo.distanceM(fixes[k - 1].lat, fixes[k - 1].lon, fixes[k].lat, fixes[k].lon)
         if ((fixes[l].t - fixes[start].t) / 1000 < p.minDriveS || dist < p.minDriveM) return null
+        // Rest point.
+        fun kmhInto(k: Int): Double {
+            val dt = (fixes[k].t - fixes[k - 1].t) / 1000.0
+            return if (dt > 0) Geo.distanceM(fixes[k - 1].lat, fixes[k - 1].lon, fixes[k].lat, fixes[k].lon) / dt * 3.6 else 0.0
+        }
+        fun walkBack(from: Int): Int { var r = from; while (r > start && kmhInto(r) < p.restKmh) r--; return r }
+        var rest = walkBack(l)
+        // VE4: the points of a thinned ride rarely carry steps. A stretch at foot speed counts as the walk only as far back as a point
+        // with steps; without any (a jam, steps unknown) the rest point stays where it was.
+        if (p.walkSteps > 0) {
+            var q = rest
+            while (q > start) {
+                val v = kmhInto(q)
+                val st = fixes[q].steps
+                if (v >= p.footMaxKmh || (v >= p.restKmh && st != null && st < p.walkSteps)) break
+                q--
+                if (st != null && st >= p.walkSteps) rest = walkBack(q)
+            }
+        }
         // B2-4: the drive moved at vehicle level, not at a walking pace behind a wrong label.
         if (p.minMedianKmh > 0.0) {
             val moving = ArrayList<Double>()
-            for (k in start + 1..l) {
+            for (k in start + 1..rest) { // not the walk after it
                 val dt = (fixes[k].t - fixes[k - 1].t) / 1000.0
                 if (dt <= 0) continue
                 val kmh = Geo.distanceM(fixes[k - 1].lat, fixes[k - 1].lon, fixes[k].lat, fixes[k].lon) / dt * 3.6
@@ -139,14 +162,6 @@ object ParkingRule {
             }
             moving.sort()
             if (moving.isEmpty() || moving[moving.size / 2] < p.minMedianKmh) return null
-        }
-        // Rest point.
-        var rest = l
-        while (rest > start) {
-            val dt = (fixes[rest].t - fixes[rest - 1].t) / 1000.0
-            val kmh = if (dt > 0) Geo.distanceM(fixes[rest - 1].lat, fixes[rest - 1].lon, fixes[rest].lat, fixes[rest].lon) / dt * 3.6 else 0.0
-            if (kmh >= p.restKmh) break
-            rest--
         }
         // MV3: the end of the drive is the first walking point after L, or the first stopped point that has lasted [stoppedConfirmS] since the rest.
         var end = -1

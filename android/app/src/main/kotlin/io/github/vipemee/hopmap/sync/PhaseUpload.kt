@@ -35,7 +35,7 @@ object PhaseUpload {
 
     private class Parsed(val fixes: List<Fix>, val features: List<JSONObject>)
 
-    private fun parse(features: JSONArray): Parsed {
+    private fun parse(context: Context, features: JSONArray): Parsed {
         val fixes = ArrayList<Fix>()
         val feats = ArrayList<JSONObject>()
         for (i in 0 until features.length()) {
@@ -43,7 +43,7 @@ object PhaseUpload {
             val fix = FixParser.parse(f.toString()) ?: continue
             fixes += fix; feats += f
         }
-        return Parsed(fixes, feats)
+        return Parsed(io.github.vipemee.hopmap.days.VehicleWalks.apply(fixes, SecureStore.loadVehicleWalks(context)), feats) // VE3: the same walk as the days
     }
 
     fun parkingTripStarts(context: Context): Set<Long> = try {
@@ -77,7 +77,7 @@ object PhaseUpload {
     /** The whole trace of a BASE: stamps [filtered] in place; null when labelling is off or there is nothing to label. */
     fun stampBase(context: Context, filtered: JSONArray): Meta? {
         if (!SecureStore.loadPhasesUploadEnabled(context)) return null
-        val parsed = parse(filtered)
+        val parsed = parse(context, filtered)
         if (parsed.fixes.isEmpty()) return Meta(0L, tzOffsetMin())
         val fresh = PhaseLabeler.label(parsed.fixes, SecureStore.loadDayParams(context), parkingTripStarts(context), userModes(context), removedStays = removedStays(context))
         val relabel = SecureStore.loadPhasesRelabelRequested(context)
@@ -98,7 +98,7 @@ object PhaseUpload {
      */
     fun stampDelta(context: Context, ctx: JSONArray, delta: JSONArray): Meta? {
         if (!SecureStore.loadPhasesUploadEnabled(context)) return null
-        val parsed = parse(ctx)
+        val parsed = parse(context, ctx)
         if (parsed.fixes.isEmpty()) return Meta(0L, tzOffsetMin())
         val r = PhaseLabeler.label(parsed.fixes, SecureStore.loadDayParams(context), parkingTripStarts(context), userModes(context), cursorOf(context), removedStays(context))
         val byTs = HashMap<String, Label>()

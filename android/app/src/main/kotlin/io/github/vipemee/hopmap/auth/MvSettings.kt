@@ -136,6 +136,16 @@ object MvSettings {
     // OF-A6: two positions closer in time than this are one
     val NEAR_DUP_S = S("near_duplicate_s", 2f, R.string.set_near_duplicate)
 
+    // VE1: walking steps end the vehicle state
+    val STEPS_EXIT_PER_S = S("mv_steps_exit_per_s", 1f, R.string.set_mv_steps_exit)
+    val STEPS_EXIT_FIXES = S("mv_steps_exit_fixes", 2f, R.string.set_mv_steps_exit_fixes)
+    val STEPS_EXIT_MIN = S("mv_steps_exit_min_steps", 30f, R.string.set_mv_steps_exit_min)
+    val STEPS_EXIT_MAX_MPS = S("mv_steps_exit_max_mps", 2.5f, R.string.set_mv_steps_exit_mps)
+    val STEPS_EXIT_MAX_PER_S = S("mv_steps_exit_max_per_s", 4f, R.string.set_mv_steps_exit_max)
+    val STEPS_EXIT_GAP_S = S("mv_steps_exit_gap_s", 300f, R.string.set_mv_steps_exit_gap)
+    // VE4: steps on a point still labelled vehicle: the car was already parked
+    val PARK_WALK_STEPS = S("mv_parking_walk_steps", 15f, R.string.set_mv_park_walk_steps)
+
     // AT1: after a trip, keep checking for a while
     val AFTER_TRIP_MIN = S("after_trip_min", 20f, R.string.set_after_trip_min)
     val AFTER_TRIP_S = S("after_trip_interval_s", 90f, R.string.set_after_trip_interval)
@@ -158,6 +168,7 @@ object MvSettings {
         TRACE_GAP_S, TRACE_GAP_SAME_M, TRACE_GAP_LONG_H, TRACE_GAP_MPS, TRACE_GAP_MIN_M, TRACE_STAY_R_MIN, TRACE_STAY_R_MAX, TRACE_ARC_VERTICES, TRACE_HOP_MS, TRACE_SIDE_PCT, HIST_READ_ON_OPEN,
         EXPORT_KEEP_S, GASP_BATTERY_OK_PCT, CYCLE_WAKELOCK_S,
         HOLD_SHORT_S, HOLD_FAST_MPS, HOLD_FAST_HITS, LOWSAT_MAX, LOWSAT_S, SLOW_IMPLIED_MPS, SLOW_IMPLIED_SPAN_S, ONE_SLOW_DOWNGRADE_S,
+        STEPS_EXIT_PER_S, STEPS_EXIT_FIXES, STEPS_EXIT_MIN, STEPS_EXIT_MAX_MPS, STEPS_EXIT_MAX_PER_S, STEPS_EXIT_GAP_S, PARK_WALK_STEPS,
     )
 
     fun get(context: Context, s: S): Float = SecureStore.loadAdvFloat(context, s.key, s.def)

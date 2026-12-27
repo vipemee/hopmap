@@ -320,7 +320,9 @@ Written while building D1 to D4 on branch `d1-days`. Anything a viewer reader mu
     lags by minutes behind the stop. Walking must be seen within `parking_walk_within_s` of `at` (default 600 s: the
     state machine itself needs about 5 minutes to leave "vehicle"); otherwise it was a stop, not a parking. The position
     is the first point from the rest point to the end of the drive whose accuracy is at most the good-fix setting
-    (20 m); with no such point nothing is recorded (the owner can mark by hand).
+    (20 m); with no such point nothing is recorded (the owner can mark by hand). VE4: a walk faster than
+    `parking_rest_kmh` that is still labelled "vehicle" does not move the rest point, when its points carry steps
+    (`mv_parking_walk_steps`, 15) at foot speed; without steps the rule is unchanged.
 14. A stop in traffic is a stop after which the drive goes on: no walking follows, so no record. A drive followed by a
     gap (train underground, phone off) gives no record. A train or a bus with continuous GPS that is left on foot
     looks like a car: it is recorded too (D6 will let the owner correct a trip; the record can be forgotten with the

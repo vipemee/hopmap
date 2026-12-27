@@ -146,6 +146,13 @@
     <string name="set_mv_slow_implied">One slow GPS reading downgrades after the short delay when the speed between good fixes is below (m/s)</string>
     <string name="set_mv_slow_implied_span">...measured over at least (s)</string>
     <string name="set_mv_one_slow_downgrade">...the short downgrade delay (s; 0 = needs two slow readings)</string>
+    <string name="set_mv_steps_exit">Steps per second that mean you have left the vehicle and walk (0 = off)</string>
+    <string name="set_mv_steps_exit_fixes">...this many checks in a row, each with a walking speed from a good GPS position</string>
+    <string name="set_mv_steps_exit_min">...and at least this many steps in all</string>
+    <string name="set_mv_steps_exit_mps">...at a GPS speed below this (m/s; also the fastest walk when looking for the parked car)</string>
+    <string name="set_mv_steps_exit_max">...more steps per second than this are ignored (steps delivered late)</string>
+    <string name="set_mv_steps_exit_gap">...a step count that covers more time than this is ignored (s)</string>
+    <string name="set_mv_park_walk_steps">Parking: this many steps on a position at walking speed mean the car was already parked (0 = off)</string>
     <string name="set_mv_disp_dt">A move seen from any provider counts when the two fixes are at least this far apart in time (s; 0 = off)</string>
     <string name="set_mv_disp_factor">...and the displacement is at least this many times the sum of the two accuracies</string>
     <string name="set_mv_disp_mps">...and its average speed asks for a vehicle check at (m/s)</string>

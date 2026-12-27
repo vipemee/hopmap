@@ -1214,6 +1214,8 @@ object SecureStore {
             nearM = MvSettings.get(context, MvSettings.PARK_NEAR_M).toDouble(),
             denseGapS = MvSettings.get(context, MvSettings.PARK_SOFT_GAP).toLong(),
             stoppedConfirmS = MvSettings.get(context, MvSettings.PARK_STOPPED).toLong(),
+            walkSteps = MvSettings.get(context, MvSettings.PARK_WALK_STEPS).toLong(),
+            footMaxKmh = MvSettings.get(context, MvSettings.STEPS_EXIT_MAX_MPS) * 3.6,
         )
     }
     fun saveParkingMinMedianKmh(context: Context, v: Float) = putFloatPref(context, "parking_min_median_kmh", v)
@@ -1576,6 +1578,12 @@ object SecureStore {
         dispMaxAccM = MvSettings.get(context, MvSettings.DISP_MAX_ACC),
         walkStepsPerS = MvSettings.get(context, MvSettings.WALK_STEPS),
         walkProbation = MvSettings.flag(context, MvSettings.WALK_PROBATION),
+        stepsExitPerS = MvSettings.get(context, MvSettings.STEPS_EXIT_PER_S),
+        stepsExitFixes = MvSettings.get(context, MvSettings.STEPS_EXIT_FIXES).toInt().coerceAtLeast(1),
+        stepsExitMinSteps = MvSettings.get(context, MvSettings.STEPS_EXIT_MIN).toInt(),
+        stepsExitMaxMps = MvSettings.get(context, MvSettings.STEPS_EXIT_MAX_MPS),
+        stepsExitMaxPerS = MvSettings.get(context, MvSettings.STEPS_EXIT_MAX_PER_S),
+        stepsExitMaxGapMs = MvSettings.ms(context, MvSettings.STEPS_EXIT_GAP_S),
         zeroDispMinMps = MvSettings.get(context, MvSettings.ZERO_DISP_MIN),
         zeroDispMaxMps = MvSettings.get(context, MvSettings.ZERO_DISP_MAX),
     )
@@ -1592,6 +1600,9 @@ object SecureStore {
         getLongPref(context, "walk_evidence_since", 0L), getLongPref(context, "walk_evidence_at", 0L),
         getLongPref(context, "slow_hits", 0L), getLongPref(context, "slow_last_at", 0L), getLongPref(context, "last_eval_at", 0L),
         getLongPref(context, "fast_hits", 0L), getLongPref(context, "low_sat_since", 0L),
+        getLongPref(context, "off_vehicle_since", 0L), getLongPref(context, "walk_since", 0L), getLongPref(context, "walk_last", 0L),
+        getLongPref(context, "step_hits", 0L), getLongPref(context, "step_hit_steps", 0L), getLongPref(context, "step_hit_at", 0L),
+        getLongPref(context, "step_partial", 0L), getLongPref(context, "step_partial_dt", 0L), getLongPref(context, "step_partial_at", 0L),
     )
     /** The movement state machine as it was left by the last cycle (state, candidate, hold and evidence counters): one place for the service loop and the alarm daemon. */
     fun restoreMovementMachine(context: Context): io.github.vipemee.hopmap.location.MovementStateMachine =
@@ -1604,13 +1615,27 @@ object SecureStore {
             loadMovementAux(context).let { a ->
                 m.vehicleHits = a[0].toInt(); m.lastHitAtMs = a[1]; m.walkEvidenceSinceMs = a[2]; m.walkEvidenceAtMs = a[3]
                 m.slowHits = a[4].toInt(); m.lastSlowAtMs = a[5]; m.lastEvalAtMs = a[6]; m.fastHits = a[7].toInt(); m.lowSatSinceMs = a[8]
+                m.offVehicleSinceMs = a[9]; m.walkSinceMs = a[10]; m.walkLastMs = a[11]
+                m.stepHits = a[12].toInt(); m.stepHitSteps = a[13]; m.lastStepHitAtMs = a[14]
+                m.partialSteps = a[15]; m.partialDtMs = a[16]; m.partialAtMs = a[17]
             }
         }
     fun saveMovementAux(context: Context, m: io.github.vipemee.hopmap.location.MovementStateMachine) {
         try {
             prefs(context).edit().putLong("vehicle_hits", m.vehicleHits.toLong()).putLong("vehicle_last_hit_at", m.lastHitAtMs)
-                .putLong("walk_evidence_since", m.walkEvidenceSinceMs).putLong("walk_evidence_at", m.walkEvidenceAtMs).putLong("slow_hits", m.slowHits.toLong()).putLong("slow_last_at", m.lastSlowAtMs).putLong("last_eval_at", m.lastEvalAtMs).putLong("fast_hits", m.fastHits.toLong()).putLong("low_sat_since", m.lowSatSinceMs).apply()
+                .putLong("walk_evidence_since", m.walkEvidenceSinceMs).putLong("walk_evidence_at", m.walkEvidenceAtMs).putLong("slow_hits", m.slowHits.toLong()).putLong("slow_last_at", m.lastSlowAtMs).putLong("last_eval_at", m.lastEvalAtMs).putLong("fast_hits", m.fastHits.toLong()).putLong("low_sat_since", m.lowSatSinceMs)
+                .putLong("off_vehicle_since", m.offVehicleSinceMs).putLong("walk_since", m.walkSinceMs).putLong("walk_last", m.walkLastMs)
+                .putLong("step_hits", m.stepHits.toLong()).putLong("step_hit_steps", m.stepHitSteps).putLong("step_hit_at", m.lastStepHitAtMs)
+                .putLong("step_partial", m.partialSteps).putLong("step_partial_dt", m.partialDtMs).putLong("step_partial_at", m.partialAtMs).apply()
         } catch (e: Exception) { Log.e(TAG, "movement aux", e) }
+    }
+
+    /** VE3: the walks that began while the state still said "vehicle" (times only), kept as long as the trace ([retentionDays], 0 = no limit). */
+    fun loadVehicleWalks(context: Context): List<io.github.vipemee.hopmap.location.VehicleWalk> =
+        io.github.vipemee.hopmap.days.VehicleWalks.decode(getStringPrefOrNull(context, "vehicle_walks"))
+    fun addVehicleWalk(context: Context, w: io.github.vipemee.hopmap.location.VehicleWalk, retentionDays: Int) {
+        putStringPrefValue(context, "vehicle_walks", io.github.vipemee.hopmap.days.VehicleWalks.encode(io.github.vipemee.hopmap.days.VehicleWalks.add(loadVehicleWalks(context), w, retentionDays)))
+        io.github.vipemee.hopmap.util.LogFile.log("VehicleWalk", "the walk began ${(w.endMs - w.fromMs) / 1000} s before the vehicle state ended")
     }
 
     /** F6/F7: what the last cycle leaves for the next planning: the coarse-retry state (see NextCycle) and a displacement seen while stopped. */
