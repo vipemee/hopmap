@@ -54,9 +54,12 @@ object GroupSync {
     /** The group shown on the map: the one the user chose, else the first one. */
     fun active(context: Context): GroupView? {
         val groups = joined(context)
-        val chosen = SecureStore.loadActiveGroup(context)
+        val chosen = SecureStore.loadActiveGroups(context).firstOrNull { id -> groups.any { it.id == id } }
         return groups.firstOrNull { it.id == chosen } ?: groups.firstOrNull()
     }
+
+    /** False just after a sign-in, until it is known whether the phone kept groups of that account. */
+    fun known(context: Context): Boolean = pond(context)?.ready ?: true
 
     /** The groups this phone sends its position to. */
     fun sharing(context: Context): List<GroupView> = joined(context).filter { SecureStore.isGroupSharingEnabled(context, it.id) }
@@ -197,7 +200,11 @@ object GroupSync {
         for (what in SecureStore.loadPositionsToRemove(context) - refused) {
             try {
                 if ("://" in what) removeAt(what, SecureStore.loadAccount(context) ?: continue)
-                else context.pond.views.firstOrNull { it.id == what }?.let { context.pond.cloud?.delete(GroupPositions.file(it.folder, it.memberId)) }
+                else {
+                    val group = context.pond.views.firstOrNull { it.id == what }
+                    if (group == null && context.pond.keeps(what)) continue // once its account is signed in again
+                    group?.let { context.pond.cloud?.delete(GroupPositions.file(it.folder, it.memberId)) }
+                }
                 SecureStore.setPositionToRemove(context, what, false)
                 LogFile.log(TAG, "own position taken away from a group")
             } catch (e: Exception) {

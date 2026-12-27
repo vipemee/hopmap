@@ -27,6 +27,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import io.github.vipemee.hopmap.R
 import io.github.vipemee.hopmap.auth.SecureStore
 import io.github.vipemee.hopmap.group.GroupPositions
@@ -734,8 +735,12 @@ class MapActivity : AppCompatActivity() {
         uiScope.launch(Dispatchers.IO) {
             SecureStore.forgetOldGroups(this@MapActivity) // normally done by the application already
             val sharing = SecureStore.loadSharingActive(this@MapActivity)
+            // The groups of the account may be coming back: the server is being asked.
+            if (HopMapHost.justSignedIn && !sharing) withTimeoutOrNull(SecureStore.loadMurenaHttpTimeoutMs(this@MapActivity)) {
+                while (!GroupSync.known(this@MapActivity)) delay(100)
+            }
             // A sign-in without a group starts recording the solo trace.
-            val start = HopMapHost.justSignedIn && !sharing && GroupSync.active(this@MapActivity) == null
+            val start = HopMapHost.justSignedIn && !sharing && GroupSync.known(this@MapActivity) && GroupSync.active(this@MapActivity) == null
             HopMapHost.justSignedIn = false
             val oldGroups = SecureStore.hasOldGroupsNotice(this@MapActivity)
             withContext(Dispatchers.Main) {

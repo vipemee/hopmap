@@ -14,7 +14,7 @@ permissions:
   contents: write # needed to create the release on the tag
 
 env:
-  POND_KIT_REF: v0.2.0 # keep in sync with the version in android/app/build.gradle.kts
+  POND_KIT_REF: v0.2.1 # keep in sync with the version in android/app/build.gradle.kts
   GRADLE_VERSION: 8.7 # keep in sync with android/gradle/wrapper/gradle-wrapper.properties (8.7.2 does not exist upstream)
 
 jobs:

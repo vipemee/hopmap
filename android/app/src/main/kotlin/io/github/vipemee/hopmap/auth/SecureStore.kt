@@ -1791,9 +1791,11 @@ object SecureStore {
         if (after != before) check(prefs(context).edit().putStringSet(key, after).commit()) { "$key not stored" }
     }
 
-    /** The group shown on the map. */
-    fun loadActiveGroup(context: Context): String? = try { prefs(context).getString(KEY_ACTIVE_GROUP, null) } catch (e: Exception) { null }
-    fun saveActiveGroup(context: Context, groupId: String) = prefs(context).edit().putString(KEY_ACTIVE_GROUP, groupId).apply()
+    /** The groups chosen for the map, the last one first: with another account the first ones may not be there. */
+    fun loadActiveGroups(context: Context): List<String> =
+        try { prefs(context).getString(KEY_ACTIVE_GROUP, null).orEmpty().split(',').filter { it.isNotEmpty() } } catch (e: Exception) { emptyList() }
+    private fun saveActiveGroups(context: Context, ids: List<String>) = prefs(context).edit().putString(KEY_ACTIVE_GROUP, ids.joinToString(",")).apply()
+    fun saveActiveGroup(context: Context, groupId: String) = saveActiveGroups(context, listOf(groupId) + (loadActiveGroups(context) - groupId))
 
     fun isGroupSharingEnabled(context: Context, groupId: String): Boolean = groupId in loadSet(context, KEY_GROUP_SHARE_CONSENT)
 
@@ -1805,13 +1807,19 @@ object SecureStore {
 
     fun wasSharingAsked(context: Context, groupId: String): Boolean = groupId in loadSet(context, KEY_GROUP_SHARE_ASKED)
 
+    fun forgetSharingAnswer(context: Context, groupId: String) {
+        for (key in listOf(KEY_GROUP_SHARE_CONSENT, KEY_GROUP_SHARE_ASKED)) change(context, key, groupId, false)
+    }
+
     /** Where this phone's position is still to be deleted: ids of groups, or addresses of files in groups of an earlier version. */
     fun loadPositionsToRemove(context: Context): Set<String> = loadSet(context, KEY_POSITIONS_TO_REMOVE)
     fun setPositionToRemove(context: Context, what: String, remove: Boolean) = change(context, KEY_POSITIONS_TO_REMOVE, what, remove)
 
     /** Left, deleted, or excluded from it. */
     fun forgetGroup(context: Context, groupId: String) {
-        for (key in listOf(KEY_GROUP_SHARE_CONSENT, KEY_GROUP_SHARE_ASKED, KEY_POSITIONS_TO_REMOVE)) change(context, key, groupId, false)
+        forgetSharingAnswer(context, groupId)
+        setPositionToRemove(context, groupId, false)
+        saveActiveGroups(context, loadActiveGroups(context) - groupId)
         val p = prefs(context)
         val e = p.edit()
         (io.github.vipemee.hopmap.ui.StyleKeys.purgeKeys(groupId) + "group_joined_at_$groupId").forEach { e.remove(it) }
@@ -1905,8 +1913,9 @@ object SecureStore {
 
     /**
      * The end of a sign-out ([saveAccount] with null): removes what was bound to the Murena account (MLS
-     * state of the private trace, choices about the groups, offline queue, desktop pairing) but KEEPS the
-     * local trace (the primary store, ADR 17), the event log, the id of this phone and the settings.
+     * state of the private trace, offline queue, desktop pairing) but KEEPS the local trace (the primary
+     * store, ADR 17), the event log, the id of this phone and the settings. The groups are only paused
+     * (pond-kit): the choices about them stay, and the positions still to be deleted there.
      */
     fun clearAccountData(context: Context) {
         val p = prefs(context)
@@ -1914,10 +1923,13 @@ object SecureStore {
         runCatching { store(context).clearPending() }
         val e = p.edit()
         for (key in listOf(
-            KEY_SOLO_MLS_STATE, KEY_PENDING_POSITIONS, KEY_ACTIVE_GROUP, KEY_GROUP_SHARE_CONSENT, KEY_GROUP_SHARE_ASKED,
-            KEY_POSITIONS_TO_REMOVE, KEY_VIEWER_PASSPHRASE, KEY_VIEWER_RESEALED_AT, KEY_LAST_PUBLISHED_TS, KEY_SIGN_OUT_PENDING,
+            KEY_SOLO_MLS_STATE, KEY_PENDING_POSITIONS, KEY_VIEWER_PASSPHRASE, KEY_VIEWER_RESEALED_AT, KEY_LAST_PUBLISHED_TS,
+            KEY_SIGN_OUT_PENDING,
         )) e.remove(key)
-        p.all.keys.filter { key -> GROUP_PREFIXES.any { key.startsWith(it) && key.length > it.length } }.forEach { e.remove(it) }
+        // Those with an address are of an earlier version, and need this account's password.
+        e.putStringSet(KEY_POSITIONS_TO_REMOVE, loadPositionsToRemove(context).filter { "://" !in it }.toSet())
+        // The positions sent were deleted: the next one goes out even if it is not newer.
+        p.all.keys.filter { it.startsWith("${KEY_LAST_PUBLISHED_TS}_") }.forEach { e.remove(it) }
         check(e.commit()) { "account data not removed" }
     }
 

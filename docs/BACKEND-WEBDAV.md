@@ -74,7 +74,13 @@ Off until the user agrees: asked once for each group, then a switch on the group
 the position of the slot (or of the opened map) is encrypted for the group and written to `pos/<memberId>.bin`.
 Someone who has just been admitted, or who has just agreed to share, does not wait for the next slot. Stopping
 the recording, switching sharing off, leaving the group or signing out deletes the file; if the network prevents
-it, it is tried again at the next rounds.
+it, it is tried again at the next rounds; after a sign-out, once the same account has signed in again.
+
+### Sign out
+Recording stops, this phone's files are deleted from the groups, the app password is revoked. The groups are
+paused, not left: their keys, the group shown on the map and the answer about sharing stay on the phone and
+return when the same account signs in again (recognised by the server and its user id, not only by the name
+typed). Recording does not start again by itself. To give a group up: leave it, or delete it, before signing out.
 
 ### Read
 A round of the groups (invitations accepted, members, keys, then the positions of the group shown on the map)

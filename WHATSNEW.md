@@ -2,6 +2,19 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## 0.1.0-beta44 (vs 0.1.0-beta43), pre-release
+
+### Fixes
+- Signing out lost your groups for good. They are now paused: sign in again to the same account on this phone and they come back, with their members, the group shown on the map, your choice to share your position, and what changed meanwhile.
+- Signing in to another account neither shows nor touches the groups of the first one.
+- A shared position that could not be deleted at sign-out, for lack of network, is deleted when you sign in again.
+- A server that no longer shows your account's files is no longer taken for a deleted group.
+
+### Good to know
+- Groups already lost by signing out of beta43 cannot be recovered: create them again.
+- Signing out still stops recording, and it does not start again by itself when your groups come back: start it when you want to share.
+- To leave a group for good, leave it (or delete it) before signing out. The keys of your groups stay on the phone, encrypted, while you are signed out.
+
 ## 0.1.0-beta43 (vs 0.1.0-beta42), pre-release
 
 ### Improvements
