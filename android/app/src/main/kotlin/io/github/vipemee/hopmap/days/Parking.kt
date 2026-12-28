@@ -195,7 +195,7 @@ object ParkingRule {
      * detection made from that trip (never a manual mark) are wrong. Returns the `at` of each record to delete.
      */
     fun recordsToDropForCorrection(records: List<ParkingRecord>, tripStart: Long, tripEnd: Long, mode: String?): List<Long> {
-        if (mode == null || mode == "vehicle") return emptyList()
+        if (mode == null || ActivityStyle.canonical(mode) == "vehicle") return emptyList()
         return records.filter { !it.manual && (it.tripStart in tripStart..tripEnd || it.at in tripStart..tripEnd) }.map { it.at }
     }
 

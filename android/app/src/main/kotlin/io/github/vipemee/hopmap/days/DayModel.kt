@@ -64,8 +64,8 @@ class Trip(
     /** D6-5: ids of the stored trips merged into this one (empty for a single trip); phone only, never uploaded. */
     val partIds: List<Long> = emptyList(),
 ) {
-    /** The effective mode (contract section 2): the owner's correction if any, else the guess. */
-    val mode: String get() = modeUser ?: modeGuess
+    /** The effective mode (contract section 2): the owner's correction if any, else the guess. [modeUser] keeps the word that was stored. */
+    val mode: String get() = ActivityStyle.canonical(modeUser ?: modeGuess)
 
     /** True when the trip has a gap: distance and duration are then "at least". */
     val partial: Boolean get() = gaps.isNotEmpty()
@@ -115,7 +115,13 @@ class Trip(
     }
 }
 
-class ModeTotals(val s: Long, val m: Long, val trips: Int, val hist: List<Pair<Int, Long>>)
+class ModeTotals(val s: Long, val m: Long, val trips: Int, val hist: List<Pair<Int, Long>>) {
+    operator fun plus(o: ModeTotals): ModeTotals {
+        val h = HashMap<Int, Long>()
+        Hist.merge(h, hist); Hist.merge(h, o.hist)
+        return ModeTotals(s + o.s, m + o.m, trips + o.trips, Hist.sorted(h))
+    }
+}
 
 class Totals(val movingS: Long, val stillS: Long, val gapS: Long, val distanceM: Long)
 
@@ -169,7 +175,8 @@ class DaySummary(
             val bm = LinkedHashMap<String, ModeTotals>()
             if (bmObj != null) for (k in bmObj.keys()) {
                 val m = bmObj.getJSONObject(k)
-                bm[k] = ModeTotals(m.optLong("s"), m.optLong("m"), m.optInt("trips"), Hist.fromJson(m.optJSONArray("hist")))
+                val part = ModeTotals(m.optLong("s"), m.optLong("m"), m.optInt("trips"), Hist.fromJson(m.optJSONArray("hist")))
+                bm.merge(ActivityStyle.canonical(k), part, ModeTotals::plus)
             }
             val stays = o.optJSONArray("stays")?.let { a -> (0 until a.length()).map { Stay.fromJson(a.getJSONObject(it)) } } ?: emptyList()
             val trips = o.optJSONArray("trips")?.let { a -> (0 until a.length()).map { Trip.fromJson(a.getJSONObject(it)) } } ?: emptyList()

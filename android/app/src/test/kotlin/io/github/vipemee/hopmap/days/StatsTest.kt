@@ -120,12 +120,17 @@ class StatsTest {
     fun `the owner's correction moves time to the chosen activity`() {
         val r = Random(9)
         val v = samplesFor("vehicle", r, 60)
-        val d = day(today.toString(), listOf(trip(1, "vehicle", "car", v), trip(2_000_000, "vehicle", null, v)))
+        val d = day(today.toString(), listOf(trip(1, "vehicle", "bus", v), trip(2_000_000, "vehicle", null, v)))
         val s = StatsCalc.period(listOf(d), today, 7, 95, 5)
-        assertEquals(setOf("car", "vehicle"), s.modes.map { it.mode }.toSet())
+        assertEquals(setOf("bus", "vehicle"), s.modes.map { it.mode }.toSet())
         assertEquals(1, s.guessedTrips) // only the second one is still a guess
-        assertEquals("Car", DayText.statsLabel(s.modes.first { it.mode == "car" }))
+        assertEquals("Bus", DayText.statsLabel(s.modes.first { it.mode == "bus" }))
         assertEquals("Vehicle", DayText.statsLabel(s.modes.first { it.mode == "vehicle" }))
+        // FB6: an old choice "car" is a vehicle, counted as chosen.
+        val old = StatsCalc.period(listOf(day(today.toString(), listOf(trip(1, "vehicle", "car", v), trip(2_000_000, "vehicle", null, v)))), today, 7, 95, 5)
+        assertEquals(listOf("vehicle"), old.modes.map { it.mode })
+        assertEquals(1, old.guessedTrips)
+        assertEquals(s.modes.sumOf { it.seconds }, old.modes.single().seconds)
     }
 
     @Test

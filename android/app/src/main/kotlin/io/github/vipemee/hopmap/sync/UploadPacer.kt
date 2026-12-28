@@ -101,9 +101,9 @@ object UploadPacer {
         try {
             // F6 hook: the conditional watch-request check (If-None-Match) rides here. Nothing yet.
             WatchCheck.run(context)
+            val current = io.github.vipemee.hopmap.location.OwnPosition.forUpload(context) // FB2: before the status, which tells its time
             StatusPublisher.publishSolo(context) // F10: only when changed or the promise runs out
             val account = SecureStore.loadAccount(context)
-            val current = SecureStore.loadOwnLastPosition(context)
             var uploaded = false
             val doPurge = purgeDue(context, now)
             // The groups: members, keys and positions, then this phone's own. A failure there does not stop the rest.

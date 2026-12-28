@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Looper
 import io.github.vipemee.hopmap.auth.MvSettings
 import io.github.vipemee.hopmap.auth.SecureStore
+import io.github.vipemee.hopmap.location.OwnPosition
 import io.github.vipemee.hopmap.location.PositionPolicy
 import io.github.vipemee.hopmap.sync.GroupUsername
 import io.github.vipemee.hopmap.sync.PublishSerializer
@@ -170,7 +171,7 @@ object GroupSync {
 
     /** The last known position, now: someone came in, or the user has just agreed to share. */
     fun publishLast(context: Context, groupId: String, asked: Boolean = false) {
-        publish(context, SecureStore.loadOwnLastPosition(context) ?: return, always = true, asked = asked, only = groupId)
+        publish(context, OwnPosition.forUpload(context) ?: return, always = true, asked = asked, only = groupId)
     }
 
     /** The user's answer, or the switch of the group. */

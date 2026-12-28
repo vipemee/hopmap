@@ -2,6 +2,23 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## Unreleased (after 0.1.0-beta47)
+
+### Improvements
+- Days: tap anywhere on a line to open its menu (show on map, export GPX...); touch and hold to change the activity of a trip, or to rename or remove a place. The pencil and the cross are gone. TalkBack offers the same actions.
+- Days: the activity of a trip is a picture; a tick means that you chose it yourself.
+- "Vehicle", "Car" and "Other vehicle" are now one activity, "Vehicle", in the days, the statistics, the calendar and the exported tracks. Train, bus and tram stay separate. Your earlier choices are kept and counted.
+- The Parking button is beside the round button at the bottom right: it no longer covers the timeline of My trace.
+
+### Fixes
+- Group map: during an update, the members no longer disappear behind a "Member pt" with a default icon. That was your own phone, drawn without its name. The map now shows the last known position of each person at once, and keeps it when the update fails.
+- In a vehicle, the group receives the newest position measured, not the one of the last recording check. No extra GPS and no extra upload. The phone in the vehicle needs this version.
+- The bubble of a member says so when their phone answered without a newer place, and gives the time of the place shown.
+
+### Good to know
+- The desktop app of today still shows "Car" and "Other vehicle" for choices already sent.
+- Not tried on a phone before this release: checked with automatic tests only.
+
 ## 0.1.0-beta47 (vs 0.1.0-beta46), pre-release
 
 ### New features

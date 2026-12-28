@@ -162,6 +162,10 @@ object ContinuousGnss {
     fun latestNewerThan(afterMs: Long, maxAgeMs: Long, nowMs: Long = System.currentTimeMillis()): Location? =
         latest?.takeIf { it.time > afterMs && nowMs - it.time <= maxAgeMs }
 
+    /** FB2: the fixes no cycle has taken yet; they stay for [drainBefore]. */
+    @Synchronized
+    fun waiting(): List<Location> = received.toList()
+
     /** The fixes received strictly before [timeMs] (handed out once), oldest first. */
     @Synchronized
     fun drainBefore(timeMs: Long): List<Location> {

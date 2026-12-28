@@ -103,7 +103,7 @@ class CalendarModelTest {
     @Test fun `spoken label names activities times and steps`() {
         val d = day("2026-12-10", 8412L, "walk" to 4200L, "car" to 1500L)
         val cells = CalendarModel.month(YearMonth.of(2026, 12), listOf(d), today, DayOfWeek.MONDAY).weeks.flatten()
-        assertEquals("10 December: Walk 1 h 10, Car 25 min, 8,412 steps", CalendarModel.label(cells.first { it.date.toString() == "2026-12-10" }, today, "10 December"))
+        assertEquals("10 December: Walk 1 h 10, Vehicle 25 min, 8,412 steps", CalendarModel.label(cells.first { it.date.toString() == "2026-12-10" }, today, "10 December"))
         assertEquals("Today, 12 December: not recorded", CalendarModel.label(cells.first { it.date.toString() == "2026-12-12" }, today, "12 December"))
     }
 }

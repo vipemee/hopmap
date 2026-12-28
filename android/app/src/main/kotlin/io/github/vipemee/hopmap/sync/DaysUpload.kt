@@ -73,7 +73,10 @@ object DaysUpload {
         o.remove("empty")
         // PH-4: the phase records of the day (no coordinates), the same stays and trips the day view shows.
         io.github.vipemee.hopmap.phases.DayPhases.of(d, parkingTripStarts).takeIf { it.isNotEmpty() }?.let { ps -> o.put("phases", JSONArray().also { a -> ps.forEach { a.put(io.github.vipemee.hopmap.phases.LabelCodec.phaseJson(it)) } }) }
-        o.optJSONArray("trips")?.let { a -> for (i in 0 until a.length()) a.getJSONObject(i).also { it.remove("hist"); it.remove("guess_fp") } }
+        o.optJSONArray("trips")?.let { a -> for (i in 0 until a.length()) a.getJSONObject(i).also { t ->
+            t.remove("hist"); t.remove("guess_fp")
+            if (!t.isNull("mode_user")) t.put("mode_user", io.github.vipemee.hopmap.days.ActivityStyle.canonical(t.getString("mode_user"))) // FB6
+        } }
         return o
     }
 

@@ -5,19 +5,23 @@ package io.github.vipemee.hopmap.ui
  * - In solo mode (no group) the only point is MY OWN phone: it has no account, and used to be keyed "pt:<n>" and given the first
  *   free style of the stored list, which kept leftovers of earlier group tests (a blue tadpole instead of the frog). It is now
  *   "own:self" and always style 0 (the frog), whatever the stored list says.
- * - A point without an account INSIDE a group stays "pt".
+ * - FB1: a point that does not say who sent it is this phone's own, in a group too. It used to be keyed "pt:<n>" there, and was shown
+ *   as an unknown member with a default look.
  */
 object StyleKeys {
     const val SELF = "own:self"
 
-    /** The key of the point [i]; [solo] = there is no group. */
-    fun keyOf(account: String?, sender: String?, ownAccount: String?, ownMemberId: String?, solo: Boolean, i: Int): String = when {
-        account == null -> if (solo) SELF else "pt:$i"
+    /** The key an earlier version gave to a point without a sender; still in some stored tables. */
+    const val UNKNOWN = "pt"
+
+    fun keyOf(account: String?, sender: String?, ownAccount: String?, ownMemberId: String?): String = when {
+        account == null -> SELF
         account == ownAccount -> "own:" + (if (sender == null || sender.equals(ownMemberId, ignoreCase = true)) "self" else sender)
         else -> account
     }
 
-    fun styleKeyOf(userKey: String): String = if (userKey.startsWith("pt:")) "pt" else userKey
+    /** Whether a point read for a group belongs on its map: this phone's own, or one of a present member ([memberIds], lower case). */
+    fun belongs(sender: String?, memberIds: Set<String>): Boolean = sender == null || sender.lowercase() in memberIds
 
     /** The style index for [styleKey]: the stored one, but my own phone in SOLO mode is always 0; else the first free one. */
     fun styleFor(styleKey: String, stored: Map<String, Int>, solo: Boolean, count: Int, ownChoice: Int = 0): Int {

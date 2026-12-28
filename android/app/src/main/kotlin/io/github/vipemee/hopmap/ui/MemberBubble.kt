@@ -214,8 +214,10 @@ class MemberBubble(
         if (waiting) frogs.start() else frogs.stop()
         val line = when (w.state) {
             RefreshWait.State.WAITING -> context.getString(R.string.bubble_waiting)
-            RefreshWait.State.FRESH -> context.getString(R.string.bubble_fresh)
-            RefreshWait.State.ARRIVED -> context.getString(R.string.bubble_arrived, timeText(w.answeredMs))
+            RefreshWait.State.FRESH -> w.olderPlaceMs?.let { context.getString(R.string.bubble_fresh_older, timeText(it)) }
+                ?: context.getString(R.string.bubble_fresh)
+            RefreshWait.State.ARRIVED -> w.olderPlaceMs?.let { context.getString(R.string.bubble_arrived_older, timeText(w.answeredMs), timeText(it)) }
+                ?: context.getString(R.string.bubble_arrived, timeText(w.answeredMs))
             RefreshWait.State.REFUSED -> context.getString(R.string.bubble_refused)
             RefreshWait.State.BUSY -> context.getString(R.string.bubble_busy)
             RefreshWait.State.NOT_ASKED -> context.getString(R.string.bubble_not_asked)

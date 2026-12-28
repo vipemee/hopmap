@@ -136,7 +136,7 @@ class ActivityGuessTest {
         assertEquals(GuessParams().fingerprint(), g.guessFp)
         assertNotNull(g.confidence)
         val back = Trip.fromJson(JSONObject(g.toJson().toString()))
-        assertEquals("car", back.mode); assertEquals("bike", back.modeGuess)
+        assertEquals("vehicle", back.mode); assertEquals("car", back.modeUser); assertEquals("bike", back.modeGuess)
         // a day built before D6 is re-guessed once; a second pass changes nothing
         val d = DaySummary("2026-12-10", 0, 1, 0, true, false, null, Totals(600, 0, 0, 3000), mapOf("car" to ModeTotals(600, 3000, 1, listOf(18 to 600L))), emptyList(), listOf(old))
         val n = DayBuilder.reguessed(d, GuessParams())!!
@@ -152,21 +152,21 @@ class ActivityGuessTest {
         val first = day(s)
         val bike = first.trips.first { it.modeGuess == "bike" }
         val changed = DayBuilder.withTripMode(first, bike.id, "car")
-        assertEquals("car", changed.trips.first { it.id == bike.id }.mode)
+        assertEquals("vehicle", changed.trips.first { it.id == bike.id }.mode) // FB6: an old "car" is a vehicle
         assertEquals("bike", changed.trips.first { it.id == bike.id }.modeGuess) // the original guess is kept
-        assertTrue(changed.byMode.containsKey("car")); assertTrue(!changed.byMode.containsKey("bike"))
+        assertTrue(changed.byMode.containsKey("vehicle")); assertTrue(!changed.byMode.containsKey("bike"))
         assertEquals(first.totals.distanceM, changed.totals.distanceM)
         assertEquals(first.rev + 1, changed.rev)
         // rebuild with later points added (today still grows): same trip start, the choice stays
         s.move(5, 4.5, "walking"); s.still(5)
         val rebuilt = day(s, previous = mapOf(changed.date to changed))
         assertEquals("car", rebuilt.trips.first { it.id == bike.id }.modeUser)
-        assertTrue(rebuilt.byMode.containsKey("car"))
+        assertTrue(rebuilt.byMode.containsKey("vehicle"))
         // back to the guess
         assertNull(DayBuilder.withTripMode(rebuilt, bike.id, null).trips.first { it.id == bike.id }.modeUser)
         // UI-A2: never a question mark; the label is bold once the user chose it
         assertTrue(DayText.tripBold(rebuilt.trips.first { it.id == bike.id })); assertTrue(!DayText.tripBold(first.trips.first { it.id == bike.id }))
-        assertEquals("Car", DayText.tripLabel(rebuilt.trips.first { it.id == bike.id }))
+        assertEquals("Vehicle", DayText.tripLabel(rebuilt.trips.first { it.id == bike.id }))
         assertEquals("Bike", DayText.tripLabel(first.trips.first { it.id == bike.id }))
     }
 

@@ -174,6 +174,7 @@ class ParkingCorrectionTest {
     fun `a correction to vehicle or the removal of the correction drops nothing`() {
         val recs = listOf(rec(2_000, 1_000))
         assertTrue(ParkingRule.recordsToDropForCorrection(recs, 1_000, 2_100, "vehicle").isEmpty())
+        assertTrue("FB6", ParkingRule.recordsToDropForCorrection(recs, 1_000, 2_100, "car").isEmpty())
         assertTrue(ParkingRule.recordsToDropForCorrection(recs, 1_000, 2_100, null).isEmpty())
     }
 }
