@@ -1917,6 +1917,7 @@ class MapActivity : AppCompatActivity() {
 
     private fun drawPoints(points: JSONArray) {
         lastPoints = points
+        refreshCarButton() // DS5: the car may have left, or been parked, while the map stayed open
         // OF-C3: live positions belong to the live view. Drawn over a trace they removed its layers, and took its one camera fit.
         if (traceMode) return
         val m = map ?: return

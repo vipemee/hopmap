@@ -271,15 +271,23 @@ class SyncReceiver : BroadcastReceiver() {
                 satsUsed = io.github.vipemee.hopmap.location.LocationProvider.satsUsedRecent(),
                 displacementM = dispD?.distM, displacementAccSumM = dispD?.accSumM, displacementDtMs = dispD?.dtMs ?: 0L,
                 stepsDtMs = stepSample.dtMs,
+                stepAgeMs = stepSample.ageMs,
             )
             // AT1: during the after-trip watch the daemon also takes the ONE extra fix a probation asks for (as the foreground
             // loop does), so a ride seen by one check is confirmed now and not at a later check.
-            if (machine.probationWanted && io.github.vipemee.hopmap.location.AfterTripWatch.active(context)) {
+            // DS1: and one more when that fix is the first one at a vehicle speed.
+            var extraFixes = 0
+            var lastFixTime = loc.time
+            while (machine.probationWanted && extraFixes < SecureStore.loadVehicleGate(context).probationMax && io.github.vipemee.hopmap.location.AfterTripWatch.active(context)) {
+                extraFixes++
+                var gotOne = false
                 try {
                     val gateP = SecureStore.loadVehicleGate(context)
                     Thread.sleep(gateP.probationDelayMs)
                     val loc2 = io.github.vipemee.hopmap.location.LocationProvider.getFreshLocation(context)
-                    if (loc2.time > loc.time) {
+                    if (loc2.time > lastFixTime) {
+                        gotOne = true
+                        lastFixTime = loc2.time
                         val g2 = io.github.vipemee.hopmap.location.LocationProvider.buildGeoJson(loc2)
                         val d2 = io.github.vipemee.hopmap.location.MovementEvidence.displacement(context, g2)
                         val ev2 = io.github.vipemee.hopmap.location.MovementEvidence.observe(context, g2)
@@ -308,12 +316,14 @@ class SyncReceiver : BroadcastReceiver() {
                             probation = true,
                             satsUsed = io.github.vipemee.hopmap.location.LocationProvider.satsUsedRecent(),
                             stepsDtMs = stepSample2.dtMs,
+                            stepAgeMs = stepSample2.ageMs,
                         )
                         LogFile.log(TAG, "daemon probation: result ${machine.lastDecision?.describe()}")
                     }
                 } catch (e: Exception) {
                     LogFile.log(TAG, "daemon probation: no extra fix (${LogFile.brief(e)})")
                 }
+                if (!gotOne) break
             }
             // MV8: a still phone with no good GPS fix leaves the vehicle state now (same rule as the foreground loop).
             val gateD = SecureStore.loadVehicleGate(context)
@@ -379,6 +389,7 @@ class SyncReceiver : BroadcastReceiver() {
             } else {
                 SecureStore.saveOwnTracePoint(context, geojson, retention) // older GPS fix: trace only
             }
+            io.github.vipemee.hopmap.days.ParkingRecorder.onPosition(context, geojson) // DS5: did the parked car leave?
             // D5: the movement just became walking (the walking point is stored above): was it a parking?
             if (machine.state == io.github.vipemee.hopmap.location.MovementState.WALKING && prevState != io.github.vipemee.hopmap.location.MovementState.WALKING) io.github.vipemee.hopmap.days.ParkingRecorder.onWalking(context)
             if (defer || (SecureStore.loadAccount(context) != null && NetBackoff.waiting(context))) {

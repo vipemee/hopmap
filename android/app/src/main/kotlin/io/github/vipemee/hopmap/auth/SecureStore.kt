@@ -1219,6 +1219,10 @@ object SecureStore {
             stoppedConfirmS = MvSettings.get(context, MvSettings.PARK_STOPPED).toLong(),
             walkSteps = MvSettings.get(context, MvSettings.PARK_WALK_STEPS).toLong(),
             footMaxKmh = MvSettings.get(context, MvSettings.STEPS_EXIT_MAX_MPS) * 3.6,
+            leaveM = MvSettings.get(context, MvSettings.PARK_LEAVE_M).toDouble(),
+            leaveChecks = MvSettings.get(context, MvSettings.PARK_LEAVE_CHECKS).toInt().coerceAtLeast(1),
+            driveLegM = MvSettings.get(context, MvSettings.PARK_DRIVE_LEG_M).toDouble(),
+            driveStepsPer100m = MvSettings.get(context, MvSettings.PARK_DRIVE_STEPS).toDouble(),
         )
     }
     fun saveParkingMinMedianKmh(context: Context, v: Float) = putFloatPref(context, "parking_min_median_kmh", v)
@@ -1557,6 +1561,12 @@ object SecureStore {
         probation = MvSettings.flag(context, MvSettings.PROBATION),
         probationMaxAccM = MvSettings.get(context, MvSettings.PROBATION_ACC),
         probationDelayMs = MvSettings.ms(context, MvSettings.PROBATION_DELAY),
+        probationMax = MvSettings.get(context, MvSettings.PROBATION_MAX).toInt().coerceIn(1, 3),
+        twoChecksNow = MvSettings.flag(context, MvSettings.TWO_CHECKS),
+        stepStaleMs = MvSettings.ms(context, MvSettings.STEP_STALE_S),
+        noStepsMps = MvSettings.get(context, MvSettings.NO_STEPS_MPS),
+        noStepsDispFactor = MvSettings.get(context, MvSettings.NO_STEPS_FACTOR),
+        noStepsMinDtMs = MvSettings.ms(context, MvSettings.NO_STEPS_MIN_S),
         bikeSpeedMps = MvSettings.get(context, MvSettings.BIKE_SPEED),
         bikeMaxStepsPerS = MvSettings.get(context, MvSettings.BIKE_MAX_STEPS),
         farMaxAccM = MvSettings.get(context, MvSettings.FAR_ACC),

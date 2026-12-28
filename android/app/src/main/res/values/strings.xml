@@ -165,6 +165,16 @@
     <string name="set_mv_steps_exit_mps">...at a GPS speed below this (m/s; also the fastest walk when looking for the parked car)</string>
     <string name="set_mv_steps_exit_max">...more steps per second than this are ignored (steps delivered late)</string>
     <string name="set_mv_steps_exit_gap">...a step count that covers more time than this is ignored (s)</string>
+    <string name="set_mv_probation_max">...and at most this many extra fixes in one check</string>
+    <string name="set_mv_two_checks">Two checks in a row at a vehicle speed, with the distance to match, switch to vehicle at once (1 = yes, 0 = no)</string>
+    <string name="set_mv_step_stale">Steps that ended longer ago than this no longer mean you are walking (s, 0 = off)</string>
+    <string name="set_mv_no_steps_mps">Moving without steps at this speed or more asks for an extra fix (m/s, 0 = off)</string>
+    <string name="set_mv_no_steps_factor">...or a distance without steps of this many times the GPS accuracy</string>
+    <string name="set_mv_no_steps_min">...covered in at least this time (s)</string>
+    <string name="set_mv_park_leave">A drive that starts within this distance of the parked car takes the car away (m, 0 = off)</string>
+    <string name="set_mv_park_leave_checks">...looked for this many times after you went away from it</string>
+    <string name="set_mv_park_leg">A stretch at least this long at driving speed is a drive, even when it was not noticed at the time (m, 0 = off)</string>
+    <string name="set_mv_park_drive_steps">...with fewer steps than this per 100 m</string>
     <string name="set_mv_park_walk_steps">Parking: this many steps on a position at walking speed mean the car was already parked (0 = off)</string>
     <string name="set_mv_disp_dt">A move seen from any provider counts when the two fixes are at least this far apart in time (s; 0 = off)</string>
     <string name="set_mv_disp_factor">...and the displacement is at least this many times the sum of the two accuracies</string>

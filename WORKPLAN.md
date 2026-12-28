@@ -14,6 +14,22 @@ How findings were verified:
 
 ---
 
+# Start of a drive seen late or never, wrong parking (owner, 2026-12-28 on 0.1.0-beta47, branch drive-start)
+
+Three drives of one day: one seen a minute late, one two minutes late, one of two minutes never; the parked car stayed where it had been. Item FB7 of the beta47 feedback, on its own branch from main so that it can be released alone. All values are Advanced settings.
+
+- [x] DS1. (0.1.0-beta47-dev1; build, unit tests and replay of four exports, not seen on a phone) When the extra fix of a probation is itself the first one at a vehicle speed, one more is taken (at most `mv_probation_max`, 2, in a check). Cause of the missed drive: that reading stayed "unconfirmed" and the next check came 90 s later.
+- [x] DS2. (0.1.0-beta47-dev1; build, unit tests and replay of four exports, not seen on a phone) Two checks at a vehicle speed, with a distance between them that agrees, switch at once instead of waiting 60 s more (`mv_two_checks_now`).
+- [x] DS3. (0.1.0-beta47-dev1; build, unit tests and replay of four exports, not seen on a phone) Steps that ended more than 20 s ago (`mv_step_stale_s`), the walk to the car, no longer make the start of the drive a walk.
+- [x] DS4. (0.1.0-beta47-dev1; build, unit tests and replay of four exports, not seen on a phone) Moving without steps, slower than a vehicle speed (a car park), asks for an extra fix (`mv_no_steps_mps`, `mv_no_steps_factor`, `mv_no_steps_min_s`).
+- [x] DS5. (0.1.0-beta47-dev1; build, unit tests and replay of four exports, not seen on a phone) A drive that starts within 100 m of the parked car (`mv_parking_leave_m`) removes the parking, whatever the state believed. GPS lost and found again at the same place no longer cuts a drive in two.
+- [x] DS6. (0.1.0-beta47-dev1; build, unit tests and replay of four exports, not seen on a phone) Parking detection reads a drive from the trace itself when the label missed it (`mv_parking_drive_leg_m`, `mv_parking_drive_steps_100m`); so no parking in the middle of a drive seen late.
+- [x] DS7. (0.1.0-beta47-dev1; build, unit tests and replay of four exports, not seen on a phone) Local replay of the owner's exports, before and after (DriveStartReplayLocalTest, skipped without the files).
+- [ ] DS8. Owner tests (checklist.md section 0, ds1 to ds6).
+- [ ] DS9. Owner decision: a drive can still be seen up to one walking check late (60 s, plus the extra fixes). Sooner needs more GPS: see the pull request.
+
+---
+
 # Waiting for a member's fresh position (owner, 2026-12-27, branch frog-wait, released in 0.1.0-beta47)
 
 Tapping a group member: the bubble stays open while their phone is awaited (up to about 5 minutes), with a frog hopping between two lily pads; then the icon hops in place or to the new place, and the map shows it if it is out of sight. Built on the watch request (F6): no new request, reading or polling.

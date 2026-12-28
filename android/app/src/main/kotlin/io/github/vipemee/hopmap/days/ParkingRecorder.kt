@@ -26,6 +26,8 @@ object ParkingRecorder {
             val rec = ParkingRule.find(fixes, p)
             if (rec == null) { LogFile.log(TAG, "no parking from ${fixes.size} points"); return false }
             if (rec.at <= SecureStore.loadParkingLastAt(context)) return true // already recorded (or forgotten): nothing more to look for
+            // DS5: found late, when the car has already left that place again: remember it as seen, show nothing.
+            if (ParkingRule.leftAt(rec, fixes, p) != null) { SecureStore.saveParkingLastAt(context, rec.at); LogFile.log(TAG, "parking found, but the car left it again"); return false }
             store.saveParking(rec.at, rec.toJson(), p.keep)
             SecureStore.saveParkingLastAt(context, rec.at)
             SecureStore.logEvent(context, "parking_recorded", "")
@@ -34,6 +36,44 @@ object ParkingRecorder {
             return true
         } catch (e: Exception) {
             LogFile.log(TAG, "detection failed: ${e.message}")
+            return false
+        }
+    }
+
+    /** DS5: how often the trace was read for the record [awayFor] since the phone left its place. */
+    private var awayFor = 0L
+    private var awayChecks = 0
+
+    /**
+     * DS5: called with every accepted position. When the phone is away from the parked place by a real drive, the trace says whether it left by
+     * car (whatever the movement state believed); then the parking is over and the record is deleted. The trace is read at most
+     * [ParkingParams.leaveChecks] times per departure; otherwise only one distance is computed. Returns true when the car left.
+     */
+    @Synchronized
+    fun onPosition(context: Context, geojson: String): Boolean {
+        try {
+            val rec = latest(context) ?: return false
+            val here = FixParser.parse(geojson) ?: return false
+            val p = SecureStore.loadParkingParams(context)
+            if (p.leaveM <= 0.0) return false
+            if (awayFor != rec.at) { awayFor = rec.at; awayChecks = 0 }
+            val away = io.github.vipemee.hopmap.util.Geo.distanceM(rec.lat, rec.lon, here.lat, here.lon)
+            if (away <= p.leaveM) { awayChecks = 0; return false }
+            if (away < p.minDriveM || awayChecks >= p.leaveChecks) return false
+            awayChecks++
+            val store = SecureStore.parkingStore(context)
+            val now = System.currentTimeMillis()
+            val fixes = (store.loadTraceRowsBetween(TraceStore.KIND_FILTERED, maxOf(rec.at, now - p.lookbackMin * 60_000L), now + 60_000L).mapNotNull { FixParser.parse(it) } + here)
+                .distinctBy { it.t }.sortedBy { it.t } // the newest point may still wait in the thinning
+            if (ParkingRule.leftAt(rec, fixes, p) == null) return false
+            store.clearParking()
+            SecureStore.saveParkingLastAt(context, maxOf(rec.at, SecureStore.loadParkingLastAt(context)))
+            SecureStore.logEvent(context, "parking_left", "")
+            io.github.vipemee.hopmap.sync.DaysUploadRunner.markDirty(context)
+            LogFile.log(TAG, "the car left the parked place: parking removed")
+            return true
+        } catch (e: Exception) {
+            LogFile.log(TAG, "leaving check failed: ${e.javaClass.simpleName}")
             return false
         }
     }

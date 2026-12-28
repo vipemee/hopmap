@@ -146,6 +146,19 @@ object MvSettings {
     // VE4: steps on a point still labelled vehicle: the car was already parked
     val PARK_WALK_STEPS = S("mv_parking_walk_steps", 15f, R.string.set_mv_park_walk_steps)
 
+    // DS1 to DS4: the start of a drive is seen sooner
+    val PROBATION_MAX = S("mv_probation_max", 2f, R.string.set_mv_probation_max)
+    val TWO_CHECKS = S("mv_two_checks_now", 1f, R.string.set_mv_two_checks)
+    val STEP_STALE_S = S("mv_step_stale_s", 20f, R.string.set_mv_step_stale)
+    val NO_STEPS_MPS = S("mv_no_steps_mps", 1.5f, R.string.set_mv_no_steps_mps)
+    val NO_STEPS_FACTOR = S("mv_no_steps_factor", 2f, R.string.set_mv_no_steps_factor)
+    val NO_STEPS_MIN_S = S("mv_no_steps_min_s", 45f, R.string.set_mv_no_steps_min)
+    // DS5, DS6: a drive that leaves the parked place, and a drive the state missed
+    val PARK_LEAVE_M = S("mv_parking_leave_m", 100f, R.string.set_mv_park_leave)
+    val PARK_LEAVE_CHECKS = S("mv_parking_leave_checks", 3f, R.string.set_mv_park_leave_checks)
+    val PARK_DRIVE_LEG_M = S("mv_parking_drive_leg_m", 100f, R.string.set_mv_park_leg)
+    val PARK_DRIVE_STEPS = S("mv_parking_drive_steps_100m", 30f, R.string.set_mv_park_drive_steps)
+
     // AT1: after a trip, keep checking for a while
     val AFTER_TRIP_MIN = S("after_trip_min", 20f, R.string.set_after_trip_min)
     val AFTER_TRIP_S = S("after_trip_interval_s", 90f, R.string.set_after_trip_interval)
@@ -174,6 +187,7 @@ object MvSettings {
         EXPORT_KEEP_S, GASP_BATTERY_OK_PCT, CYCLE_WAKELOCK_S,
         HOLD_SHORT_S, HOLD_FAST_MPS, HOLD_FAST_HITS, LOWSAT_MAX, LOWSAT_S, SLOW_IMPLIED_MPS, SLOW_IMPLIED_SPAN_S, ONE_SLOW_DOWNGRADE_S,
         STEPS_EXIT_PER_S, STEPS_EXIT_FIXES, STEPS_EXIT_MIN, STEPS_EXIT_MAX_MPS, STEPS_EXIT_MAX_PER_S, STEPS_EXIT_GAP_S, PARK_WALK_STEPS,
+        PROBATION_MAX, TWO_CHECKS, STEP_STALE_S, NO_STEPS_MPS, NO_STEPS_FACTOR, NO_STEPS_MIN_S, PARK_LEAVE_M, PARK_LEAVE_CHECKS, PARK_DRIVE_LEG_M, PARK_DRIVE_STEPS,
     )
 
     fun get(context: Context, s: S): Float = SecureStore.loadAdvFloat(context, s.key, s.def)

@@ -276,11 +276,17 @@ class LocationForegroundService : Service() {
                         probation = probation,
                         satsUsed = LocationProvider.satsUsedRecent(),
                         stepsDtMs = stepRead.dtMs,
+                        stepAgeMs = stepRead.ageMs,
                     )
                 }
                 if (!noFixNow) evalFix(loc, stepSample, evidence, disp, false, prevCycleTs.takeIf { it > 0L } ?: (System.currentTimeMillis() - 60_000L))
                 // MV1: ONE credible vehicle reading asks for ONE extra fix a few seconds later; it upgrades at once if it agrees.
-                if (machine.probationWanted) {
+                // DS1: when the extra fix is itself the first one at a vehicle speed, one more is taken (never more than probationMax in a cycle).
+                var extraFixes = 0
+                var lastFixTime = loc.time
+                while (machine.probationWanted && extraFixes < gateNow.probationMax) {
+                    extraFixes++
+                    var gotOne = false
                     try {
                         // F7: the continuous GNSS starts at the first credible reading, so the extra fix (and the fixes after it) come from a stream, not a cold start.
                         if (io.github.vipemee.hopmap.auth.MvSettings.flag(this, io.github.vipemee.hopmap.auth.MvSettings.GNSS_AT_PROBATION) && SecureStore.loadVehicleContinuousGps(this) && machine.lastDecision?.probation.let { it == "asked" || it == "disp" }) {
@@ -288,7 +294,9 @@ class LocationForegroundService : Service() {
                         }
                         kotlinx.coroutines.delay(gateNow.probationDelayMs)
                         val loc2 = LocationProvider.getFreshLocation(this)
-                        if (loc2.time > loc.time) {
+                        if (loc2.time > lastFixTime) {
+                            gotOne = true
+                            lastFixTime = loc2.time
                             val g2 = LocationProvider.buildGeoJson(loc2)
                             val d2 = MovementEvidence.displacement(this, g2)
                             val ev2 = MovementEvidence.observe(this, g2)
@@ -312,6 +320,7 @@ class LocationForegroundService : Service() {
                     } catch (e: Exception) {
                         LogFile.log(TAG, "vehicle probation: no extra fix (${LogFile.brief(e)})")
                     }
+                    if (!gotOne) break
                 }
                 // MV8: a still phone with no good GPS fix (this cycle or the continuous GNSS) leaves the vehicle state now.
                 val goodGpsNow = (NoGpsFix.usable(preVerdict) && StillStop.goodGps(loc.provider, if (loc.hasAccuracy()) loc.accuracy else null, gateNow.maxAccM)) ||
@@ -417,6 +426,9 @@ class LocationForegroundService : Service() {
                         accepted, System.currentTimeMillis(), SecureStore.loadParkingParams(this),
                     )
                     var st = d.state
+                    // DS5: the parked car left. A drive that never became "vehicle" still has an end to look for.
+                    if (accepted && io.github.vipemee.hopmap.days.ParkingRecorder.onPosition(this, geojson) && machine.state != MovementState.VEHICLE && st.pendingSinceMs <= 0L)
+                        st = io.github.vipemee.hopmap.days.ParkingTrigger.State(pendingSinceMs = System.currentTimeMillis())
                     if (d.run && io.github.vipemee.hopmap.days.ParkingRecorder.onWalking(this)) st = io.github.vipemee.hopmap.days.ParkingTrigger.recorded()
                     SecureStore.saveParkingPending(this, st.pendingSinceMs, st.runs.toLong(), st.lastRunMs)
                 }
