@@ -29,7 +29,7 @@ Data contract: `DAYS.md`. Language: English, plain words, no jargon.
 +------------------------------+
 ```
 
-Parking button: an ICON ONLY (a parking sign "P" on a white round button, content description "Parking", no text, no car glyph; 56 dp; bottom right above the share button; hidden when there is no parking record). Owner decision 2026-12-12.
+Parking button: an ICON ONLY (a parking sign "P" on a white round button, content description "Parking", no text, no car glyph; small (40 dp, touch target 48 dp); bottom right, left of the share button (FB3, 2026-12-28: above it, it covered the trace timeline); hidden when there is no parking record). Owner decision 2026-12-12.
 Tap: centres the map on the parking position and shows ONE line card: "Parked at 08:42 - 350 m from you" with two
 buttons: "Walk back" (arrow screen) and "Open in another app". Long press on the map: "Mark parking here".
 
@@ -97,7 +97,7 @@ NEVER shown: addresses, coordinates, per-point data, confidence, speeds (speeds 
 
 Visible: title, one line of numbers, three buttons (4 things). Speeds as percentiles appear only if the owner taps the
 numbers line ("Typical 31 km/h - Fast 49 km/h - Slow 9 km/h"); never a maximum.
-"Change activity": list of one tap each: "Walk", "Run", "Bike", "Car", "Train", "Bus", "Tram", "Other vehicle",
+"Change activity": list of one tap each: "Walk", "Run", "Bike", "Vehicle", "Train", "Bus", "Tram",
 "Other"; the original guess stays stored; the card then drops the "?".
 "Export GPX": the Android share sheet (no network). A trip with a gap: a one-line note "Exported in N parts
 (there is a gap in the recording)".
@@ -150,7 +150,7 @@ NEVER shown: coordinates, accuracy, waypoint lists.
 
 Days, Stats, Parking, Walk back, Open in another app, Mark parking here, Parked at <time> - <distance> from you, Place <N>,
 at least, last 30 days, Change activity, Export GPX, Go back this way, Walk, Run, Bike,
-Car, Train, Bus, Tram, Other vehicle, Other, Week, Month, All, Typical, Fast, Slow, Mean speed, Steps, Trips,
+Vehicle, Train, Bus, Tram, Other, Week, Month, All, Typical, Fast, Slow, Mean speed, Steps, Trips,
 "No days yet. Days appear when the app has recorded a trip.", "Nothing to show yet.", "You are <N> m from the path",
 "You are back at the start."
 
@@ -168,6 +168,11 @@ Car, Train, Bus, Tram, Other vehicle, Other, Week, Month, All, Typical, Fast, Sl
   it is underlined, in a timeline row the label is its own touch target. A tap opens the list (Walk, Run, Bike, Car,
   Train, Bus, Tram, Other vehicle, Other, and "Use the app's guess" once a choice was made). The card and the rows then
   say "Car" instead of "Vehicle?".
+- Gestures of the day screen (FB4 to FB6, 2026-12-28, replace the line above): every line, place or trip, works alike. A tap anywhere
+  on it opens its menu (trip card; for a place: Show on map, Rename, Remove). Touch and hold changes it: the activity of a trip, or
+  Rename / Remove for a place, with Undo after a removal. No pencil and no cross. On a trip line the activity is a picture in its
+  family colour, with a tick when the owner chose it. One line at the top says it; TalkBack reads the activity, who chose it, and
+  offers each change as an action. "Vehicle" replaces Vehicle, Car and Other vehicle.
 - Stats (D7-1): Week / Month / All as three buttons; under them one bold line "Last 12 days" (the real number of days,
   or "Today"), then, only if it applies, one muted line ("2 days had gaps, so totals are "at least". 5 trips are
   guessed: tap a trip in Days to correct it."). One row per activity: label and "4 h 10 - 18 km" on one line, a thin

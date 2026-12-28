@@ -14,6 +14,23 @@ How findings were verified:
 
 ---
 
+# Owner feedback on 0.1.0-beta47: map, groups, days (owner, 2026-12-28, branch feedback-beta47)
+
+Seven remarks after a day with beta47. The ones about vehicle detection and parking are FB7, on their own branch, so that either part can be released alone.
+
+- [x] FB1. (0.1.0-beta47-dev1; build and unit tests, not seen on a phone) Map: during an update a "Member pt" with a default icon and "Murena account: not known to this phone" replaced everyone. Cause: "last known position" drew only this phone's own point, without saying whose it is; in a group such a point was named like an unknown member. The map now always draws all known people from the positions already read; an unsigned point is this phone; a point of someone who is not in the group shown is not drawn; a failed reading no longer empties the map.
+- [x] FB2. (0.1.0-beta47-dev1; build and unit tests, not seen on a phone) Group member in a car: an upload sent the position of the last recording check, although the continuous GPS of the drive had newer points (and a check refused as a duplicate of such a point did not move the position at all). The newest recorded point is now the one sent, with no extra GPS and no extra upload. The bubble no longer gives the time of the news alone when the place shown is older.
+- [x] FB3. (0.1.0-beta47-dev1; build and unit tests, not seen on a phone) The Parking button is beside the round button at the bottom right; its card never covers the trace timeline.
+- [x] FB4. (0.1.0-beta47-dev1; build and unit tests, not seen on a phone) Days, places: no cross and no pencil; touch and hold opens "Rename" and "Remove".
+- [x] FB5. (0.1.0-beta47-dev1; build and unit tests, not seen on a phone) Days, trips: the activity is an icon (a tick when the owner chose it); a tap anywhere on a line opens its menu, touch and hold changes the activity; a one-line hint; the same actions for TalkBack.
+- [x] FB6. (0.1.0-beta47-dev1; build and unit tests, not seen on a phone) One category "Vehicle" instead of vehicle, car and other vehicle. Old corrections stay stored as they are and are read as "Vehicle"; totals add up. docs/DAYS.md, docs/PHASES.md. Viewer change to mirror: V-FB6 below.
+- [ ] FB7. (other branch) Drives detected late or never on 2026-12-28, and wrong parking.
+- [ ] FB8. Owner tests (checklist.md section 0, fb1 to fb9).
+
+V-FB6 (hopmap-viewer, not done here): `car` and `other_vehicle` shown and counted as `vehicle` ("Vehicle" / "En véhicule") in the trip titles, the statistics, the GPX names and the colours (`other_vehicle` moves from the grey family to the orange one, whose title becomes "Vehicle"); one entry in its list of activities. The published viewer 0.1.0-beta8 already reads what the phone now sends (`vehicle`).
+
+---
+
 # Waiting for a member's fresh position (owner, 2026-12-27, branch frog-wait, released in 0.1.0-beta47)
 
 Tapping a group member: the bubble stays open while their phone is awaited (up to about 5 minutes), with a frog hopping between two lily pads; then the icon hops in place or to the new place, and the map shows it if it is out of sight. Built on the watch request (F6): no new request, reading or polling.

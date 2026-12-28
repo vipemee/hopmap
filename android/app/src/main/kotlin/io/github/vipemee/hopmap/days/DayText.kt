@@ -53,16 +53,14 @@ object DayText {
         }
     }
 
-    fun modeLabel(mode: String): String = when (mode) {
+    fun modeLabel(mode: String): String = when (ActivityStyle.canonical(mode)) {
         "walk" -> Tr.s(R.string.activity_walk)
         "run" -> Tr.s(R.string.activity_run)
         "bike" -> Tr.s(R.string.activity_bike)
         "vehicle" -> Tr.s(R.string.activity_vehicle)
-        "car" -> Tr.s(R.string.activity_car)
         "train" -> Tr.s(R.string.activity_train)
         "bus" -> Tr.s(R.string.activity_bus)
         "tram" -> Tr.s(R.string.activity_tram)
-        "other_vehicle" -> Tr.s(R.string.activity_other_vehicle)
         "other" -> Tr.s(R.string.activity_other)
         else -> Tr.s(R.string.activity_other) // an unknown mode string is shown as "Other" (contract section 2), never an error
     }
@@ -72,6 +70,10 @@ object DayText {
 
     /** UI-A2: bold when the user changed or validated the activity (a mode_user is stored), normal while it is only the app's guess. */
     fun tripBold(t: Trip): Boolean = t.modeUser != null
+
+    /** FB5: what TalkBack says of a trip row, whose activity is an icon with a tick when the user chose it. */
+    fun tripSpoken(t: Trip, zone: ZoneId): String =
+        listOf(tripLabel(t), Tr.s(if (tripBold(t)) R.string.act_chosen else R.string.act_guessed), time(t.start, zone), tripRight(t)).joinToString(", ")
 
     fun gapReason(code: String?): String = when (code) {
         "location_off" -> Tr.s(R.string.gap_location_off)

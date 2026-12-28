@@ -1,6 +1,7 @@
 package io.github.vipemee.hopmap.ui
 
 import io.github.vipemee.hopmap.location.PositionPolicy
+import io.github.vipemee.hopmap.store.TraceStore
 import org.json.JSONObject
 
 /**
@@ -22,7 +23,11 @@ class RefreshWait(
     private val timeoutMs: Long,
 ) {
     /** What the map knows of the member. [stamp]: the latest time their phone wrote; [watch]: its answer to a request, or null. */
-    data class Snapshot(val stamp: Long, val lat: Double, val lon: Double, val watch: String?) {
+    data class Snapshot(
+        val stamp: Long, val lat: Double, val lon: Double, val watch: String?,
+        /** When their phone was measured at this place. */
+        val placeAt: Long = stamp,
+    ) {
         fun samePlace(o: Snapshot) = lat == o.lat && lon == o.lon
     }
 
@@ -75,6 +80,12 @@ class RefreshWait(
         return moved || (first && state == State.ARRIVED)
     }
 
+    /**
+     * FB2: when their phone was at the place shown, if that is clearly older than its news: a phone that has no newer position says so
+     * by sending the old one again. Null when the place is as recent as the news. Both times come from their phone.
+     */
+    val olderPlaceMs: Long? get() = place.placeAt.takeIf { it > 0L && place.stamp - it > freshMs }
+
     /** True when the wait has just been given up. News that comes later still counts: listening costs nothing. */
     fun expire(nowMs: Long): Boolean {
         if (state != State.WAITING || nowMs - tapMs < timeoutMs) return false
@@ -90,9 +101,12 @@ class RefreshWait(
         fun snapshot(feature: JSONObject): Snapshot {
             val c = feature.getJSONObject("geometry").getJSONArray("coordinates")
             val status = feature.optJSONObject("properties")?.optJSONObject("hopmap_status")
-            val stamp = maxOf(PositionPolicy.timestampMs(feature.toString()), status?.optLong("at", 0L) ?: 0L)
+            val shownAt = PositionPolicy.timestampMs(feature.toString())
+            val stamp = maxOf(shownAt, status?.optLong("at", 0L) ?: 0L)
+            // A heartbeat gives an old place the time of its sending: the measurement is in last_fix_ts.
+            val placeAt = feature.optJSONObject("properties")?.optString(PositionPolicy.PROP_LAST_FIX_TS)?.let { TraceStore.parseTs(it) } ?: shownAt
             val watch = status?.optJSONObject("watch")?.optString("state")?.ifEmpty { null }
-            return Snapshot(stamp, c.getDouble(1), c.getDouble(0), watch)
+            return Snapshot(stamp, c.getDouble(1), c.getDouble(0), watch, placeAt)
         }
     }
 }

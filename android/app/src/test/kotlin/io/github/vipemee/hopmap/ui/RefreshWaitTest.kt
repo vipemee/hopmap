@@ -60,6 +60,22 @@ class RefreshWaitTest {
 
     @Test fun snapshotTakesTheLaterOfPositionAndStatus() {
         val f = JSONObject("""{"geometry":{"coordinates":[2.0,1.0]},"properties":{"timestamp":"1970-01-01T00:00:10.000Z","hopmap_status":{"at":20000,"watch":{"state":"active"}}}}""")
-        assertEquals(Snapshot(20_000L, 1.0, 2.0, "active"), RefreshWait.snapshot(f))
+        assertEquals(Snapshot(20_000L, 1.0, 2.0, "active", placeAt = 10_000L), RefreshWait.snapshot(f))
+    }
+
+    @Test fun aHeartbeatDoesNotMakeThePlaceRecent() {
+        val f = JSONObject("""{"geometry":{"coordinates":[2.0,1.0]},"properties":{"timestamp":"1970-01-01T00:00:10.000Z","last_fix_ts":"1970-01-01T00:00:15.000Z","replaced_timestamp":"1970-01-01T00:10:00.000Z"}}""")
+        assertEquals(Snapshot(600_000L, 1.0, 2.0, null, placeAt = 15_000L), RefreshWait.snapshot(f))
+    }
+
+    @Test fun newsWithoutANewerPlaceGivesTheTimeOfThePlace() {
+        val w = wait()
+        assertTrue(w.update(old.copy(stamp = tap + 5_000L, placeAt = tap - 600_000L), true, tap + 20_000L))
+        assertEquals(tap - 600_000L, w.olderPlaceMs)
+        w.update(old.copy(stamp = tap + 60_000L, placeAt = tap + 58_000L), true, tap + 70_000L)
+        assertEquals(null, w.olderPlaceMs)
+        // Already fresh at the tap: the same.
+        assertEquals(tap - 600_000L, wait(old.copy(stamp = tap - 5_000L, placeAt = tap - 600_000L)).olderPlaceMs)
+        assertEquals(null, wait(old.copy(stamp = tap - 5_000L, placeAt = tap - 20_000L)).olderPlaceMs)
     }
 }

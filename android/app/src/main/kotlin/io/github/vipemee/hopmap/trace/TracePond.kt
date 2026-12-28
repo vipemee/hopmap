@@ -42,7 +42,7 @@ object TracePond {
     /** The point's movement word (stored `movement`: walking, vehicle, stopped) or the mode of its trip (OF-A7) as an activity of the U3 palette; null = no activity. */
     fun activityOfMovement(m: String?): String? = when (m) {
         "walking" -> "walk"
-        else -> m?.takeIf { it in ActivityStyle.pickerModes }
+        else -> m?.let { ActivityStyle.canonical(it) }?.takeIf { it in ActivityStyle.pickerModes }
     }
 
     /**

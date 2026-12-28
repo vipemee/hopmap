@@ -116,42 +116,54 @@
             android:src="@drawable/ic_group" />
     </LinearLayout>
 
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/fabShare"
+    <!-- FB3: in one row at the bottom right, below the trace panel and across from the buttons on the left. -->
+    <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
         android:layout_margin="24dp"
-        android:contentDescription="@string/sharing_toggle_start"
-        android:src="@drawable/ic_my_location"
-        app:backgroundTint="@color/sharing_off_color"
-        app:tint="@android:color/white" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
-    <!-- D5: the ONE new element of the map: the Parking button, an icon only (hidden while there is no parking record), and the one-line card it opens. -->
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/btnCar"
+        <!-- D5: the Parking button, an icon only (hidden while there is no parking record); it opens the card below. -->
+        <com.google.android.material.floatingactionbutton.FloatingActionButton
+            android:id="@+id/btnCar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="12dp"
+            android:contentDescription="@string/parking_button"
+            android:src="@drawable/ic_parking"
+            android:visibility="gone"
+            app:backgroundTint="@android:color/white"
+            app:fabSize="mini"
+            app:tint="@color/ic_launcher_background" />
+
+        <com.google.android.material.floatingactionbutton.FloatingActionButton
+            android:id="@+id/fabShare"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/sharing_toggle_start"
+            android:src="@drawable/ic_my_location"
+            app:backgroundTint="@color/sharing_off_color"
+            app:tint="@android:color/white" />
+    </LinearLayout>
+
+    <!-- Above the buttons, or above the trace panel (MapActivity.placeCarCard); it scrolls when there is little room. -->
+    <ScrollView
+        android:id="@+id/carCard"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
+        android:layout_marginStart="24dp"
         android:layout_marginEnd="24dp"
-        android:layout_marginBottom="96dp"
-        android:contentDescription="@string/parking_button"
-        android:src="@drawable/ic_parking"
-        android:visibility="gone"
-        app:backgroundTint="@android:color/white"
-        app:tint="@color/ic_launcher_background" />
-
-    <LinearLayout
-        android:id="@+id/llCarCard"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom|end"
-        android:layout_marginEnd="24dp"
-        android:layout_marginBottom="152dp"
+        android:layout_marginBottom="92dp"
         android:background="@drawable/status_chip_background"
-        android:orientation="vertical"
-        android:padding="12dp"
         android:visibility="gone">
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="12dp">
         <TextView
             android:id="@+id/tvCarCard"
             android:layout_width="wrap_content"
@@ -180,6 +192,8 @@
                 android:text="@string/car_forget" />
         </LinearLayout>
     </LinearLayout>
+    </ScrollView>
+
     <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"

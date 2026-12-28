@@ -5,9 +5,18 @@ import org.junit.Test
 
 class StyleKeysTest {
     @Test
-    fun `in solo mode my own point is own self, never pt`() {
-        assertEquals("own:self", StyleKeys.keyOf(null, null, null, "me", solo = true, i = 3))
-        assertEquals("pt:3", StyleKeys.keyOf(null, null, null, "me", solo = false, i = 3))
+    fun `a point that names no sender is this phone, alone or in a group`() {
+        assertEquals(StyleKeys.SELF, StyleKeys.keyOf(null, null, null, null))
+        assertEquals(StyleKeys.SELF, StyleKeys.keyOf(null, null, "alice", "me"))
+        assertEquals(StyleKeys.SELF, StyleKeys.keyOf("alice", "ME", "alice", "me"))
+        assertEquals("own:tablet", StyleKeys.keyOf("alice", "tablet", "alice", "me"))
+        assertEquals("bob", StyleKeys.keyOf("bob", "b1", "alice", "me"))
+    }
+
+    @Test
+    fun `the map of a group shows its members and this phone only`() {
+        val ids = setOf("me", "b1")
+        assertEquals(listOf(true, true, false), listOf(null, "B1", "gone").map { StyleKeys.belongs(it, ids) })
     }
 
     @Test

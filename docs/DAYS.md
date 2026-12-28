@@ -28,7 +28,7 @@ q7 (open, proposed yes) and is OFF by default.
   midnight; a display may cut it at midnight (the phone's day timeline does).
 - Modes (`mode_guess`, one of): `walk`, `run`, `bike`, `vehicle`. Corrections (`mode_user`, one of): `walk`,
   `run`, `bike`, `vehicle`, `car`, `train`, `bus`, `tram`, `other_vehicle`, `other`, or `null` (not corrected). The EFFECTIVE
-  mode is `mode_user` if not null, otherwise `mode_guess`; every statistic and export uses the effective mode. (UI-A1, 2026-12-15: `vehicle` is also a valid correction: the owner confirms the detector's own word without choosing a sub-type; it counts as the Car colour family. UI-A2: a viewer shows the activity as a plain word, without "?"; bold only when `mode_user` is set.)
+  mode is `mode_user` if not null, otherwise `mode_guess`; every statistic and export uses the effective mode. (UI-A1, 2026-12-15: `vehicle` is also a valid correction: the owner confirms the detector's own word without choosing a sub-type; it counts as the Car colour family. FB6, 2026-12-28: `car` and `other_vehicle` are read as `vehicle` everywhere, in `mode_user` and as keys of `byMode` (add their seconds, metres, trips and histograms): one activity, "Vehicle". The phone no longer writes nor uploads them; days stored or uploaded before may still hold them, and a reader MUST accept them. UI-A2: a viewer shows the activity as a plain word, without "?"; bold only when `mode_user` is set.)
   A reader MUST accept an unknown mode string and show it as "Other" (never fail).
 - Gap reasons are the F5 codes (`process_restarted`, `alarm_late`, `service_overdue`, `timer_late`, `location_off`,
   `permission_missing`, `recording_off`, `no_fix`, `no_gps_fix` (MV4: only coarse or non-GPS fixes for several cycles), `unknown`); `gap_movement` is the F11 value stored on the first
@@ -359,11 +359,11 @@ Written while building D6 (activity guess and correction) and D7 (Stats), branch
     stale guess from the stored evidence; it MUST NOT be uploaded). A trip stored before D6 has none of them: the phone
     re-guesses it once from its stored speeds with `vehicle_share` taken from its old label (walk 0, vehicle 1); a day
     that was final stays final, `rev` increases, distance and time are unchanged, only the per-mode lines can move.
-19. CORRECTION (D6-2). The owner taps the activity label of a trip (trip card or timeline row) and picks one of `walk`,
-    `run`, `bike`, `car`, `train`, `bus`, `tram`, `other_vehicle`, `other`, or "Use the app's guess" (back to
+19. CORRECTION (D6-2). The owner touches and holds a trip row (FB5), or taps the activity on the trip card, and picks one of `walk`,
+    `run`, `bike`, `vehicle`, `train`, `bus`, `tram`, `other` (FB6), or "Use the app's guess" (back to
     `mode_user` null). The change is stored in the day summary at once (`rev` + 1) and `byMode` is recomputed by
     EFFECTIVE mode (a corrected trip leaves its guessed mode and joins the chosen one, with its histogram). The
-    original guess and its confidence stay in the trip. The phone shows "Vehicle?" for a guess and "Car" for a choice.
+    original guess and its confidence stay in the trip. On the rows the phone shows the picture of the activity, with a tick for a choice.
     A final day is never rebuilt, so a correction on it cannot be lost; when today or yesterday is rebuilt the
     correction is carried to the new trip with the same `start`, else to the previous trip it overlaps most (at least
     half of the shorter one), each previous trip used once. A trip split in two keeps the correction on its first part.
@@ -481,14 +481,14 @@ Written while building U3 (shared activity palette), branch `p1c-batch`, 2026-12
     | 0 | `walk` | Walk | bluish green #009E73 | #008662 | #08A177 | `walk` |
     | 1 | `run` | Run | vermillion #D55E00 | #833A00 | #DD7C2F | `run` |
     | 2 | `bike` | Bike | blue #0072B2 | #004C76 | #7FB8D8 | `bike` |
-    | 3 | `car` | Car | orange #E69F00 | #A97500 | #ECB73F | `car`, `vehicle` (the app's generic guess) |
+    | 3 | `car` | Vehicle | orange #E69F00 | #A97500 | #ECB73F | `vehicle`, and the old words `car`, `other_vehicle` (FB6) |
     | 4 | `public` | Public transport | reddish purple #CC79A7 | #915677 | #CF80AB | `train`, `bus`, `tram` |
-    | 5 | `other` | Other | grey | #4E4E4E | #BFBFBF | `other_vehicle`, `other`, `unknown`, anything not listed |
+    | 5 | `other` | Other | grey | #4E4E4E | #BFBFBF | `other`, `unknown`, anything not listed |
 
     Rules. The slot is FIXED: a legend, a picker or a calendar cell always lists the families in slot order, so an activity
     can be read by position and not only by colour. The text label always stays next to a colour (statistics keep the exact
-    names car, train, bus...; the family colour only groups them). The picker lists the nine activities in this order: walk,
-    run, bike, car, train, bus, tram, other vehicle, other. Dark theme = the viewer's dark mode (`prefers-color-scheme` or its
+    names vehicle, train, bus...; the family colour only groups them). The picker lists the eight activities in this order: walk,
+    run, bike, vehicle, train, bus, tram, other. Dark theme = the viewer's dark mode (`prefers-color-scheme` or its
     own switch). A value above this table is never invented by a reader: an unknown mode is `other`. On the phone it is used by
     the trip card, the timeline rows, the Stats bars and the picker; the calendar (U2) will reuse it.
 

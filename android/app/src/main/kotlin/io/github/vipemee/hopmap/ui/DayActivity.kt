@@ -18,6 +18,8 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import io.github.vipemee.hopmap.R
 import io.github.vipemee.hopmap.auth.SecureStore
@@ -41,9 +43,9 @@ import java.time.ZoneId
 
 /**
  * D3-2, screens 2 and 3 of docs/DAYS-UX.md: the timeline of one day (stays and trips; a silent period is not drawn, OD-3), previous and
- * next day by buttons or swipe, a tap on a row shows that part on the map, a tap on a trip opens its card
- * (show on map, export GPX). The pencil of a place names it (kept on this
- * phone only, used again at every later visit); the cross removes a place between two trips of the same activity, which become one.
+ * next day by buttons or swipe. FB4, FB5: a tap on a line opens its menu (show on map, export GPX...), touch and hold changes it: the
+ * activity of a trip; the name of a place (kept on this phone only, used again at every later visit) or its removal, when it lies
+ * between two trips of the same activity, which become one.
  */
 class DayActivity : AppCompatActivity() {
 
@@ -148,6 +150,7 @@ class DayActivity : AppCompatActivity() {
         val before = days.firstOrNull { it.date == LocalDate.parse(d.date).minusDays(1).toString() }
         val tl = DayTimeline.rows(d, before, zone, names, DaysRepository.mergeTolMs(this))
         if (tl.isEmpty()) rows.addView(note(getString(R.string.day_nothing)))
+        else rows.addView(note(getString(R.string.day_hint)).apply { textSize = 13f; setPadding(dp(16), dp(4), dp(16), dp(4)) })
         for (r in tl) rows.addView(rowView(r))
         d.steps?.takeIf { it > 0 }?.let { rows.addView(note(DayText.steps(it))) }
     }
@@ -167,41 +170,63 @@ class DayActivity : AppCompatActivity() {
             setBackgroundResource(selectableBackground())
         }
         val c = attrColor(com.google.android.material.R.attr.colorOnSurface)
-        val leftView = TextView(this).apply {
-            text = r.left; textSize = 17f; setTextColor(c)
-            // UI-A2: a trip activity is bold only when the user changed or validated it; places stay bold
-            setTypeface(typeface, if (r.trip == null || DayText.tripBold(r.trip)) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
-            // D6-2: a tap on the activity label of a trip (not the rest of the row) changes the activity.
-            if (r.kind == TimelineRow.Kind.TRIP && r.trip != null) {
-                minHeight = dp(48); gravity = Gravity.CENTER_VERTICAL
-                if (!r.trip.gapOnly) ActivityDots.mark(this, r.trip.mode)
-                setOnClickListener { pickActivity(r.trip, reopenCard = false) }
-            }
+        val trip = r.trip
+        if (trip != null) {
+            // FB5: the activity is a picture; a tick says that the user chose it (UI-A2: bold when it was a word).
+            line.addView(ActivityDots.iconView(this, trip.mode), LinearLayout.LayoutParams(dp(28), dp(28)))
+            if (DayText.tripBold(trip)) line.addView(android.widget.ImageView(this).apply {
+                setImageResource(R.drawable.ic_check)
+                imageTintList = android.content.res.ColorStateList.valueOf(c)
+            }, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginStart = dp(4) })
+            line.addView(View(this), LinearLayout.LayoutParams(0, 0, 1f))
+            line.contentDescription = DayText.tripSpoken(trip, zone)
+        } else {
+            line.addView(TextView(this).apply { text = r.left; textSize = 17f; setTextColor(c); setTypeface(typeface, android.graphics.Typeface.BOLD) },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
-        line.addView(leftView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        line.addView(TextView(this).apply { text = r.right; textSize = 15f; setTextColor(c); gravity = Gravity.END },
+        line.addView(TextView(this).apply { text = r.right; textSize = 15f; setTextColor(c); gravity = Gravity.END; setPadding(dp(8), 0, 0, 0) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        line.setOnClickListener {
-            when (r.kind) {
-                TimelineRow.Kind.TRIP -> r.trip?.let { tripCard(it) }
-                TimelineRow.Kind.STAY -> showOnMap(r.fromMs, r.toMs, r.left, r.place)
-            }
-        }
-        if (r.kind == TimelineRow.Kind.STAY && r.place != null) {
-            line.setOnLongClickListener { renamePlace(r.place); true }
-            line.addView(iconButton(R.drawable.ic_edit, getString(R.string.place_rename_action, r.left)) { renamePlace(r.place) })
-        }
-        r.removable?.let { s -> line.addView(iconButton(R.drawable.ic_close, getString(R.string.place_remove_action, r.left)) { removePlace(s, true) }) }
+        // The same gestures on every line: a tap opens its menu, touch and hold changes it. TalkBack offers both, and each change by name.
+        line.setOnClickListener { if (trip != null) tripCard(trip) else placeCard(r) }
+        line.setOnLongClickListener { if (trip != null) pickActivity(trip, reopenCard = false) else changePlace(r); true }
+        ViewCompat.replaceAccessibilityAction(line, AccessibilityActionCompat.ACTION_CLICK, getString(R.string.day_menu), null)
+        if (trip != null) {
+            ViewCompat.replaceAccessibilityAction(line, AccessibilityActionCompat.ACTION_LONG_CLICK, getString(R.string.act_change), null)
+            ViewCompat.addAccessibilityAction(line, getString(R.string.act_change)) { _, _ -> pickActivity(trip, reopenCard = false); true }
+        } else for ((label, action) in placeChanges(r)) ViewCompat.addAccessibilityAction(line, label) { _, _ -> action(); true }
         return line
     }
 
+    /** What can be changed of the place of a line. */
+    private fun placeChanges(r: TimelineRow): List<Pair<String, () -> Unit>> = listOfNotNull(
+        r.place?.let { id -> getString(R.string.place_rename_action) to { renamePlace(id) } },
+        getString(R.string.place_remove_action) to {
+            val s = r.removable
+            if (s != null) removePlace(s, true)
+            else com.google.android.material.snackbar.Snackbar.make(rows, R.string.place_not_removable, com.google.android.material.snackbar.Snackbar.LENGTH_LONG).show()
+        },
+    )
 
-    private fun iconButton(icon: Int, what: String, tap: () -> Unit) = android.widget.ImageButton(this).apply {
-        setImageResource(icon); contentDescription = what
-        imageTintList = android.content.res.ColorStateList.valueOf(attrColor(com.google.android.material.R.attr.colorOnSurfaceVariant))
-        setBackgroundResource(selectableBackground())
-        layoutParams = LinearLayout.LayoutParams(dp(44), dp(48))
-        setOnClickListener { tap() }
+    private fun changePlace(r: TimelineRow) {
+        val changes = placeChanges(r)
+        AlertDialog.Builder(this).setTitle(r.left)
+            .setItems(changes.map { it.first }.toTypedArray()) { _, which -> changes[which].second() }
+            .setNegativeButton(R.string.place_rename_cancel, null).show()
+    }
+
+    /** The menu of a place, as [tripCard] for a trip. */
+    private fun placeCard(r: TimelineRow) {
+        val sheet = BottomSheetDialog(this)
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(20), dp(20), dp(24)) }
+        box.addView(TextView(this).apply { text = r.left; textSize = 20f; setTypeface(typeface, android.graphics.Typeface.BOLD) })
+        box.addView(TextView(this).apply { text = r.right; textSize = 16f; setPadding(0, dp(8), 0, dp(12)) })
+        val actions = listOf<Pair<String, () -> Unit>>(getString(R.string.trip_show_map) to { showOnMap(r.fromMs, r.toMs, r.left, r.place) }) + placeChanges(r)
+        for ((label, action) in actions) box.addView(
+            Button(this).apply { text = label; setOnClickListener { sheet.dismiss(); action() } },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { bottomMargin = dp(8) },
+        )
+        sheet.setContentView(ScrollView(this).apply { addView(box) })
+        sheet.show()
     }
 
     /** OF-C10: the place goes and the two trips around it are one, or it comes back ([removed] false). The stored day keeps both. */
@@ -252,7 +277,7 @@ class DayActivity : AppCompatActivity() {
             text = DayText.tripLabel(t); textSize = 20f; setTypeface(typeface, if (DayText.tripBold(t)) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL) // UI-A2
             minHeight = dp(48); gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, dp(12), 0)
             paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
-            if (!t.gapOnly) ActivityDots.mark(this, t.mode, 14)
+            if (!t.gapOnly) ActivityDots.mark(this, t.mode)
             setOnClickListener { sheet.dismiss(); pickActivity(t, reopenCard = true) }
         })
         head.addView(TextView(this).apply {
@@ -282,7 +307,7 @@ class DayActivity : AppCompatActivity() {
         box.addView(mapBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)))
         box.addView(gpxBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(8) })
         if (!t.gapOnly) box.addView(backBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(8) })
-        sheet.setContentView(box)
+        sheet.setContentView(ScrollView(this).apply { addView(box) }) // landscape, large fonts
         sheet.show()
     }
 
@@ -296,12 +321,12 @@ class DayActivity : AppCompatActivity() {
         val labels = ArrayList(modes.map { DayText.modeLabel(it) })
         val values = ArrayList<String?>(modes)
         if (t.modeUser != null) { labels.add(getString(R.string.act_pick_guess)); values.add(null) }
-        // U3: each activity carries its family colour (the same dot as the rows); "Use the app's guess" has none.
+        // U3: each activity carries its picture in its family colour, as in the rows; "Use the app's guess" has none.
         val adapter = object : android.widget.ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, labels) {
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
                 val v = super.getView(position, convertView, parent) as TextView
                 val m = values[position]
-                if (m != null) ActivityDots.mark(v, m, 14) else v.setCompoundDrawablesRelative(null, null, null, null)
+                if (m != null) ActivityDots.mark(v, m) else v.setCompoundDrawablesRelative(null, null, null, null)
                 return v
             }
         }

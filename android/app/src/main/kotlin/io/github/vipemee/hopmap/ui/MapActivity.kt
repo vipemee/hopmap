@@ -183,7 +183,7 @@ class MapActivity : AppCompatActivity() {
                     moveMap(TraceCamera.Move.USER_ASKED, "phone tapped", 16.0, CameraUpdateFactory.newLatLngZoom(row.ll, 16.0), animate = true)
                     dialog.dismiss()
                     // FW: markers cannot be reached with TalkBack, the list opens the same bubble.
-                    members.values.firstOrNull { StyleKeys.styleKeyOf(it.key) == row.key }?.let { openBubble(it) }
+                    members.values.firstOrNull { it.key == row.key }?.let { openBubble(it) }
                 }
             }
             line.addView(label, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -296,7 +296,7 @@ class MapActivity : AppCompatActivity() {
                     } else {
                         // Local-only user who already dismissed the welcome: never auto-start
                         // recording again (an explicit OFF must survive relaunches).
-                        drawLastKnownOwnPosition()
+                        drawLastKnown()
                     }
                 }
                 // Guided tour, shown once.
@@ -348,37 +348,6 @@ class MapActivity : AppCompatActivity() {
     }
 
     /**
-     * First launch without an account: show the device's current position on the map
-     * (locally only, nothing is recorded until a Murena account is signed in).
-     * Last known position shown immediately, then a fresh fix in the background.
-     */
-    private fun showOwnPositionLocally() {
-        val perms = mutableListOf(
-            Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.ACCESS_COARSE_LOCATION,
-        )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            perms.add(Manifest.permission.POST_NOTIFICATIONS)
-        }
-        reqPermissions.launch(perms.toTypedArray())
-        drawLastKnownOwnPosition()
-        uiScope.launch(Dispatchers.IO) {
-            try {
-                // F8: coarse provisional fixes are never drawn; the definitive position only.
-                val loc = io.github.vipemee.hopmap.location.LocationProvider.getFreshLocation(this@MapActivity)
-                val feature = definitiveForDisplay(io.github.vipemee.hopmap.location.LocationProvider.buildGeoJson(loc))
-                if (feature != null) {
-                    withContext(Dispatchers.Main) {
-                        drawPoints(JSONArray().put(JSONObject(feature)))
-                    }
-                }
-            } catch (e: Exception) {
-                LogFile.log(TAG, "local position: ${e.message}")
-            }
-        }
-    }
-
-    /**
      * Shows the last known position immediately (without waiting for GPS).
      * lastKnown() can block up to a few seconds (Tasks.await on the fused provider),
      * so it MUST NOT run on the main thread (ANR): the lookup runs on IO, the drawing
@@ -402,12 +371,25 @@ class MapActivity : AppCompatActivity() {
         return if (verdict.accepted) feature else SecureStore.loadOwnLastPosition(this)
     }
 
-    private fun drawLastKnownOwnPosition() {
+    /**
+     * FB1: everyone the map knows, from this phone's memory only: the positions of the group already read, and this phone's own.
+     * Drawing this phone alone made the others disappear until the next reading.
+     */
+    private fun lastKnownPoints(own: String? = definitiveOwnFeature()): JSONArray {
+        val group = GroupSync.active(this) ?: return JSONArray().also { a -> own?.let { a.put(JSONObject(it)) } }
+        val points = GroupSync.positions(this, group)
+        if (own != null && SecureStore.loadOwnLastPosition(this) == null) points.put(JSONObject(own))
+        return points
+    }
+
+    private fun drawLastKnown() {
         uiScope.launch(Dispatchers.IO) {
-            val feature = definitiveOwnFeature() ?: return@launch
+            val own = definitiveOwnFeature()
+            val points = lastKnownPoints(own)
+            if (points.length() == 0) return@launch
             withContext(Dispatchers.Main) {
-                drawPoints(JSONArray().put(JSONObject(feature)))
-                val c = JSONObject(feature).getJSONObject("geometry").getJSONArray("coordinates")
+                drawPoints(points)
+                val c = JSONObject(own ?: return@withContext).getJSONObject("geometry").getJSONArray("coordinates")
                 lastOwnLatLng = LatLng(c.getDouble(1), c.getDouble(0))
                 moveMap(TraceCamera.Move.FOLLOW_OWN, "last known position", 15.0, CameraUpdateFactory.newLatLngZoom(lastOwnLatLng!!, 15.0)) // U9: never in trace mode
             }
@@ -426,7 +408,7 @@ class MapActivity : AppCompatActivity() {
     // --- OF-D1: guided tour ---
 
     private val tourLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        if (r.resultCode == RESULT_OK) binding.root.post { showCoachMarks() } else drawLastKnownOwnPosition()
+        if (r.resultCode == RESULT_OK) binding.root.post { showCoachMarks() } else drawLastKnown()
     }
 
     private fun startTour() = tourLauncher.launch(Intent(this, TourActivity::class.java))
@@ -931,7 +913,7 @@ class MapActivity : AppCompatActivity() {
         uiScope.launch(Dispatchers.IO) { SecureStore.logEvent(this@MapActivity, "manual_refresh") }
         // Show the last known position right away: the map zooms immediately
         // without waiting for the fresh GPS fix + the network sync below.
-        drawLastKnownOwnPosition()
+        drawLastKnown()
         updateStatusIcons() // refresh the top icons immediately (location switch etc.)
         uiScope.launch(Dispatchers.IO) {
             try {
@@ -1037,7 +1019,7 @@ class MapActivity : AppCompatActivity() {
                     syncOnce()
                 } catch (e: Exception) {
                     LogFile.log(TAG, "refresh sync: ${e.message}")
-                    JSONArray()
+                    lastKnownPoints()
                 }
                 if (traceMode) {
                     redrawTrace()
@@ -1077,10 +1059,11 @@ class MapActivity : AppCompatActivity() {
         } catch (e: Exception) {
             LogFile.log(TAG, "flush outbox solo: ${e.message}")
         }
-        val current = solo.readCurrentPosition(this@MapActivity)
-            ?: SecureStore.loadOwnLastPosition(this@MapActivity)?.let { JSONObject(it) }
-            ?: return JSONArray()
-        return JSONArray().put(current)
+        // FB1: the later of the two; the file is only as recent as the last upload.
+        val stored = solo.readCurrentPosition(this@MapActivity)
+        val own = SecureStore.loadOwnLastPosition(this@MapActivity)
+        val current = if (own != null && (stored == null || io.github.vipemee.hopmap.location.OwnPosition.isNewer(stored.toString(), own))) JSONObject(own) else stored
+        return JSONArray().also { a -> current?.let { a.put(it) } }
     }
 
     // --- Personal trace (account private folder): heatmap + timeline ---
@@ -1098,6 +1081,9 @@ class MapActivity : AppCompatActivity() {
 
     private fun setupCar() {
         binding.btnCar.setOnClickListener { showCarCard() }
+        binding.llTracePanel.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (binding.carCard.visibility == android.view.View.VISIBLE) binding.carCard.post { placeCarCard() }
+        }
         binding.btnCarForget.setOnClickListener {
             uiScope.launch(Dispatchers.IO) {
                 io.github.vipemee.hopmap.days.ParkingRecorder.forget(this@MapActivity)
@@ -1127,7 +1113,7 @@ class MapActivity : AppCompatActivity() {
     }
 
     private fun hideCarCard() {
-        binding.llCarCard.visibility = android.view.View.GONE
+        binding.carCard.visibility = android.view.View.GONE
         carMarker?.let { map?.removeMarker(it) }
         carMarker = null
     }
@@ -1135,7 +1121,7 @@ class MapActivity : AppCompatActivity() {
     /** Tap on Car: centre on the parking position and show ONE line ("Parked at 08:42 - 350 m from you"). */
     private fun showCarCard() {
         val r = carRecord ?: return
-        if (binding.llCarCard.visibility == android.view.View.VISIBLE) { hideCarCard(); return }
+        if (binding.carCard.visibility == android.view.View.VISIBLE) { hideCarCard(); return }
         val m = map ?: return
         val ll = LatLng(r.lat, r.lon)
         moveMap(TraceCamera.Move.USER_ASKED, "car", 16.0, CameraUpdateFactory.newLatLngZoom(ll, 16.0), animate = true)
@@ -1148,8 +1134,19 @@ class MapActivity : AppCompatActivity() {
                 val d = io.github.vipemee.hopmap.days.DayText.distance(Math.round(io.github.vipemee.hopmap.util.Geo.distanceM(own.lat, own.lon, r.lat, r.lon)))
                 getString(if (r.manual) R.string.car_card_manual else R.string.car_card, time, d)
             }
-            binding.llCarCard.visibility = android.view.View.VISIBLE
+            placeCarCard()
+            binding.carCard.visibility = android.view.View.VISIBLE
         }
+    }
+
+    /** FB3: above the buttons; in My trace above the panel, unless the screen has no room left there (landscape, large font). */
+    private fun placeCarCard() {
+        val panel = binding.llTracePanel
+        val room = if (panel.visibility == android.view.View.VISIBLE) panel.top else 0
+        val parent = binding.carCard.parent as android.view.View
+        val lp = binding.carCard.layoutParams as android.view.ViewGroup.MarginLayoutParams
+        lp.bottomMargin = if (room >= dp(180)) parent.height - room + dp(8) else dp(92)
+        binding.carCard.layoutParams = lp
     }
 
     /** Long press on the map: "Mark parking here?" then the place pressed becomes the parking. */
@@ -1931,18 +1928,20 @@ class MapActivity : AppCompatActivity() {
             val group = GroupSync.active(this)
             val accounts = group?.members.orEmpty().filter { it.account.isNotEmpty() }.associate { it.id.lowercase() to it.account }
             // As the group lists it: the sign-in name can be an e-mail address, unlike the account of the other members.
+            val memberIds = group?.members.orEmpty().map { it.id.lowercase() }.toSet()
             val ownAccount = group?.let { accounts[it.memberId.lowercase()] } ?: SecureStore.loadAccount(this)?.login
             val newestByUser = linkedMapOf<String, Int>()
             for (i in 0 until points.length()) {
                 val f = points.optJSONObject(i) ?: continue
                 val p = f.optJSONObject("properties")
                 val sender = p?.optString(GroupPositions.SENDER, "")?.ifEmpty { null }
+                if (group != null && !StyleKeys.belongs(sender, memberIds + group.memberId.lowercase())) continue // someone who left, or another group
                 val account = when {
                     group == null || sender == null -> null
                     sender.equals(group.memberId, ignoreCase = true) -> ownAccount
                     else -> accounts[sender.lowercase()] ?: sender
                 }
-                val key = StyleKeys.keyOf(account, sender, ownAccount, group?.memberId, group == null, i)
+                val key = StyleKeys.keyOf(account, sender, ownAccount, group?.memberId)
                 val ts = io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(f.toString())
                 val prev = newestByUser[key]
                 if (prev == null || ts >= io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(points.optJSONObject(prev).toString())) {
@@ -1952,7 +1951,7 @@ class MapActivity : AppCompatActivity() {
             // Stable animal per device (persisted): this phone = 0, then first free style.
             val gid = group?.id ?: ""
             val styles = SecureStore.loadMemberStyles(this, gid).toMutableMap()
-            var stylesChanged = false
+            var stylesChanged = styles.remove(StyleKeys.UNKNOWN) != null // the look an unsigned point had taken
             deviceRows.clear()
             hiddenDevices = SecureStore.loadHiddenDevices(this, gid)
             val density = resources.displayMetrics.density
@@ -1962,17 +1961,14 @@ class MapActivity : AppCompatActivity() {
             drawnOwnStyle = ownChoice
             val resolved: Map<String, Int> = if (solo) emptyMap() else {
                 val entries = LinkedHashMap<String, StyleAssignment.Entry>()
-                for ((userKey, i) in newestByUser.entries.sortedBy { it.value }) {
-                    val sk = StyleKeys.styleKeyOf(userKey)
-                    if (sk in entries) continue
+                for ((sk, i) in newestByUser.entries.sortedBy { it.value }) {
                     val props = points.getJSONObject(i).optJSONObject("properties")
                     entries[sk] = if (sk == StyleKeys.SELF) StyleAssignment.Entry(sk, ownChoice, SecureStore.loadGroupJoinedAt(this, gid))
                     else StyleAssignment.Entry(sk, StyleAssignment.desiredOf(props, AnimalStyles.STYLES.size), StyleAssignment.joinedOf(props))
                 }
                 StyleAssignment.resolve(entries.values.toList(), styles, AnimalStyles.STYLES.size)
             }
-            for ((userKey, i) in newestByUser.entries.sortedBy { it.value }) {
-                val styleKey = StyleKeys.styleKeyOf(userKey)
+            for ((styleKey, i) in newestByUser.entries.sortedBy { it.value }) {
                 val styleIdx = if (solo) StyleKeys.styleFor(styleKey, styles, true, AnimalStyles.STYLES.size, ownChoice)
                 else resolved[styleKey] ?: StyleKeys.styleFor(styleKey, styles, false, AnimalStyles.STYLES.size)
                 if (styles[styleKey] != styleIdx) {
@@ -2021,8 +2017,8 @@ class MapActivity : AppCompatActivity() {
                 val marker = m.addMarker(MarkerOptions().position(ll).title(title).snippet(snippet.toString()).icon(icon))
                 markers.add(marker)
                 if (isOwn) ownMarker = marker
-                else if (group != null && !userKey.startsWith("pt:")) {
-                    members[marker.id] = MemberBubble.Member(userKey, marker, title, snippet.toString(), RefreshWait.snapshot(f))
+                else if (group != null) {
+                    members[marker.id] = MemberBubble.Member(styleKey, marker, title, snippet.toString(), RefreshWait.snapshot(f))
                 }
 
                 // Heading arrow: when the fix carries a bearing, a small triangle is drawn

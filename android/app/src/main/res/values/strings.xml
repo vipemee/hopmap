@@ -448,8 +448,14 @@
     <string name="stats_show_trace">Show the trace on the map</string>
     <string name="map_account">Murena account: %1$s</string>
     <string name="map_account_unknown">Murena account: not known to this phone</string>
-    <string name="place_rename_action">Name this place: %1$s</string>
-    <string name="place_remove_action">Remove %1$s and join the two trips around it</string>
+    <string name="act_chosen">chosen by you</string>
+    <string name="act_guessed">the app\'s guess</string>
+    <string name="act_change">Change the activity</string>
+    <string name="day_menu">Open the menu</string>
+    <string name="day_hint">Tap a line for its menu, touch and hold to change it.</string>
+    <string name="place_rename_action">Rename</string>
+    <string name="place_remove_action">Remove</string>
+    <string name="place_not_removable">Only a place between two trips of the same activity can be removed.</string>
     <string name="place_removed">Place removed: the two trips are now one.</string>
     <string name="place_removed_undo">Undo</string>
     <string name="place_restore">Bring back %1$s (%2$s)</string>
@@ -504,7 +510,9 @@
     <!-- FW: the bubble of a tapped group member. -->
     <string name="bubble_waiting">Waiting for a fresh position from their phone. It can take about 5 minutes.</string>
     <string name="bubble_fresh">Their phone has just sent this.</string>
+    <string name="bubble_fresh_older">Their phone has just answered, without a newer place: the one shown is from %1$s.</string>
     <string name="bubble_arrived">News from their phone at %1$s.</string>
+    <string name="bubble_arrived_older">Their phone answered at %1$s, without a newer place: the one shown is from %2$s.</string>
     <string name="bubble_refused">Their phone does not accept requests for fresh positions.</string>
     <string name="bubble_busy">Their phone has been asked too often and does not speed up for now.</string>
     <string name="bubble_not_asked">Their phone was not asked for a fresh position: you are not sharing yours with this group.</string>
@@ -722,11 +730,9 @@
     <string name="activity_run">Run</string>
     <string name="activity_bike">Bike</string>
     <string name="activity_vehicle">Vehicle</string>
-    <string name="activity_car">Car</string>
     <string name="activity_train">Train</string>
     <string name="activity_bus">Bus</string>
     <string name="activity_tram">Tram</string>
-    <string name="activity_other_vehicle">Other vehicle</string>
     <string name="activity_other">Other</string>
     <string name="activity_public">Public transport</string>
     <string name="gap_location_off">location was switched off</string>

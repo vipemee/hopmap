@@ -25,13 +25,13 @@ class Ui1Test {
     }
 
     @Test
-    fun `the correction list offers a plain Vehicle between Bike and Car`() {
+    fun `the correction list offers one Vehicle, between Bike and Train`() {
         val m = ActivityStyle.pickerModes
         assertTrue("vehicle" in m)
         assertEquals(m.indexOf("bike") + 1, m.indexOf("vehicle"))
-        assertEquals(m.indexOf("vehicle") + 1, m.indexOf("car"))
+        assertEquals(m.indexOf("vehicle") + 1, m.indexOf("train"))
         assertEquals("Vehicle", DayText.modeLabel("vehicle"))
-        assertTrue("car and other vehicle stay", "car" in m && "other_vehicle" in m)
+        assertTrue("car and other vehicle are Vehicle", "car" !in m && "other_vehicle" !in m)
     }
 
     @Test
@@ -55,7 +55,7 @@ class Ui1Test {
         val d = driveDay()
         val t = d.trips.first { !it.gapOnly }
         assertEquals("Vehicle", DayText.tripLabel(t))
-        assertEquals("Car", DayText.tripLabel(DayBuilder.withTripMode(d, t.id, "car").trips.first { it.id == t.id }))
+        assertEquals("Bus", DayText.tripLabel(DayBuilder.withTripMode(d, t.id, "bus").trips.first { it.id == t.id }))
         assertFalse(DayText.tripLabel(t).contains("?"))
         val rows = DayTimeline.rows(d, null, utc, emptyMap()) // the day timeline rows
         assertTrue(rows.none { it.left.contains("?") })

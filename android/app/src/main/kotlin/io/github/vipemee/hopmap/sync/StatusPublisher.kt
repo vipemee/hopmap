@@ -11,6 +11,7 @@ import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import io.github.vipemee.hopmap.auth.SecureStore
 import io.github.vipemee.hopmap.group.GroupSync
+import io.github.vipemee.hopmap.location.OwnPosition
 import io.github.vipemee.hopmap.location.PositionPolicy
 import io.github.vipemee.hopmap.util.LogFile
 import io.github.vipemee.hopmap.webdav.DavCredentials
@@ -196,8 +197,9 @@ object StatusPublisher {
             val wasActive = WatchMode.active(context)
             WatchChecker.run(context)
             if (WatchMode.active(context)) {
+                val newest = OwnPosition.forUpload(context) // FB2: before the answer, which carries the last position too
                 publishSolo(context, answerFix = true)
-                SecureStore.loadOwnLastPosition(context)?.let { GroupSync.publish(context, it, always = true) }
+                newest?.let { GroupSync.publish(context, it, always = true) }
             } else if (wasActive || SecureStore.loadWatchLastAnswerFixTs(context) > 0L) {
                 publishSolo(context, force = true) // the lease ended: say so once
                 SecureStore.saveWatchLastAnswerFixTs(context, 0L)
@@ -209,8 +211,9 @@ object StatusPublisher {
 
     /** A change that must be announced at once (last gasp, location switch): solo status and, in a group, the position file. */
     fun publishNow(context: Context) {
+        val newest = OwnPosition.forUpload(context)
         publishSolo(context, force = true)
-        SecureStore.loadOwnLastPosition(context)?.let { GroupSync.publish(context, it, always = true) }
+        newest?.let { GroupSync.publish(context, it, always = true) }
     }
 
     /** Deletes the status and the request files of this device (unpair, delete all my trace). Best effort. */

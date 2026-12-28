@@ -18,7 +18,7 @@ object DaysExport {
                         .put("end", java.time.Instant.ofEpochMilli(t.end).toString())
                         .put("mode_guess", t.modeGuess)
                         .put("confidence", t.confidence ?: JSONObject.NULL)
-                        .put("mode_user", t.modeUser ?: JSONObject.NULL)
+                        .put("mode_user", t.modeUser?.let { ActivityStyle.canonical(it) } ?: JSONObject.NULL)
                         .put("distance_m", t.distanceM).put("moving_s", t.movingS)
                         .put("p50_kmh", t.p50Kmh).put("p95_kmh", t.p95Kmh)
                         .put("steps", t.steps ?: JSONObject.NULL)

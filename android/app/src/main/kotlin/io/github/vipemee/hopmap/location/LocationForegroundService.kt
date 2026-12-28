@@ -300,6 +300,7 @@ class LocationForegroundService : Service() {
                             val g2s = LocationProvider.stampGeoJson(g2, SecureStore.loadLastIntervalMs(this), movement = machine.state.label)
                             val v2 = PositionGate.check(this, g2s)
                             SecureStore.saveOwnTracePointRaw(this, PositionGate.markRaw(g2s, v2), retention)
+                            if (v2 == PositionAcceptance.Verdict.ACCEPT && loc2.hasAccuracy() && loc2.accuracy < SecureStore.loadGoodAccuracyM(this)) OwnPosition.advance(this, g2s) // FB2
                             if (v2.accepted && loc2.hasAccuracy() && loc2.accuracy < SecureStore.loadGoodAccuracyM(this)) {
                                 for (t in io.github.vipemee.hopmap.trace.TraceRecorder.offer(this, g2s, vehicle = machine.state == MovementState.VEHICLE)) {
                                     SecureStore.saveOwnTracePoint(this, t, retention)
@@ -354,6 +355,7 @@ class LocationForegroundService : Service() {
                     // F2: same acceptance rule as every other point (raw keeps it either way).
                     val v = PositionGate.check(this, g, MovementState.VEHICLE.label)
                     SecureStore.saveOwnTracePointRaw(this, PositionGate.markRaw(g, v), retention)
+                    if (v == PositionAcceptance.Verdict.ACCEPT && f.accuracy < SecureStore.loadGoodAccuracyM(this)) OwnPosition.advance(this, g) // FB2
                     if (v.accepted && f.accuracy < SecureStore.loadGoodAccuracyM(this)) {
                         // F4-3: thinned in vehicle state; only final points reach the trace and the upload queue.
                         for (t in io.github.vipemee.hopmap.trace.TraceRecorder.offer(this, g, vehicle = fixState == MovementState.VEHICLE)) {
@@ -396,7 +398,7 @@ class LocationForegroundService : Service() {
                 if (verdict == io.github.vipemee.hopmap.location.PositionAcceptance.Verdict.ACCEPT) {
                     // LOCAL STORAGE IS ALWAYS WRITTEN (local-first): works with no account at all;
                     // Murena (when present) is only a backup of this local trace.
-                    SecureStore.saveOwnLastPosition(this, current)
+                    OwnPosition.set(this, current)
                     // FILTERED trace: only when the point becomes the displayed current position.
                     val vehicleNow = machine.state == MovementState.VEHICLE
                     if (io.github.vipemee.hopmap.trace.TraceRecorder.thinningActive(this, vehicleNow)) thinnedUpload = emptyList()

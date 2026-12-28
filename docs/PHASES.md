@@ -114,7 +114,7 @@ One lookup. The viewer reads `activity`; the other words stay as they are (nothi
 | status | `status.state` | `still`, `walking`, `vehicle`, `unknown` | the live status of the phone (STATUS-REPORT.md); stays as it is. Reading guide only: `still` ~ `rest`, `walking` ~ `walk`, `vehicle` ~ `vehicle`; `run`, `bike`, `parking` do not exist there. |
 | point / phase | `activity` | `walk`, `run`, `bike`, `vehicle`, `rest`, `parking`, `unknown` | THE label. An unknown or new value is shown as `unknown`. |
 | day trip | `mode_guess` | `walk`, `run`, `bike`, `vehicle` (`unknown` for a gap-only trip) | the same word as the phase activity of that trip. |
-| day trip | `mode_user` | `walk`, `run`, `bike`, `vehicle`, `car`, `train`, `bus`, `tram`, `other_vehicle`, `other`, null | the owner's correction. For a PHASE the owner's correction is `user_activity` (enum of `activity`): `car`, `train`, `bus`, `tram`, `other_vehicle` map to `vehicle`, `other` to `unknown`. |
+| day trip | `mode_user` | `walk`, `run`, `bike`, `vehicle`, `car`, `train`, `bus`, `tram`, `other_vehicle`, `other`, null | the owner's correction. For a PHASE the owner's correction is `user_activity` (enum of `activity`): `car`, `train`, `bus`, `tram`, `other_vehicle` map to `vehicle`, `other` to `unknown`. `car` and `other_vehicle` are old words, no longer written (docs/DAYS.md section 2, FB6). |
 
 Timestamps:
 
