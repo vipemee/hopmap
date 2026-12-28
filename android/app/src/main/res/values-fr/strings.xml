@@ -151,6 +151,16 @@
     <string name="set_mv_steps_exit_mps">...à une vitesse GPS inférieure à celle-ci (m/s ; aussi la marche la plus rapide pour retrouver la voiture garée)</string>
     <string name="set_mv_steps_exit_max">...plus de pas par seconde que cela sont ignorés (pas livrés en retard)</string>
     <string name="set_mv_steps_exit_gap">...un nombre de pas qui couvre plus de temps que cela est ignoré (s)</string>
+    <string name="set_mv_probation_max">...et au plus ce nombre de positions supplémentaires par contrôle</string>
+    <string name="set_mv_two_checks">Deux contrôles de suite à une vitesse de véhicule, avec la distance correspondante, font passer en véhicule tout de suite (1 = oui, 0 = non)</string>
+    <string name="set_mv_step_stale">Des pas terminés depuis plus longtemps que cela ne signifient plus que vous marchez (s, 0 = désactivé)</string>
+    <string name="set_mv_no_steps_mps">Avancer sans faire de pas à cette vitesse ou plus demande une position de plus (m/s, 0 = désactivé)</string>
+    <string name="set_mv_no_steps_factor">...ou une distance sans pas de ce nombre de fois la précision GPS</string>
+    <string name="set_mv_no_steps_min">...parcourue en au moins ce temps (s)</string>
+    <string name="set_mv_park_leave">Un trajet qui commence à moins de cette distance de la voiture garée emmène la voiture (m, 0 = désactivé)</string>
+    <string name="set_mv_park_leave_checks">...recherché ce nombre de fois après vous en être éloigné</string>
+    <string name="set_mv_park_leg">Un tronçon au moins aussi long à une vitesse de conduite est un trajet en voiture, même s’il n’a pas été vu sur le moment (m, 0 = désactivé)</string>
+    <string name="set_mv_park_drive_steps">...avec moins de pas que cela pour 100 m</string>
     <string name="set_mv_park_walk_steps">Parking : ce nombre de pas sur une position à vitesse de marche signifie que la voiture était déjà garée (0 = désactivé)</string>
     <string name="set_mv_disp_dt">Un déplacement vu par une source quelconque compte quand les deux positions sont espacées d’au moins (s ; 0 = désactivé)</string>
     <string name="set_mv_disp_factor">...et que le déplacement vaut au moins ce multiple de la somme des deux précisions</string>

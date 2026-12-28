@@ -322,14 +322,19 @@ Written while building D1 to D4 on branch `d1-days`. Anything a viewer reader mu
     is the first point from the rest point to the end of the drive whose accuracy is at most the good-fix setting
     (20 m); with no such point nothing is recorded (the owner can mark by hand). VE4: a walk faster than
     `parking_rest_kmh` that is still labelled "vehicle" does not move the rest point, when its points carry steps
-    (`mv_parking_walk_steps`, 15) at foot speed; without steps the rule is unchanged.
+    (`mv_parking_walk_steps`, 15) at foot speed; without steps the rule is unchanged. DS5: a `no_gps_fix` gap whose two
+    ends are less than `mv_parking_near_m` apart is no gap. DS6: a stretch of `mv_parking_drive_leg_m` (100 m) or more
+    between two points at `parking_min_median_kmh` or more, with fewer than `mv_parking_drive_steps_100m` (30) steps per
+    100 m, is read as a drive whatever its label.
 14. A stop in traffic is a stop after which the drive goes on: no walking follows, so no record. A drive followed by a
     gap (train underground, phone off) gives no record. A train or a bus with continuous GPS that is left on foot
     looks like a car: it is recorded too (D6 will let the owner correct a trip; the record can be forgotten with the
     "Forget" button of the Parking card).
 15. Two parkings in a row: the later one replaces the earlier one when `parking_keep` is 1 (default). The records are
     keyed by `at`; a record is written once (a repeated detection of the same parking is ignored, and a parking the
-    owner forgot does not come back).
+    owner forgot does not come back). DS5: a record, also a manual one, is deleted when the trace goes away from within
+    `mv_parking_leave_m` (100 m) of it and the first `parking_min_drive_m` are a drive with few steps. A bus or train
+    taken that close to the car looks the same. A way with a gap in it deletes nothing.
 16. Storage: table `parking` of the encrypted store (database version 4), content encrypted with the F4 data key, one
     JSON text per record exactly as in section 5 (`manual` true and `accM` 0 for a long-press mark, `tripStart` 0). It
     is deleted by the purge that deletes the trace older than the recording period and by "Delete all my trace". The

@@ -8,6 +8,8 @@ Short note for the session that works on the phases plan (docs/PHASES.md) and fo
 - Transitions to `vehicle` come earlier: one credible reading plus one extra fix 12 s later (probation), a bike speed of 2.5 m/s with few steps, a coarse fix proven by its displacement (MV1). Transitions from `vehicle` to `stopped` come earlier too (MV2, below). Phases built from the state labels will see rides start and end up to several minutes closer to the real times than in beta32.
 - The cycles of a ride can contain one extra stored point (the probation fix), about 12 s after the cycle fix.
 
+- DS1 to DS4: `vehicle` starts sooner again. A check can hold two extra stored points (12 s apart) instead of one; two checks at a vehicle speed with the distance to match switch at once; steps older than 20 s no longer count as walking; moving without steps asks for an extra fix. No new value, no contract change.
+
 ## Settings added (all Advanced, Reset restores them)
 
 MV1: probation on/off, probation accuracy and delay, bike speed and step limit, coarse-fix accuracy, speed and displacement factor, the GPS teleport limit, the continuous-GPS station grace. See `auth/MvSettings.kt`.
@@ -27,6 +29,8 @@ A ride is labelled `vehicle` until two good GPS readings under 0.5 m/s are seen 
 
 - `gap_reason` values `timer_late`, `service_overdue` and `alarm_late` are not written on the first point of a cycle that ran late when the continuous GNSS stored fixes less than 120 s apart in between (36 such false flags in the owner's day). The contract is unchanged: the property stays optional and a reader that sees one still treats it as a gap.
 - The parking record contract (docs/DAYS.md section 5) is unchanged; records appear sooner (3 minutes after the car stopped, or at the first accepted walking point), and for rides whose walk started up to an hour after the stop.
+
+- DS5: the record is deleted when a drive leaves from within `mv_parking_leave_m` (100 m) of it (event `parking_left` in the phone's own log). A reader already handles a missing record. DS6: the parking detection also reads drives that the `movement` label missed; the stored labels are not rewritten.
 
 ## No GPS signal (MV4)
 

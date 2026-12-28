@@ -76,12 +76,20 @@ class ParkingParams(
     /** VE4: a point still labelled "vehicle" that counted this many steps, at a speed up to [footMaxKmh], belongs to the walk after the parking; 0 = off. */
     val walkSteps: Long = 15,
     val footMaxKmh: Double = 9.0,
+    /** DS5: a drive that starts within this distance (m) of the parked place takes the car away; 0 = the parking is never removed. */
+    val leaveM: Double = 100.0,
+    /** DS5: how many times the trace is read after the phone went away from the parked place. */
+    val leaveChecks: Int = 3,
+    /** DS6: a stretch between two points at least this long (m), at [minMedianKmh] or more and with few steps, is a drive whatever the label; 0 = labels only. */
+    val driveLegM: Double = 100.0,
+    /** DS5, DS6: "few steps": fewer than this per 100 m (a walk or a run makes 80 to 140). */
+    val driveStepsPer100m: Double = 30.0,
 )
 
 object ParkingRule {
 
     /**
-     * Looks in [fixes] (the FILTERED trace, oldest first) for the latest drive that ended in a parking and returns
+     * Looks in [trace] (the FILTERED trace, oldest first) for the latest drive that ended in a parking and returns
      * the record, or null. Pure and unit-tested; it reads no GPS and costs nothing at run time.
      *
      * 1. The drive is the run of consecutive "vehicle" points that ends at the last "vehicle" point L followed by
@@ -99,7 +107,8 @@ object ParkingRule {
      * 5. The position is a good fix (accuracy at most [ParkingParams.goodAccM]) among the points from the rest point
      *    to L, the earliest first; none = no record (the owner can mark by hand).
      */
-    fun find(fixes: List<Fix>, p: ParkingParams): ParkingRecord? {
+    fun find(trace: List<Fix>, p: ParkingParams): ParkingRecord? {
+        val fixes = relabelDrives(trace, p)
         val n = fixes.size
         if (n < 2) return null
         // MV3: a late timer or alarm is no gap when the stored fixes around it are dense (the continuous GNSS filled the cycle).
@@ -107,8 +116,7 @@ object ParkingRule {
             if (i <= 0) return false
             val dtS = (fixes[i].t - fixes[i - 1].t) / 1000
             if (dtS > p.hardGapS) return true
-            val r = fixes[i].gapReason ?: return false
-            return !(r in SOFT_GAPS && dtS <= p.denseGapS)
+            return hardGap(fixes[i - 1], fixes[i], p)
         }
         // W: the last walking point that follows a vehicle point; L: the vehicle point before it.
         var w = -1
@@ -187,6 +195,95 @@ object ParkingRule {
         return null
     }
 
+    private fun dist(a: Fix, b: Fix) = Geo.distanceM(a.lat, a.lon, b.lat, b.lon)
+
+    /**
+     * A gap reason that hides something. DS5: GPS that was lost and came back at the same place (a parked car, a garage) hides nothing: the
+     * phone was recording all the time.
+     */
+    private fun hardGap(a: Fix, b: Fix, p: ParkingParams): Boolean {
+        val r = b.gapReason ?: return false
+        val dtS = (b.t - a.t) / 1000
+        if (r in SOFT_GAPS && dtS <= p.denseGapS) return false
+        return !(r == NO_FIX && dist(a, b) < p.nearM)
+    }
+
+    private fun kmh(a: Fix, b: Fix): Double { val dt = (b.t - a.t) / 1000.0; return if (dt > 0) dist(a, b) / dt * 3.6 else 0.0 }
+
+    private fun fewSteps(steps: Long, m: Double, p: ParkingParams) = steps < p.driveStepsPer100m * m / 100.0
+
+    /**
+     * DS6: the label is the state the phone believed at that moment; a drive it saw late or never is still in the trace. The two ends of a
+     * stretch of [ParkingParams.driveLegM] or more, covered at driving speed with known and few steps, are "vehicle", and so are the slower
+     * points without steps next to it (the car pulls out, the car parks).
+     */
+    fun relabelDrives(fixes: List<Fix>, p: ParkingParams): List<Fix> {
+        if (p.driveLegM <= 0.0 || fixes.size < 2) return fixes
+        val drive = BooleanArray(fixes.size)
+        fun open(i: Int) = (fixes[i].t - fixes[i - 1].t) / 1000 <= p.denseGapS && !hardGap(fixes[i - 1], fixes[i], p)
+        for (i in 1 until fixes.size) {
+            val st = fixes[i].steps ?: continue
+            val d = dist(fixes[i - 1], fixes[i])
+            if (open(i) && d >= p.driveLegM && d > fixes[i - 1].acc + fixes[i].acc && kmh(fixes[i - 1], fixes[i]) >= maxOf(p.minMedianKmh, p.restKmh) && fewSteps(st, d, p)) {
+                drive[i - 1] = true; drive[i] = true
+            }
+        }
+        if (drive.none { it }) return fixes
+        fun slowDrive(i: Int): Boolean { // the stretch into i, at more than rest speed without steps
+            val d = dist(fixes[i - 1], fixes[i])
+            return open(i) && d > fixes[i - 1].acc + fixes[i].acc && kmh(fixes[i - 1], fixes[i]) >= p.restKmh && fewSteps(fixes[i].steps ?: 0L, d, p)
+        }
+        for (i in 1 until fixes.size) if (drive[i - 1] && !drive[i] && slowDrive(i)) drive[i] = true
+        for (i in fixes.size - 1 downTo 1) if (drive[i] && !drive[i - 1] && slowDrive(i)) drive[i - 1] = true
+        return fixes.mapIndexed { i, f ->
+            if (!drive[i] || f.movement == "vehicle") f
+            else Fix(f.t, f.lat, f.lon, f.acc, f.ele, "vehicle", f.gapReason, f.gapMovement, f.steps, f.rejected)
+        }
+    }
+
+    /**
+     * DS5: did the car parked at [rec] leave? True when, after the parking, the trace goes away from within [ParkingParams.leaveM] of it and
+     * the first [ParkingParams.minDriveM] are a drive: most of that way at driving speed, few steps in all. A walk to a bus further away, or a
+     * way that was not recorded, says nothing about the car. Returns the time it left, or null.
+     *
+     * The first stretch away from the car is special: at rest the phone measures every 15 minutes, so its duration is mostly waiting. When it
+     * is slow it proves nothing by itself, and the drive must follow it; but it must not have been a walk (its steps, or when they are
+     * unknown its length).
+     */
+    fun leftAt(rec: ParkingRecord, fixes: List<Fix>, p: ParkingParams): Long? {
+        if (p.leaveM <= 0.0) return null
+        fun near(f: Fix) = Geo.distanceM(rec.lat, rec.lon, f.lat, f.lon) <= p.leaveM + minOf(f.acc, p.leaveM / 2)
+        var i = fixes.indexOfFirst { it.t >= rec.at }
+        if (i < 0) return null
+        while (i < fixes.size - 1) {
+            if (!near(fixes[i]) || near(fixes[i + 1])) { i++; continue }
+            var way = 0.0
+            var fast = 0.0
+            var steps = 0L
+            val a = fixes[i]
+            val b = fixes[i + 1]
+            val first = dist(a, b)
+            if ((b.t - a.t) / 1000 > p.hardGapS || hardGap(a, b, p)) { i++; continue }
+            if (kmh(a, b) >= p.minMedianKmh) { way = first; fast = first; steps = b.steps ?: 0L }
+            else if (first > p.leaveM && (if (b.steps != null) !fewSteps(b.steps, first, p) else first > 2 * p.minDriveM)) { i++; continue }
+            var k = i + 2
+            while (k < fixes.size && way < p.minDriveM) {
+                if ((fixes[k].t - fixes[k - 1].t) / 1000 > p.denseGapS || hardGap(fixes[k - 1], fixes[k], p)) break
+                val d = dist(fixes[k - 1], fixes[k])
+                val st = fixes[k].steps ?: 0L
+                if (st >= p.walkSteps && !fewSteps(st, d, p)) break // on foot: to a bus stop, not to the car
+                way += d
+                if (kmh(fixes[k - 1], fixes[k]) >= p.minMedianKmh) fast += d
+                steps += st
+                k++
+            }
+            if (way >= p.minDriveM && fast >= way / 2 && fewSteps(steps, way, p)) return fixes[i].t
+            i++
+        }
+        return null
+    }
+
+    private const val NO_FIX = "no_gps_fix"
     private val SOFT_GAPS = setOf("timer_late", "service_overdue", "alarm_late")
 
     /** The record of a manual mark: the place the owner chose, the time of the mark. */

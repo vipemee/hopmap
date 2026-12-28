@@ -36,6 +36,12 @@
   <li>Group map: during an update, the members no longer disappear behind a &quot;Member pt&quot; with a default icon. That was your own phone, drawn without its name. The map now shows the last known position of each person at once, and keeps it when the update fails.</li>
   <li>In a vehicle, the group receives the newest position measured, not the one of the last recording check. No extra GPS and no extra upload. The phone in the vehicle needs this version.</li>
   <li>The bubble of a member says so when their phone answered without a newer place, and gives the time of the place shown.</li>
+<div class="fix">
+<h3>Fixes</h3>
+<ul>
+  <li>The start of a drive is seen sooner: leaving a car park slowly, a short drive, or a car taken right after a walk. At most one more GPS fix, and only when a drive seems to start.</li>
+  <li>Parking: when you drive away from the parked car, the parking is removed (a bus or a train taken within 100 m of the car removes it too). A short drive that was not noticed at the time now gives the new place.</li>
+  <li>Parking: GPS lost inside the parked car no longer prevents the parking from being recorded.</li>
 </ul>
 </div>
 
@@ -44,6 +50,7 @@
 <ul>
   <li>The desktop app of today still shows &quot;Car&quot; and &quot;Other vehicle&quot; for choices already sent.</li>
   <li>Not tried on a phone before this release: checked with automatic tests only.</li>
+  <li>Not tried on a phone before this release: checked with automatic tests and recorded days only.</li>
 </ul>
 </div>
 

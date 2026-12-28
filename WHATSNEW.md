@@ -18,6 +18,13 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 ### Good to know
 - The desktop app of today still shows "Car" and "Other vehicle" for choices already sent.
 - Not tried on a phone before this release: checked with automatic tests only.
+### Fixes
+- The start of a drive is seen sooner: leaving a car park slowly, a short drive, or a car taken right after a walk. At most one more GPS fix, and only when a drive seems to start.
+- Parking: when you drive away from the parked car, the parking is removed (a bus or a train taken within 100 m of the car removes it too). A short drive that was not noticed at the time now gives the new place.
+- Parking: GPS lost inside the parked car no longer prevents the parking from being recorded.
+
+### Good to know
+- Not tried on a phone before this release: checked with automatic tests and recorded days only.
 
 ## 0.1.0-beta47 (vs 0.1.0-beta46), pre-release
 

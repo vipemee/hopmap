@@ -61,7 +61,11 @@ object StepCounter {
     fun sampleDelta(context: Context, waitMs: Long = 2_000L): Long? = sample(context, waitMs).delta
 
     /** VE1: a delta and the real time it covers (ms, 0 = unknown): another reader (the Map's refresh) may have read the counter since the last cycle. */
-    class Sample(val delta: Long?, val dtMs: Long)
+    class Sample(
+        val delta: Long?, val dtMs: Long,
+        /** DS3: time since the last step was made (ms); null = unknown (no batched listener). */
+        val ageMs: Long? = null,
+    )
 
     /** See [sampleDelta]. */
     fun sample(context: Context, waitMs: Long = 2_000L): Sample {
@@ -128,7 +132,7 @@ object StepCounter {
         val aliveAfter = aliveBefore || anySteps
         val delta = StepEvidence.known(raw, aliveAfter)
         logDiag(now, src, current, eventAge, first, if (last >= 0 && lastMs > 0) now - lastMs else null, raw, delta, aliveAfter, flushed, aliveBefore)
-        return Sample(delta, if (lastMs > 0L) (now - lastMs).coerceAtLeast(0L) else 0L)
+        return Sample(delta, if (lastMs > 0L) (now - lastMs).coerceAtLeast(0L) else 0L, eventAge)
     }
 
     private fun logDiag(now: Long, src: String, counter: Long, eventAge: Long?, first: Long?, baselineAge: Long?, raw: Long?, delta: Long?, alive: Boolean, flushed: Boolean?, aliveBefore: Boolean = alive) {
