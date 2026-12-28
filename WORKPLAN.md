@@ -14,7 +14,7 @@ How findings were verified:
 
 ---
 
-# Owner feedback on 0.1.0-beta47: map, groups, days (owner, 2026-12-28, branch feedback-beta47)
+# Owner feedback on 0.1.0-beta47: map, groups, days (owner, 2026-12-28, branch feedback-beta47, released in 0.1.0-beta48)
 
 Seven remarks after a day with beta47. The ones about vehicle detection and parking are FB7, on their own branch, so that either part can be released alone.
 
@@ -24,11 +24,14 @@ Seven remarks after a day with beta47. The ones about vehicle detection and park
 - [x] FB4. (0.1.0-beta47-dev1; build and unit tests, not seen on a phone) Days, places: no cross and no pencil; touch and hold opens "Rename" and "Remove".
 - [x] FB5. (0.1.0-beta47-dev1; build and unit tests, not seen on a phone) Days, trips: the activity is an icon (a tick when the owner chose it); a tap anywhere on a line opens its menu, touch and hold changes the activity; a one-line hint; the same actions for TalkBack.
 - [x] FB6. (0.1.0-beta47-dev1; build and unit tests, not seen on a phone) One category "Vehicle" instead of vehicle, car and other vehicle. Old corrections stay stored as they are and are read as "Vehicle"; totals add up. docs/DAYS.md, docs/PHASES.md. Viewer change to mirror: V-FB6 below.
-- [ ] FB7. (other branch) Drives detected late or never on 2026-12-28, and wrong parking.
+- [x] FB7. (DS1 to DS7 below) Drives detected late or never on 2026-12-28, and wrong parking.
 - [ ] FB8. Owner tests (checklist.md section 0, fb1 to fb9).
 
 V-FB6 (hopmap-viewer, not done here): `car` and `other_vehicle` shown and counted as `vehicle` ("Vehicle" / "En véhicule") in the trip titles, the statistics, the GPX names and the colours (`other_vehicle` moves from the grey family to the orange one, whose title becomes "Vehicle"); one entry in its list of activities. The published viewer 0.1.0-beta8 already reads what the phone now sends (`vehicle`).
-# Start of a drive seen late or never, wrong parking (owner, 2026-12-28 on 0.1.0-beta47, branch drive-start)
+
+---
+
+# Start of a drive seen late or never, wrong parking (owner, 2026-12-28 on 0.1.0-beta47, branch drive-start, released in 0.1.0-beta48)
 
 Three drives of one day: one seen a minute late, one two minutes late, one of two minutes never; the parked car stayed where it had been. Item FB7 of the beta47 feedback, on its own branch from main so that it can be released alone. All values are Advanced settings.
 
@@ -40,7 +43,19 @@ Three drives of one day: one seen a minute late, one two minutes late, one of tw
 - [x] DS6. (0.1.0-beta47-dev1; build, unit tests and replay of four exports, not seen on a phone) Parking detection reads a drive from the trace itself when the label missed it (`mv_parking_drive_leg_m`, `mv_parking_drive_steps_100m`); so no parking in the middle of a drive seen late.
 - [x] DS7. (0.1.0-beta47-dev1; build, unit tests and replay of four exports, not seen on a phone) Local replay of the owner's exports, before and after (DriveStartReplayLocalTest, skipped without the files).
 - [ ] DS8. Owner tests (checklist.md section 0, ds1 to ds6).
-- [ ] DS9. Owner decision: a drive can still be seen up to one walking check late (60 s, plus the extra fixes). Sooner needs more GPS: see the pull request.
+- [x] DS9. Owner decision (2026-12-28): the remaining delay stays for now (up to one walking check, 60 s, plus the extra fixes), and the parking distance stays 100 m.
+- [ ] DS10. Possible next step, after the owner's tests: one check when the motion sensor fires while walking. It fired close to the start of all three drives of 2026-12-28. Cost: one GPS fix each time, also during ordinary walks; not built or measured.
+
+---
+
+# A still member does not look lost (owner, 2026-12-28, branch still-bubble, released in 0.1.0-beta48)
+
+"35 min ago" next to "Their phone has just sent this" read as a lost member. Wording chosen by the owner: "Still + last check".
+
+- [x] SB1. (0.1.0-beta47-dev1; build and unit tests, not seen on a phone) Bubble and phones list of a group member: still, moving, probably still; no age or date of the old position for a still member; problems and older versions unchanged; coarse checks said so. Same late rule as the sentences (StatusSentence). English and French.
+- [x] SB2. (0.1.0-beta47-dev1; build and unit tests, not seen on a phone) Ages up to date while the bubble is open; the waiting line no longer repeats or contradicts the text above.
+- [x] SB4. (0.1.0-beta48; build and unit tests, not seen on a phone) Together with FB2: a still member shows no age of the place; for anyone else the title, the age and the phones list give the time of the measurement, not of the sending, and the last line says "without a newer place" without repeating a time (BubbleLine).
+- [ ] SB3. Owner tests (checklist.md section 0, sb1 to sb5), after a published beta.
 
 ---
 

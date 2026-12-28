@@ -86,6 +86,9 @@ class RefreshWait(
      */
     val olderPlaceMs: Long? get() = place.placeAt.takeIf { it > 0L && place.stamp - it > freshMs }
 
+    /** The last news is still recent at [nowMs]. */
+    fun recentNews(nowMs: Long): Boolean = isFresh(place, nowMs)
+
     /** True when the wait has just been given up. News that comes later still counts: listening costs nothing. */
     fun expire(nowMs: Long): Boolean {
         if (state != State.WAITING || nowMs - tapMs < timeoutMs) return false

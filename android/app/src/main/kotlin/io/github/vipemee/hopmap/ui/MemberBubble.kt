@@ -39,7 +39,10 @@ class MemberBubble(
     private val timeText: (Long) -> String,
 ) {
     /** A member as last drawn. */
-    class Member(val key: String, val marker: Marker, val title: String, val snippet: String, val at: RefreshWait.Snapshot)
+    class Member(val key: String, val marker: Marker, val at: RefreshWait.Snapshot, val describe: () -> Text)
+
+    /** What the bubble says of a member now. [kind]: what it already tells of their phone, null = only the age of the position. */
+    data class Text(val title: String, val snippet: String, val kind: MemberPresence.Kind?)
 
     var openKey: String? = null
         private set
@@ -59,8 +62,9 @@ class MemberBubble(
     private val tick = object : Runnable {
         override fun run() {
             val w = wait ?: return
-            if (w.expire(System.currentTimeMillis())) show()
-            if (w.state == RefreshWait.State.WAITING) host.postDelayed(this, 1000L)
+            w.expire(System.currentTimeMillis())
+            show() // SB: the ages stay true while the bubble is open
+            host.postDelayed(this, 1000L)
         }
     }
 
@@ -207,23 +211,27 @@ class MemberBubble(
         if (card == null) return
         val m = member ?: return
         val w = wait ?: return
-        title.text = m.title
-        snippet.text = m.snippet
+        val text = m.describe()
+        if (title.text.toString() != text.title) title.text = text.title
+        if (snippet.text.toString() != text.snippet) snippet.text = text.snippet
         val waiting = w.state == RefreshWait.State.WAITING
         frogs.visibility = if (waiting) View.VISIBLE else View.GONE
         if (waiting) frogs.start() else frogs.stop()
-        val line = when (w.state) {
-            RefreshWait.State.WAITING -> context.getString(R.string.bubble_waiting)
-            RefreshWait.State.FRESH -> w.olderPlaceMs?.let { context.getString(R.string.bubble_fresh_older, timeText(it)) }
-                ?: context.getString(R.string.bubble_fresh)
-            RefreshWait.State.ARRIVED -> w.olderPlaceMs?.let { context.getString(R.string.bubble_arrived_older, timeText(w.answeredMs), timeText(it)) }
-                ?: context.getString(R.string.bubble_arrived, timeText(w.answeredMs))
-            RefreshWait.State.REFUSED -> context.getString(R.string.bubble_refused)
-            RefreshWait.State.BUSY -> context.getString(R.string.bubble_busy)
-            RefreshWait.State.NOT_ASKED -> context.getString(R.string.bubble_not_asked)
-            RefreshWait.State.NO_ANSWER -> context.getString(R.string.bubble_no_answer)
+        val line = when (BubbleLine.of(w, text.kind, System.currentTimeMillis())) {
+            BubbleLine.NONE -> ""
+            BubbleLine.WAITING -> context.getString(R.string.bubble_waiting)
+            BubbleLine.JUST_SENT -> context.getString(R.string.bubble_fresh)
+            BubbleLine.NO_NEWER_PLACE -> context.getString(R.string.bubble_no_newer_place)
+            BubbleLine.NEWS_AT -> context.getString(R.string.bubble_arrived, timeText(w.answeredMs))
+            BubbleLine.ANSWERED -> context.getString(R.string.bubble_answered)
+            BubbleLine.REFUSED -> context.getString(R.string.bubble_refused)
+            BubbleLine.BUSY -> context.getString(R.string.bubble_busy)
+            BubbleLine.NOT_ASKED -> context.getString(R.string.bubble_not_asked)
+            BubbleLine.NO_ANSWER -> context.getString(R.string.bubble_no_answer)
+            BubbleLine.NO_ANSWER_YET -> context.getString(R.string.bubble_no_answer_present)
         }
         if (status.text.toString() != line) status.text = line // said once by TalkBack
+        status.visibility = if (line.isEmpty()) View.GONE else View.VISIBLE
         place()
     }
 

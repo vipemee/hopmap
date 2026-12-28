@@ -2,28 +2,27 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
-## Unreleased (after 0.1.0-beta47)
+## 0.1.0-beta48 (vs 0.1.0-beta47), pre-release
 
 ### Improvements
+- A group member who does not move no longer looks lost. Their bubble says "Here, still for 35 min · checked 2 min ago" instead of the age and date of an old position; "Moving · position from 2 min ago" when they move; "Probably still here · last news 25 min ago" when news is late. The phones list says the same. Problems (location off, no network, ...) and members on an older version are shown with the age of their position, as before.
+- The ages in an open bubble stay up to date.
 - Days: tap anywhere on a line to open its menu (show on map, export GPX...); touch and hold to change the activity of a trip, or to rename or remove a place. The pencil and the cross are gone. TalkBack offers the same actions.
 - Days: the activity of a trip is a picture; a tick means that you chose it yourself.
 - "Vehicle", "Car" and "Other vehicle" are now one activity, "Vehicle", in the days, the statistics, the calendar and the exported tracks. Train, bus and tram stay separate. Your earlier choices are kept and counted.
 - The Parking button is beside the round button at the bottom right: it no longer covers the timeline of My trace.
 
 ### Fixes
-- Group map: during an update, the members no longer disappear behind a "Member pt" with a default icon. That was your own phone, drawn without its name. The map now shows the last known position of each person at once, and keeps it when the update fails.
-- In a vehicle, the group receives the newest position measured, not the one of the last recording check. No extra GPS and no extra upload. The phone in the vehicle needs this version.
-- The bubble of a member says so when their phone answered without a newer place, and gives the time of the place shown.
-
-### Good to know
-- The desktop app of today still shows "Car" and "Other vehicle" for choices already sent.
-- Not tried on a phone before this release: checked with automatic tests only.
-### Fixes
-- The start of a drive is seen sooner: leaving a car park slowly, a short drive, or a car taken right after a walk. At most one more GPS fix, and only when a drive seems to start.
+- The start of a drive is seen sooner: leaving a car park slowly, a short drive, or a car taken right after a walk. At most one more GPS fix per check, and only when a drive seems to start.
 - Parking: when you drive away from the parked car, the parking is removed (a bus or a train taken within 100 m of the car removes it too). A short drive that was not noticed at the time now gives the new place.
 - Parking: GPS lost inside the parked car no longer prevents the parking from being recorded.
+- Group map: during an update, the members no longer disappear behind a "Member pt" with a default icon. That was your own phone, drawn without its name. The map now shows the last known position of each person at once, and keeps it when the update fails.
+- In a vehicle, the group receives the newest position measured, not the one of the last recording check. No extra GPS and no extra upload. The phone in the vehicle needs this version.
+- A place sent again without a new measurement keeps its own time in the bubble and in the phones list, and the bubble says that their phone answered without a newer place.
 
 ### Good to know
+- A drive can still be seen up to about a minute and a half late.
+- The desktop app of today still shows "Car" and "Other vehicle" for choices already sent.
 - Not tried on a phone before this release: checked with automatic tests and recorded days only.
 
 ## 0.1.0-beta47 (vs 0.1.0-beta46), pre-release
