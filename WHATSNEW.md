@@ -1,4 +1,4 @@
-# FindMe — What's new
+# HopMap — What's new
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
@@ -594,14 +594,14 @@ Measured on the dev phone (synthetic store, 30 days, 24,180 filtered points, nev
 - **Security:** safety numbers, key-change warning and strict MLS policy; authenticated join requests and explicit per-group sharing; group positions bound to the MLS sender; per-group member pseudonyms, salted login hashes, size padding; sign-in host allow-list and log redaction; encrypted SQLite store for trace, events and offline queue.
 - **Pairing v2** on the phone.
 - **Exclude members from a named list**, with confirmation.
-- **Renamed to HopMap** (new application id `io.github.vipemee.hopmap`: installs next to FindMe, no data migration).
+- **Renamed to HopMap** (formerly FindMe; new application id `io.github.vipemee.hopmap`: installs next to the old app, no data migration).
 
 ## 0.1.0-beta26 (vs 0.1.0-beta25)
 
 ### Fixes
 
 - **"App not responding" (ANR) largely eliminated.** All EncryptedSharedPreferences/Keystore access moved off the main thread and the prefs instance is now cached (one Keystore access per process); the map style loads on a background thread; the 13 MB MapLibre native library is preloaded on a background thread and map creation deferred until after the first frame; the APK is arm64-only (58 MB → 16 MB) so cold starts are fast (+440 ms measured).
-- **Pairing fixed end-to-end.** QR-only pairing (`findme-pair://<id>?code=…`), scanner pinned to portrait, pairing file polled for up to 20 s, X25519 keys in raw wire format, PBKDF2 over raw bytes matching the viewer's WebCrypto.
+- **Pairing fixed end-to-end.** QR-only pairing (a pairing link with an id and a code), scanner pinned to portrait, pairing file polled for up to 20 s, X25519 keys in raw wire format, PBKDF2 over raw bytes matching the viewer's WebCrypto.
 
 ### Improvements
 
@@ -630,13 +630,13 @@ Measured on the dev phone (synthetic store, 30 days, 24,180 filtered points, nev
 ### Fixes
 
 - **Crash on Android 16 when granting location permission — fixed.** The sync fallback alarm (`setAndAllowWhileIdle`, an *exact* alarm) threw `SecurityException: needs SCHEDULE_EXACT_ALARM/USE_EXACT_ALARM`; called unguarded from the foreground-service loop, it killed the app. The fallback is now skipped unless `canScheduleExactAlarms()` is true, and `SyncScheduler.enqueue` can no longer throw to its callers.
-- **Crash-log export now includes the crash itself.** The log queue is flushed before `findme-crash-*.log` is copied to `Download/`, so the `Crash:` stack trace line is no longer lost to the async writer race.
+- **Crash-log export now includes the crash itself.** The log queue is flushed before the crash log is copied to `Download/`, so the `Crash:` stack trace line is no longer lost to the async writer race.
 
 ## 0.1.0-beta21 (vs 0.1.0-beta20)
 
 ### New features
 
-- **Crash log auto-export.** On any uncaught crash, `findme.log` is now also copied to the public `Download/` folder as `findme-crash-<timestamp>.log` (MediaStore), so the log can be recovered over MTP **without developer mode or adb**.
+- **Crash log auto-export.** On any uncaught crash, the app log is now also copied to the public `Download/` folder, as a dated crash log (MediaStore), so the log can be recovered over MTP **without developer mode or adb**.
 
 ## 0.1.0-beta20 (vs 0.1.0-beta19)
 
@@ -648,7 +648,7 @@ Measured on the dev phone (synthetic store, 30 days, 24,180 filtered points, nev
 
 ### Fixes
 
-- **Crash diagnostics when granting the location permission.** A global uncaught-exception handler now writes the full stack trace of any crash (any thread) to `findme.log` before the process dies, and every step of the location-permission callback (grant, background-location request, sharing flag, foreground service start, sync alarm) is logged and individually guarded — a failing step can no longer kill the app silently. Send `findme.log` if a crash still occurs.
+- **Crash diagnostics when granting the location permission.** A global uncaught-exception handler now writes the full stack trace of any crash (any thread) to the app log before the process dies, and every step of the location-permission callback (grant, background-location request, sharing flag, foreground service start, sync alarm) is logged and individually guarded — a failing step can no longer kill the app silently. Send the app log if a crash still occurs.
 
 ## 0.1.0-beta18 (vs 0.1.0-beta17)
 
@@ -679,13 +679,13 @@ Measured on the dev phone (synthetic store, 30 days, 24,180 filtered points, nev
 
 ### Fixes
 
-- **Recording gaps after an ANR no longer happen.** The next wake-up alarm is now rescheduled *before* any disk/Keystore work in the alarm and boot receivers, so a process killed by "FindMe ne répond pas" still leaves the next alarm scheduled instead of going silent for 20–30 min until the app is reopened.
+- **Recording gaps after an ANR no longer happen.** The next wake-up alarm is now rescheduled *before* any disk/Keystore work in the alarm and boot receivers, so a process killed as "not responding" still leaves the next alarm scheduled instead of going silent for 20–30 min until the app is reopened.
 - **"Stopped" is now detected when the phone is still but held.** A fresh GPS speed below the walking threshold is authoritative (candidate STOPPED) even if the accelerometer reports micro-vibrations; the accelerometer is only used when no fresh speed exists. Previously a still phone with speed=0 could stay classified "walking" for 20+ min because hand micro-motions kept the accelerometer flag on.
-- **Diagnostic log no longer erases its own evidence.** findme.log now rotates to findme.log.old at the size cap (a setting, default 2 MB) instead of being deleted — the log now keeps the history around an ANR instead of only the last few minutes.
+- **Diagnostic log no longer erases its own evidence.** The app log now rotates to an older copy at the size cap (a setting, default 2 MB) instead of being deleted — the log now keeps the history around an ANR instead of only the last few minutes.
 
 ### Improvements
 
-- **ANR culprit logging (debug builds).** StrictMode detectAll with violations written to findme.log/logcat, so a recurring "not responding" dialog leaves its cause in the diagnostic log.
+- **ANR culprit logging (debug builds).** StrictMode detectAll with violations written to the app log and logcat, so a recurring "not responding" dialog leaves its cause in the diagnostic log.
 - **Significant-motion storm debounced.** The one-shot motion sensor can fire dozens of times per minute; motion-triggered cycles are now debounced (min delay between cycles, a setting, default 60 s) instead of each triggering a full GPS + network publish.
 - **Recording-gap events.** When a cycle finds the last point older than 2× the expected interval, a `recording_gap` event is logged with the gap length — visible in backups even after log rotation.
 - **Kept (reused) points show the latest motion type**, not the stale one from when the point was first recorded.
@@ -696,7 +696,7 @@ Measured on the dev phone (synthetic store, 30 days, 24,180 filtered points, nev
 
 ### Fixes
 
-- **No more "FindMe ne répond pas" (ANR) dialog.** The UI thread could be blocked for seconds: location callbacks now run on a dedicated background thread instead of the main looper, the last-known-position lookup no longer blocks the UI thread, and diagnostic log file writes are now asynchronous.
+- **No more "not responding" (ANR) dialog.** The UI thread could be blocked for seconds: location callbacks now run on a dedicated background thread instead of the main looper, the last-known-position lookup no longer blocks the UI thread, and diagnostic log file writes are now asynchronous.
 
 ### Improvements
 
