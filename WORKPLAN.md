@@ -14,6 +14,16 @@ How findings were verified:
 
 ---
 
+# A still member does not look lost (owner, 2026-12-28, branch still-bubble)
+
+"35 min ago" next to "Their phone has just sent this" read as a lost member. Wording chosen by the owner: "Still + last check".
+
+- [x] SB1. (0.1.0-beta47-dev1; build and unit tests, not seen on a phone) Bubble and phones list of a group member: still, moving, probably still; no age or date of the old position for a still member; problems and older versions unchanged; coarse checks said so. Same late rule as the sentences (StatusSentence). English and French.
+- [x] SB2. (0.1.0-beta47-dev1; build and unit tests, not seen on a phone) Ages up to date while the bubble is open; the waiting line no longer repeats or contradicts the text above.
+- [ ] SB3. Owner tests (checklist.md section 0, sb1 to sb5), after a published beta.
+
+---
+
 # Waiting for a member's fresh position (owner, 2026-12-27, branch frog-wait, released in 0.1.0-beta47)
 
 Tapping a group member: the bubble stays open while their phone is awaited (up to about 5 minutes), with a frog hopping between two lily pads; then the icon hops in place or to the new place, and the map shows it if it is out of sight. Built on the watch request (F6): no new request, reading or polling.

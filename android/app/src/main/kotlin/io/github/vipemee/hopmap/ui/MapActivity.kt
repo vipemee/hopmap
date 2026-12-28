@@ -126,7 +126,7 @@ class MapActivity : AppCompatActivity() {
     private var drawnOwnStyle = -1
 
     /** One line of the "Phones and people" panel: a device shown (or hidden) on the map. */
-    private data class DeviceRow(val key: String, val styleIdx: Int, val ll: LatLng, val ts: Long, val label: String, val account: String)
+    private data class DeviceRow(val key: String, val styleIdx: Int, val ll: LatLng, val ts: Long, val label: String, val account: String, val presence: () -> String?)
     private val deviceRows = mutableListOf<DeviceRow>()
     private var hiddenDevices: Set<String> = emptySet()
     private var lastPoints: JSONArray = JSONArray()
@@ -177,7 +177,8 @@ class MapActivity : AppCompatActivity() {
                 contentDescription = row.label
             })
             val label = TextView(this).apply {
-                text = row.label + (lastSeenLabel(row.ts)?.let { " · $it" } ?: "") + "\n" + row.account
+                // SB: a member whose phone still reports is not shown with the age of its position.
+                text = row.label + (row.presence()?.let { "\n" + it } ?: lastSeenLabel(row.ts)?.let { " · $it" } ?: "") + "\n" + row.account
                 setPadding(pad / 2, pad / 2, pad / 2, pad / 2)
                 setOnClickListener {
                     moveMap(TraceCamera.Move.USER_ASKED, "phone tapped", 16.0, CameraUpdateFactory.newLatLngZoom(row.ll, 16.0), animate = true)
@@ -881,6 +882,42 @@ class MapActivity : AppCompatActivity() {
         val o = p?.optJSONObject("hopmap_status") ?: return null
         val st = io.github.vipemee.hopmap.sync.StatusReport.fromJson(o.toString()) ?: return null
         return io.github.vipemee.hopmap.sync.StatusSentence.compose(st, System.currentTimeMillis(), providerHint = p.optString("provider", "").ifEmpty { null })
+    }
+
+    /** SB: "Here, still for 35 min · checked 2 min ago" for a member at this moment, or null (see [MemberPresence]). */
+    private fun presenceLine(f: JSONObject): String? {
+        val p = f.optJSONObject("properties") ?: return null
+        val st = p.optJSONObject("hopmap_status")?.let { io.github.vipemee.hopmap.sync.StatusReport.fromJson(it.toString()) } ?: return null
+        val sentence = memberSentence(p) ?: return null
+        val presence = MemberPresence.of(st, sentence) ?: return null
+        val now = System.currentTimeMillis()
+        val news = lastSeenLabel(RefreshWait.snapshot(f).stamp)
+        val line = when (presence.kind) {
+            MemberPresence.Kind.MOVING -> getString(R.string.presence_moving, lastSeenLabel(io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(f.toString())) ?: return null)
+            MemberPresence.Kind.PROBABLY_STILL -> getString(R.string.presence_probably_still, news ?: return null)
+            MemberPresence.Kind.STILL -> {
+                val since = presence.stillSinceMs
+                val longest = (io.github.vipemee.hopmap.auth.MvSettings.get(this, io.github.vipemee.hopmap.auth.MvSettings.STILL_SINCE_MIN) * 60_000f).toLong()
+                val asTime = MemberPresence.asStartTime(since, now, longest)
+                val still = if (!asTime) {
+                    val ms = (now - since).coerceAtLeast(0L)
+                    if (ms >= 60_000L) getString(R.string.dur_min, ms / 60_000L) else getString(R.string.dur_sec, ms / 1000L)
+                } else {
+                    val zone = java.time.ZoneId.systemDefault()
+                    fun day(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
+                    if (day(since) == day(now)) formatClock(since) else formatLocalMs(since)
+                }
+                val checked = lastSeenLabel(presence.checkedMs)
+                if (checked != null) getString(if (asTime) R.string.presence_still_since else R.string.presence_still_for, still, checked)
+                else getString(if (asTime) R.string.presence_still_since_news else R.string.presence_still_for_news, still, news ?: return null)
+            }
+        }
+        // A check that did not get a GPS position is never passed off as one.
+        return line + when (presence.checkSrc) {
+            io.github.vipemee.hopmap.sync.CheckSource.COARSE -> " " + getString(R.string.presence_check_coarse)
+            io.github.vipemee.hopmap.sync.CheckSource.NONE -> " " + getString(R.string.presence_check_none)
+            else -> ""
+        }
     }
 
     /** The word values of a status sentence are contract values: translated only here, for display. */
@@ -1987,42 +2024,58 @@ class MapActivity : AppCompatActivity() {
                         styleKey, styleIdx, ll,
                         io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(f.toString()),
                         nameOf(styleKey, f.optJSONObject("properties"), accounts.values), accountLine(styleKey, accounts.values),
+                        { if (styleKey == StyleKeys.SELF || group == null) null else presenceLine(f) },
                     )
                 )
                 if (styleKey in hiddenDevices) continue
                 all.add(ll)
 
                 val p = f.optJSONObject("properties")
-                // Kept (reused) points show the replaced fix's datetime instead of their own.
-                // The motion-type icon identifies how the device was moving at that point.
-                val title = nameOf(styleKey, p, accounts.values) + " · " + motionIcon(p) + formatLocalTs(io.github.vipemee.hopmap.location.PositionPolicy.displayTimestamp(p).ifEmpty { "?" })
-                val snippet = StringBuilder()
-                if (p != null) {
-                    val acc = p.optDouble("accuracy_m", Double.NaN)
-                    if (!acc.isNaN()) {
-                        snippet.append(getString(R.string.accuracy_plus_minus, acc))
-                    }
-                    // "Last seen" age from the point's displayed datetime: a stale point
-                    // (offline, no GPS) is distinguishable from a live one.
-                    lastSeenLabel(io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(f.toString()))
-                        ?.let { snippet.append(" · ").append(it) }
-                }
-                snippet.append("\n").append(accountLine(styleKey, accounts.values))
                 // ST1, OF-C8: a problem adds a small warning badge and its sentence; a normal state or a hidden warning says nothing.
                 val isOwn = styleKey == StyleKeys.SELF
-                val memberSentence = if (isOwn) null else memberSentence(p)
-                val statusText = if (isOwn) ownStatusText else memberSentence?.let { renderSentence(it) }
-                val badge = if (isOwn) ownStatusBadge else memberSentence?.let { io.github.vipemee.hopmap.sync.StatusSentence.needsBadge(it) } == true
-                if (isOwn) ownSnippetBase = snippet.toString()
-                if (badge && statusText != null) snippet.append("\n").append(getString(R.string.map_warning_prefix)).append(" ").append(statusText)
-                if (isOwn && badge) snippet.append("\n").append(getString(R.string.map_warning_dismiss_hint))
+                val name = nameOf(styleKey, p, accounts.values)
+                val account = accountLine(styleKey, accounts.values)
+                // Called again by the open bubble: every age, and "late", is that of the moment.
+                fun describe(): MemberBubble.Text {
+                    val presence = if (isOwn || group == null) null else presenceLine(f)
+                    val still = presence != null && memberSentence(p)?.key != "status_moving"
+                    // Kept (reused) points show the replaced fix's datetime instead of their own.
+                    // The motion-type icon identifies how the device was moving at that point.
+                    // SB: a still member is not headed by the date of an old position.
+                    val title = if (still) (name + " · " + motionIcon(p)).trim().removeSuffix(" ·")
+                    else name + " · " + motionIcon(p) + formatLocalTs(io.github.vipemee.hopmap.location.PositionPolicy.displayTimestamp(p).ifEmpty { "?" })
+                    val snippet = StringBuilder()
+                    if (presence != null) snippet.append(presence).append("\n")
+                    if (p != null) {
+                        val acc = p.optDouble("accuracy_m", Double.NaN)
+                        if (!acc.isNaN()) {
+                            snippet.append(getString(R.string.accuracy_plus_minus, acc))
+                        }
+                        // "Last seen" age from the point's displayed datetime: a stale point
+                        // (offline, no GPS) is distinguishable from a live one.
+                        if (presence == null) {
+                            lastSeenLabel(io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(f.toString()))
+                                ?.let { snippet.append(" · ").append(it) }
+                        }
+                    }
+                    snippet.append("\n").append(account)
+                    val memberSentence = if (isOwn) null else memberSentence(p)
+                    val statusText = if (isOwn) ownStatusText else memberSentence?.let { renderSentence(it) }
+                    val warn = if (isOwn) ownStatusBadge else presence == null && memberSentence?.let { io.github.vipemee.hopmap.sync.StatusSentence.needsBadge(it) } == true
+                    if (isOwn) ownSnippetBase = snippet.toString()
+                    if (warn && statusText != null) snippet.append("\n").append(getString(R.string.map_warning_prefix)).append(" ").append(statusText)
+                    if (isOwn && warn) snippet.append("\n").append(getString(R.string.map_warning_dismiss_hint))
+                    return MemberBubble.Text(title, snippet.toString().trim(), presence != null)
+                }
+                val text = describe()
+                val badge = if (isOwn) ownStatusBadge else memberSentence(p)?.let { io.github.vipemee.hopmap.sync.StatusSentence.needsBadge(it) } == true
                 val icon = org.maplibre.android.annotations.IconFactory.getInstance(this)
                     .fromBitmap(AnimalStyles.bitmap(styleIdx, density * 1.4f, badge = badge))
-                val marker = m.addMarker(MarkerOptions().position(ll).title(title).snippet(snippet.toString()).icon(icon))
+                val marker = m.addMarker(MarkerOptions().position(ll).title(text.title).snippet(text.snippet).icon(icon))
                 markers.add(marker)
                 if (isOwn) ownMarker = marker
                 else if (group != null && !userKey.startsWith("pt:")) {
-                    members[marker.id] = MemberBubble.Member(userKey, marker, title, snippet.toString(), RefreshWait.snapshot(f))
+                    members[marker.id] = MemberBubble.Member(userKey, marker, RefreshWait.snapshot(f), ::describe)
                 }
 
                 // Heading arrow: when the fix carries a bearing, a small triangle is drawn

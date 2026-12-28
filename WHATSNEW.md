@@ -2,6 +2,12 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## Unreleased (after 0.1.0-beta47)
+
+### Improvements
+- A group member who does not move no longer looks lost. Their bubble says "Here, still for 35 min · checked 2 min ago" instead of the age and date of an old position; "Moving · position from 2 min ago" when they move; "Probably still here · last news 25 min ago" when news is late. The phones list says the same. Problems (location off, no network, ...) and members on an older version are shown as before.
+- The ages in an open bubble stay up to date.
+
 ## 0.1.0-beta47 (vs 0.1.0-beta46), pre-release
 
 ### New features

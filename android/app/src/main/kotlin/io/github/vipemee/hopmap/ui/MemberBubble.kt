@@ -39,7 +39,10 @@ class MemberBubble(
     private val timeText: (Long) -> String,
 ) {
     /** A member as last drawn. */
-    class Member(val key: String, val marker: Marker, val title: String, val snippet: String, val at: RefreshWait.Snapshot)
+    class Member(val key: String, val marker: Marker, val at: RefreshWait.Snapshot, val describe: () -> Text)
+
+    /** What the bubble says of a member now. [present]: it already tells when their phone last reported. */
+    data class Text(val title: String, val snippet: String, val present: Boolean)
 
     var openKey: String? = null
         private set
@@ -59,8 +62,9 @@ class MemberBubble(
     private val tick = object : Runnable {
         override fun run() {
             val w = wait ?: return
-            if (w.expire(System.currentTimeMillis())) show()
-            if (w.state == RefreshWait.State.WAITING) host.postDelayed(this, 1000L)
+            w.expire(System.currentTimeMillis())
+            show() // SB: the ages stay true while the bubble is open
+            host.postDelayed(this, 1000L)
         }
     }
 
@@ -207,21 +211,24 @@ class MemberBubble(
         if (card == null) return
         val m = member ?: return
         val w = wait ?: return
-        title.text = m.title
-        snippet.text = m.snippet
+        val text = m.describe()
+        if (title.text.toString() != text.title) title.text = text.title
+        if (snippet.text.toString() != text.snippet) snippet.text = text.snippet
         val waiting = w.state == RefreshWait.State.WAITING
         frogs.visibility = if (waiting) View.VISIBLE else View.GONE
         if (waiting) frogs.start() else frogs.stop()
         val line = when (w.state) {
             RefreshWait.State.WAITING -> context.getString(R.string.bubble_waiting)
-            RefreshWait.State.FRESH -> context.getString(R.string.bubble_fresh)
-            RefreshWait.State.ARRIVED -> context.getString(R.string.bubble_arrived, timeText(w.answeredMs))
+            // SB: the lines above already say when their phone reported: not said twice.
+            RefreshWait.State.FRESH -> if (text.present) "" else context.getString(R.string.bubble_fresh)
+            RefreshWait.State.ARRIVED -> if (text.present) context.getString(R.string.bubble_answered) else context.getString(R.string.bubble_arrived, timeText(w.answeredMs))
             RefreshWait.State.REFUSED -> context.getString(R.string.bubble_refused)
             RefreshWait.State.BUSY -> context.getString(R.string.bubble_busy)
             RefreshWait.State.NOT_ASKED -> context.getString(R.string.bubble_not_asked)
-            RefreshWait.State.NO_ANSWER -> context.getString(R.string.bubble_no_answer)
+            RefreshWait.State.NO_ANSWER -> context.getString(if (text.present) R.string.bubble_no_answer_present else R.string.bubble_no_answer)
         }
         if (status.text.toString() != line) status.text = line // said once by TalkBack
+        status.visibility = if (line.isEmpty()) View.GONE else View.VISIBLE
         place()
     }
 

@@ -512,6 +512,18 @@
     <string name="bubble_close">Close</string>
     <string name="set_map_watch_wait">Wait this long for a group member\'s fresh position (seconds)</string>
     <string name="set_map_watch_fresh">No waiting when a member\'s phone wrote less than this ago (seconds)</string>
+    <!-- SB: what a group member\'s bubble says first. -->
+    <string name="presence_still_for">Here, still for %1$s · checked %2$s</string>
+    <string name="presence_still_since">Here, still since %1$s · checked %2$s</string>
+    <string name="presence_still_for_news">Here, still for %1$s · last news %2$s</string>
+    <string name="presence_still_since_news">Here, still since %1$s · last news %2$s</string>
+    <string name="presence_probably_still">Probably still here · last news %1$s</string>
+    <string name="presence_moving">Moving · position from %1$s</string>
+    <string name="presence_check_coarse">(approximate check)</string>
+    <string name="presence_check_none">(no position found at that check)</string>
+    <string name="bubble_answered">Their phone has answered.</string>
+    <string name="bubble_no_answer_present">No answer to the request yet. The icon moves if their phone answers later.</string>
+    <string name="set_map_still_since">Beyond this many minutes a still member is shown "since" a time, not "for" a duration</string>
     <string name="watch_banner">Someone is watching: updating every %1$d s until %2$s</string>
     <string name="set_stopped_alarm_clock">Wake exactly while stopped (shows an alarm icon, costs battery): use only if the phone sleeps too long</string>
     <string name="last_seen_seconds_ago">%1$d s ago</string>

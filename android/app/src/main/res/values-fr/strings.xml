@@ -483,6 +483,17 @@
     <string name="bubble_close">Fermer</string>
     <string name="set_map_watch_wait">Attendre aussi longtemps la position récente d’un membre du groupe (secondes)</string>
     <string name="set_map_watch_fresh">Pas d’attente si le téléphone d’un membre a écrit depuis moins de (secondes)</string>
+    <string name="presence_still_for">Ici, immobile depuis %1$s · vérifié %2$s</string>
+    <string name="presence_still_since">Ici, immobile depuis %1$s · vérifié %2$s</string>
+    <string name="presence_still_for_news">Ici, immobile depuis %1$s · dernières nouvelles %2$s</string>
+    <string name="presence_still_since_news">Ici, immobile depuis %1$s · dernières nouvelles %2$s</string>
+    <string name="presence_probably_still">Probablement toujours ici · dernières nouvelles %1$s</string>
+    <string name="presence_moving">En mouvement · position %1$s</string>
+    <string name="presence_check_coarse">(vérification approximative)</string>
+    <string name="presence_check_none">(aucune position trouvée à cette vérification)</string>
+    <string name="bubble_answered">Son téléphone a répondu.</string>
+    <string name="bubble_no_answer_present">Pas encore de réponse à la demande. L’icône bougera si son téléphone répond plus tard.</string>
+    <string name="set_map_still_since">Au-delà de ce nombre de minutes, un membre immobile est affiché « depuis » une heure, et non une durée</string>
     <string name="watch_banner">Quelqu’un regarde : mise à jour toutes les %1$d s jusqu’à %2$s</string>
     <string name="set_stopped_alarm_clock">Réveil exact à l’arrêt (affiche une icône d’alarme, consomme de la batterie) : à utiliser seulement si le téléphone dort trop longtemps</string>
     <string name="last_seen_seconds_ago">il y a %1$d s</string>

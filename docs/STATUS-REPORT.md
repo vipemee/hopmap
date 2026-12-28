@@ -176,6 +176,10 @@ feature itself). There is NO `battery` here (OD-2: the battery level never reach
 
 ## 7. Phone map screen
 
+The bubble and phones list of a GROUP member (SB) word the calm cases of section 5 by durations and ages ("Here, still for 35 min ·
+checked 2 min ago", "Moving · position from 2 min ago", "Probably still here · last news 25 min ago"). The choice of case is that of
+section 5 (same late rule); no field or key of this contract changes, and a viewer keeps its own wording.
+
 ST1 (owner decisions 2026-12-14): the status sentence is NOT a permanent line on the map. It appears ONLY in the
 popup of the marker the owner touches (own marker: the phone's own state; a group member's marker: from their
 `hopmap_status`; the viewer: the marker or row of the phone). A small warning badge (an amber disc with "!") is
