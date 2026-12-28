@@ -217,7 +217,7 @@
     <string name="no_positions">Aucune position pour l’instant</string>
     <string name="err_offline">Pas de connexion au serveur. Vérifiez le réseau ; HopMap réessaie tout seul.</string>
     <string name="err_timeout">Le serveur a mis trop de temps à répondre. HopMap réessaie tout seul.</string>
-    <string name="err_auth">Le serveur a refusé la connexion. Reconnectez-vous à Murena (Compte).</string>
+    <string name="err_auth">Le serveur a refusé la connexion. Reconnectez-vous à Murena (Compte et groupes).</string>
     <string name="err_not_found">Le fichier ou le dossier n’est plus sur le serveur.</string>
     <string name="err_server">Le serveur a rencontré un problème. Réessayez plus tard.</string>
     <string name="err_security">Un contrôle de sécurité a échoué, les données ont donc été refusées. Voir le journal de diagnostic.</string>
@@ -404,7 +404,7 @@
     <string name="set_pad_trace">Compléter le fichier de trace de la visionneuse à un multiple de (octets)</string>
     <string name="set_login_hosts">Hôtes de connexion supplémentaires autorisés (séparés par des virgules ; « .example.org » autorise ses sous-domaines)</string>
     <string name="group_share_ask_title">Partager votre position ?</string>
-    <string name="group_share_ask_msg">Envoyer votre position aux membres de « %1$s » ? Vous pouvez changer cela à tout moment, dans la fiche du groupe sur l’écran des groupes.</string>
+    <string name="group_share_ask_msg">Envoyer votre position aux membres de « %1$s » ? Vous pouvez changer cela à tout moment, dans la fiche du groupe, sous Compte et groupes.</string>
     <string name="group_share_yes">Partager</string>
     <string name="group_share_not_now">Pas maintenant</string>
     <string name="group_share_switch">Partager ma position avec ce groupe</string>
@@ -603,9 +603,9 @@
     <string name="status_tip_loc_on">📍 Localisation : active (GPS ou réseau). Utilisée pour enregistrer votre position.</string>
     <string name="status_tip_loc_off">📍 Localisation : inactive (autorisation manquante ou GPS désactivé). Touchez pour la réactiver.</string>
     <string name="status_tip_account_on">☁️ Compte Murena : connecté (%1$s). Votre trace privée est stockée dans HopMap/solo/.</string>
-    <string name="status_tip_account_off">☁️ Compte Murena : non connecté. Connectez-vous pour enregistrer votre trace (menu Réglages).</string>
+    <string name="status_tip_account_off">☁️ Compte Murena : non connecté. Connectez-vous pour enregistrer votre trace (Compte et groupes).</string>
     <string name="status_tip_group_on">👥 Groupe : « %1$s » — votre dernière position est partagée avec ses membres.</string>
-    <string name="status_tip_group_off">👥 Votre position n’est partagée avec aucun groupe : seule votre trace privée est active. Créez ou rejoignez un groupe, ou activez le partage dans sa fiche, sur l’écran des groupes.</string>
+    <string name="status_tip_group_off">👥 Votre position n’est partagée avec aucun groupe : seule votre trace privée est active. Créez ou rejoignez un groupe, ou activez le partage dans sa fiche, sous Compte et groupes.</string>
     <string name="onboarding_title">Réglages recommandés</string>
     <string name="onboarding_need_fine_location">Accorder l’autorisation « Position »</string>
     <string name="onboarding_need_background_location">Autoriser la localisation « Toujours » (en arrière-plan)</string>
@@ -784,15 +784,12 @@
     </plurals>
 
     <!-- Account and groups: the screens are pond-kit's; a sentence with the same name replaces its own. -->
-    <string name="pond_groups">Compte et groupes</string>
     <string name="pond_sign_in_why">HopMap fonctionne aussi sans compte. Un compte Murena ajoute :\n• Copie de votre trace : elle est rangée, chiffrée, dans votre propre stockage Murena. Si votre téléphone est perdu ou réinitialisé, seul un ordinateur associé auparavant peut encore afficher votre trace : un nouveau téléphone ne peut pas la récupérer\n• Visionneuse de bureau : installez la visionneuse de bureau HopMap (Windows, Linux) et associez-la une fois par code QR (menu › Appareil associé, qui donne aussi l’adresse de téléchargement) pour voir votre dernière position et votre trace sur votre ordinateur, par exemple pour retrouver un téléphone perdu\n• Partage avec d’autres : créez un groupe et partagez votre dernière position quasiment en temps réel avec ses membres (chiffrement de bout en bout MLS)</string>
     <string name="pond_sign_out_text">L’enregistrement s’arrête, votre position partagée est supprimée de vos groupes et ce téléphone oublie votre compte Murena. Vos groupes sont mis en pause, pas quittés : ils restent sur ce téléphone, chiffrés, et reviennent quand vous vous reconnectez au même compte sur ce téléphone. Pour quitter un groupe définitivement, quittez-le avant de vous déconnecter. La visionneuse de bureau devra être associée de nouveau. Votre trace locale, vos résumés de jours et le repère de stationnement restent sur ce téléphone ; utilisez « Supprimer toute ma trace » dans les Réglages pour les effacer.</string>
-    <string name="pond_invited">Invitation envoyée. La personne l’accepte dans %1$s, sous Compte et groupes.</string>
-    <string name="pond_invited_own">C’est votre propre compte. Sur votre autre téléphone, ouvrez %1$s, puis Compte et groupes, et acceptez l’invitation.</string>
     <string name="group_show_on_map">Afficher ce groupe sur la carte</string>
     <string name="group_on_map">Affiché sur la carte</string>
     <string name="old_groups_title">Les groupes sont à recréer</string>
     <string name="old_groups_text">Cette version utilise de nouveaux groupes, plus simples. Les groupes de la version précédente ne fonctionnent plus et ont été retirés de ce téléphone : un membre recrée le groupe et invite les autres, et chacun doit avoir cette version de HopMap.\n\nVotre compte, votre trace, vos réglages et votre appareil associé sont conservés. Les dossiers chiffrés des anciens groupes restent dans le dossier HopMap des fichiers Murena de leur créateur, où ils peuvent être supprimés.</string>
     <string name="old_link_title">Invitation d’une version précédente</string>
-    <string name="old_link_text">Les liens d’invitation ne sont plus utilisés. Demandez une nouvelle invitation : elle apparaît d’elle-même sur l’écran des groupes, une fois connecté(e) à votre compte Murena.</string>
+    <string name="old_link_text">Les liens d’invitation ne sont plus utilisés. Demandez une nouvelle invitation : elle apparaît d’elle-même sous Compte et groupes, une fois connecté(e) à votre compte Murena.</string>
 </resources>

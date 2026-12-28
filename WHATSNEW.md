@@ -2,9 +2,10 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
-## 0.1.0-beta47-dev1 (vs 0.1.0-beta47), not released
+## 0.1.0-beta47-dev2 (vs 0.1.0-beta47), not released
 
 ### Improvements
+- "Account and groups" is the same screen as in FrogTick and LilyPad Notes: the account first, with sign in and sign out (which moved up from the bottom), then the groups.
 - Map: the three status icons sit closer to the top, just under the title bar; the steps chip and the messages move up with them. Their size is unchanged.
 
 ## 0.1.0-beta47 (vs 0.1.0-beta46), pre-release

@@ -1570,3 +1570,8 @@ State on 2026-12-26 (released as 0.1.0-beta38): the code of every item is writte
 
 ### OF-D. Guided tour
 - [ ] OF-D1. A real interactive tour: solo and group mode, with and without account, desktop pairing (the only way to find a lost phone), basic settings, privacy, low battery use, and the permissions per mode with their reason and when they are used.
+
+## AG. One "Account and groups" screen for HopMap, FrogTick and LilyPad Notes (owner, 2026-12-28)
+Branch account-groups-ui (from header-icons-top); needs pond-kit 0.5.0, up from 0.2.1.
+- [ ] The shared screen of pond-kit: account (sign in/out) first, then groups; the sharing switch and "show on the map" stay in each group's card; texts name the screen "Account and groups" (0.1.0-beta47-dev2; owner device test)
+- [ ] Tag pond-kit v0.5.0 before the release (after merging)

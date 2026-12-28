@@ -731,7 +731,7 @@ class MapActivity : AppCompatActivity() {
 
     private fun pointToGroups(title: Int, text: Int, seen: () -> Unit = {}) {
         com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle(title).setMessage(text)
-            .setPositiveButton(R.string.pond_groups) { _, _ -> seen(); startActivity(Intent(this, GroupsActivity::class.java)) }
+            .setPositiveButton(io.github.vipemee.pond.R.string.pond_groups) { _, _ -> seen(); startActivity(Intent(this, GroupsActivity::class.java)) }
             .setNegativeButton(android.R.string.ok) { _, _ -> seen() }
             .setCancelable(false).show()
     }

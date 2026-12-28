@@ -12,7 +12,7 @@ android {
         minSdk = 26 // requis par mls-android (MLS, ADR 15)
         targetSdk = 34
         versionCode = 46
-        versionName = "0.1.0-beta47-dev1"
+        versionName = "0.1.0-beta47-dev2"
         // Ship only arm64 (virtually all phones since 2019): the 4-ABI build was ~58 MB
         // because of 4 copies of libmaplibre.so — huge APK = slow cold start = ANR when an
         // alarm wakes a dead process.
@@ -94,7 +94,7 @@ dependencies {
 
     // Murena account, groups and MLS (RFC 9420, mls-kmp), the same code as FrogTick (see settings.gradle.kts). It brings
     // OkHttp, also used for the private trace (WebDAV methods refused by HttpURLConnection; TLS = system authorities).
-    implementation("io.github.vipemee:pond-kit:0.2.1")
+    implementation("io.github.vipemee:pond-kit:0.5.0")
 
     // Carte FOSS : MapLibre Native + tuiles OSM (assets/osm-style.json, URL configurable, cache local).
     implementation("org.maplibre.gl:android-sdk:11.13.5")

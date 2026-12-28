@@ -233,7 +233,7 @@
     <string name="no_positions">No positions yet</string>
     <string name="err_offline">No connection to the server. Check the network; HopMap retries by itself.</string>
     <string name="err_timeout">The server took too long to answer. HopMap retries by itself.</string>
-    <string name="err_auth">The server refused the sign-in. Sign in to Murena again (Account).</string>
+    <string name="err_auth">The server refused the sign-in. Sign in to Murena again (Account and groups).</string>
     <string name="err_not_found">The file or folder is no longer on the server.</string>
     <string name="err_server">The server had a problem. Try again later.</string>
     <string name="err_security">A security check failed, so the data was refused. See the diagnostic log.</string>
@@ -429,7 +429,7 @@
     <string name="set_pad_trace">Pad the desktop-app trace file to a multiple of (bytes)</string>
     <string name="set_login_hosts">Extra sign-in hosts allowed (comma separated; \".example.org\" allows its sub-domains)</string>
     <string name="group_share_ask_title">Share your position?</string>
-    <string name="group_share_ask_msg">Send your position to the members of « %1$s »? You can change this at any time, in the group’s card on the groups screen.</string>
+    <string name="group_share_ask_msg">Send your position to the members of « %1$s »? You can change this at any time, in the group’s card, under Account and groups.</string>
     <string name="group_share_yes">Share</string>
     <string name="group_share_not_now">Not now</string>
     <string name="group_share_switch">Share my position with this group</string>
@@ -632,9 +632,9 @@
     <string name="status_tip_loc_on">📍 Location: active (GPS or network). Used to record your position.</string>
     <string name="status_tip_loc_off">📍 Location: inactive (missing permission or GPS off). Tap to re-enable.</string>
     <string name="status_tip_account_on">☁️ Murena account: connected (%1$s). Your private trace is stored in HopMap/solo/.</string>
-    <string name="status_tip_account_off">☁️ Murena account: not connected. Sign in to record your trace (Settings menu).</string>
+    <string name="status_tip_account_off">☁️ Murena account: not connected. Sign in to record your trace (Account and groups).</string>
     <string name="status_tip_group_on">👥 Group: “%1$s” — your latest position is shared with its members.</string>
-    <string name="status_tip_group_off">👥 Your position is not shared with a group: only your private trace is active. Create or join a group, or turn on sharing in its card, on the groups screen.</string>
+    <string name="status_tip_group_off">👥 Your position is not shared with a group: only your private trace is active. Create or join a group, or turn on sharing in its card, under Account and groups.</string>
 
     <!-- Startup settings check (daemon mode) -->
     <string name="onboarding_title">Recommended settings</string>
@@ -815,15 +815,12 @@
     </plurals>
 
     <!-- Account and groups: the screens are pond-kit's; a sentence with the same name replaces its own. -->
-    <string name="pond_groups">Account and groups</string>
     <string name="pond_sign_in_why">HopMap also works without an account. A Murena account adds:\n• Copy of your trace: it is stored, encrypted, in your own Murena storage. If your phone is lost or reset, only a computer paired beforehand can still show your trace: a new phone cannot get it back\n• Desktop app: install the HopMap desktop app (Windows, Linux) and pair it once by QR code (menu › Associated device, which also gives the download address) to see your latest position and your trace on your computer, for example to find a lost phone\n• Share with others: create a group and share your latest position in near real time with its members (MLS end-to-end encryption)</string>
     <string name="pond_sign_out_text">Recording stops, your shared position is deleted from your groups, and this phone forgets your Murena account. Your groups are paused, not left: they stay on this phone, encrypted, and come back when you sign in again to the same account on this phone. To leave a group for good, leave it before signing out. A paired desktop app has to be paired again. Your local trace, your day summaries and the parking mark stay on this phone; use “Delete all my trace” in Settings to erase them.</string>
-    <string name="pond_invited">Invitation sent. They accept it in %1$s, under Account and groups.</string>
-    <string name="pond_invited_own">This is your own account. On your other phone, open %1$s, then Account and groups, and accept the invitation.</string>
     <string name="group_show_on_map">Show this group on the map</string>
     <string name="group_on_map">Shown on the map</string>
     <string name="old_groups_title">Groups must be created again</string>
     <string name="old_groups_text">This version uses new, simpler groups. The groups of the earlier version no longer work and were removed from this phone: one member creates the group again and invites the others, and everyone needs this version of HopMap.\n\nYour account, your trace, your settings and your associated device are kept. The encrypted folders of the old groups stay in the HopMap folder of their creator’s Murena files, where they can be deleted.</string>
     <string name="old_link_title">Invitation of an earlier version</string>
-    <string name="old_link_text">Invitation links are no longer used. Ask for a new invitation: it appears by itself on the groups screen, once you are signed in to your Murena account.</string>
+    <string name="old_link_text">Invitation links are no longer used. Ask for a new invitation: it appears by itself under Account and groups, once you are signed in to your Murena account.</string>
 </resources>
