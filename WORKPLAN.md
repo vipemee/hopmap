@@ -56,6 +56,12 @@ Three drives of one day: one seen a minute late, one two minutes late, one of tw
 - [x] SB2. (0.1.0-beta47-dev1; build and unit tests, not seen on a phone) Ages up to date while the bubble is open; the waiting line no longer repeats or contradicts the text above.
 - [x] SB4. (0.1.0-beta48; build and unit tests, not seen on a phone) Together with FB2: a still member shows no age of the place; for anyone else the title, the age and the phones list give the time of the measurement, not of the sending, and the last line says "without a newer place" without repeating a time (BubbleLine).
 - [ ] SB3. Owner tests (checklist.md section 0, sb1 to sb5), after a published beta.
+# Status icons closer to the top (owner, 2026-12-28, branch header-icons-top)
+
+The same header status-icon style in HopMap, FrogTick and LilyPad Notes: the pill sits 4 dp under the title bar. HopMap is the size reference and keeps its size (pill 34 dp, dots 22 dp, glyphs 16 dp).
+
+- [x] HI1. (released in 0.1.0-beta49; build and unit tests, not seen on a phone) Map: the pill moves from 12 dp to 4 dp; steps chip, status line, "recording off" banner and the free top of the My trace fit move by the same 8 dp.
+- [ ] HI2. Owner test (checklist.md section 0, hi1).
 
 ---
 
@@ -1606,3 +1612,8 @@ State on 2026-12-26 (released as 0.1.0-beta38): the code of every item is writte
 
 ### OF-D. Guided tour
 - [ ] OF-D1. A real interactive tour: solo and group mode, with and without account, desktop pairing (the only way to find a lost phone), basic settings, privacy, low battery use, and the permissions per mode with their reason and when they are used.
+
+## AG. One "Account and groups" screen for HopMap, FrogTick and LilyPad Notes (owner, 2026-12-28)
+Released in 0.1.0-beta49, with pond-kit 0.5.0, up from 0.2.1.
+- [ ] The shared screen of pond-kit: account (sign in/out) first, then groups; the sharing switch and "show on the map" stay in each group's card; texts name the screen "Account and groups" (0.1.0-beta49; owner device test ag1)
+- [x] Tag pond-kit v0.5.0 before the release (after merging)

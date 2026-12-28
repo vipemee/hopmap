@@ -714,7 +714,7 @@ class MapActivity : AppCompatActivity() {
 
     private fun pointToGroups(title: Int, text: Int, seen: () -> Unit = {}) {
         com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle(title).setMessage(text)
-            .setPositiveButton(R.string.pond_groups) { _, _ -> seen(); startActivity(Intent(this, GroupsActivity::class.java)) }
+            .setPositiveButton(io.github.vipemee.pond.R.string.pond_groups) { _, _ -> seen(); startActivity(Intent(this, GroupsActivity::class.java)) }
             .setNegativeButton(android.R.string.ok) { _, _ -> seen() }
             .setCancelable(false).show()
     }
@@ -1528,7 +1528,7 @@ class MapActivity : AppCompatActivity() {
     /** The y (map pixels) below the signs and messages at the top of the map. */
     private fun traceFreeTop(): Float {
         val b = IntArray(2); mapView.getLocationOnScreen(b)
-        var y = 56f * resources.displayMetrics.density
+        var y = 48f * resources.displayMetrics.density
         for (v in listOf<android.view.View>(binding.llStatusIcons, binding.tvStatusLine, binding.tvRecordingOff)) if (v.isShown && v.height > 0) {
             val a = IntArray(2); v.getLocationOnScreen(a)
             y = maxOf(y, (a[1] - b[1] + v.height).toFloat())
