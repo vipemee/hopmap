@@ -14,6 +14,15 @@ How findings were verified:
 
 ---
 
+# Status icons closer to the top (owner, 2026-12-28, branch header-icons-top)
+
+The same header status-icon style in HopMap, FrogTick and LilyPad Notes: the pill sits 4 dp under the title bar. HopMap is the size reference and keeps its size (pill 34 dp, dots 22 dp, glyphs 16 dp).
+
+- [x] HI1. (0.1.0-beta47-dev1; build and unit tests, not seen on a phone) Map: the pill moves from 12 dp to 4 dp; steps chip, status line, "recording off" banner and the free top of the My trace fit move by the same 8 dp.
+- [ ] HI2. Owner test (checklist.md section 0, hi1).
+
+---
+
 # Waiting for a member's fresh position (owner, 2026-12-27, branch frog-wait, released in 0.1.0-beta47)
 
 Tapping a group member: the bubble stays open while their phone is awaited (up to about 5 minutes), with a frog hopping between two lily pads; then the icon hops in place or to the new place, and the map shows it if it is out of sight. Built on the watch request (F6): no new request, reading or polling.
