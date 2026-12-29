@@ -563,7 +563,7 @@
     <string name="tour_who_murena">Murena peut-il lire mes positions ?</string>
     <string name="tour_who_murena_text">Non. Tout est chiffré sur ce téléphone avant l’envoi. Murena conserve des fichiers qu’il ne peut pas lire. Il voit que des fichiers sont écrits, et quand.</string>
     <string name="tour_who_group">Que voient les membres de mon groupe ?</string>
-    <string name="tour_who_group_text">Seulement votre dernière position, votre icône et le nom d’utilisateur choisi, chiffrés de bout en bout. Jamais votre trace, vos jours ni vos lieux. Quand vous arrêtez l’enregistrement, votre position est retirée du groupe.</string>
+    <string name="tour_who_group_text">Seulement votre dernière position, votre icône et le nom d’utilisateur choisi, chiffrés de bout en bout. Jamais votre trace, vos jours ni vos lieux. Quand vous arrêtez l’enregistrement, votre position est retirée du groupe.\n\nSur Murena, ils n’ont accès qu’au dossier partagé avec le groupe, jamais au reste de votre compte.</string>
     <string name="tour_who_computer">Que voit mon ordinateur ?</string>
     <string name="tour_who_computer_text">Rien tant que vous ne l’avez pas associé vous-même avec son code QR. Ensuite, il peut lire votre trace. Vous pouvez y mettre fin à tout moment.</string>
     <string name="tour_who_authors">Que reçoivent les auteurs de HopMap ?</string>

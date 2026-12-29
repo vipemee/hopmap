@@ -2,6 +2,11 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## Next beta
+
+### Improvements
+- The sign-in text and the guided tour say it plainly: the members of a group only reach the folder shared with that group, never the rest of your Murena account.
+
 ## 0.1.0-beta49 (vs 0.1.0-beta48), pre-release
 
 ### Improvements
