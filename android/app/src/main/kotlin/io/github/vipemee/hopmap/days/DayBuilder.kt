@@ -204,7 +204,7 @@ object DayBuilder {
         val staleNoise = countedTrips != aggregate(d.trips, d.stays, tolMs).first.values.sumOf { it.trips }
         if (!staleNoise && d.trips.none { !it.gapOnly && (it.guessFp != fp || it.confidence == null) }) return null
         val fresh = d.trips.map { if (it.gapOnly || (it.guessFp == fp && it.confidence != null)) it else ActivityGuess.reguess(it, g) }
-        return rebuilt(d, ActivityGuess.nextToVehicle(fresh, d.stays, tolMs), tolMs)
+        return rebuilt(d, ActivityGuess.nextToVehicle(fresh, d.stays, tolMs, g.stepsNonePerS), tolMs)
     }
 
     private fun rebuilt(d: DaySummary, trips: List<Trip>, tolMs: Long, stays: List<Stay> = d.stays): DaySummary {

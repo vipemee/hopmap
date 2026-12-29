@@ -101,14 +101,15 @@
             android:exported="false"
             android:foregroundServiceType="location" />
 
-        <!-- On boot: reschedules the sync alarm (the foreground service is resumed
-             by MapActivity the next time the app opens; Android 12+ forbids starting
-             a foreground service from BOOT_COMPLETED). -->
+        <!-- After a boot or an update of the app: reschedules the sync alarm and starts the recording
+             service again if recording is on (Android allows a start from these two broadcasts;
+             the location type also needs "location all the time"). -->
         <receiver
             android:name=".location.BootReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
         <!-- BF1-4: reminder after N hours with recording off (N is a setting, 0 = off). -->

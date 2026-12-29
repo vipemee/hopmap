@@ -153,19 +153,22 @@ class MapActivity : AppCompatActivity() {
         val canAsk = SecureStore.isGroupSharingEnabled(this, group.id)
         map?.deselectMarkers()
         camera.userGesture() // the map stays on the member: it no longer follows this phone (the focus button does again)
-        memberBubble().open(
+        val opened = memberBubble().open(
             member, groupsRead, canAsk,
             io.github.vipemee.hopmap.auth.MvSettings.ms(this, io.github.vipemee.hopmap.auth.MvSettings.MAP_FRESH_S),
             io.github.vipemee.hopmap.auth.MvSettings.ms(this, io.github.vipemee.hopmap.auth.MvSettings.MAP_WAIT_S),
         )
-        if (canAsk) uiScope.launch(Dispatchers.IO) { GroupSync.requestWatch(this@MapActivity) }
+        uiScope.launch(Dispatchers.IO) {
+            val asked = if (canAsk) GroupSync.requestWatch(this@MapActivity) else GroupSync.Asked.NOT_SHARING
+            LogFile.log(TAG, "member bubble opened: $opened request=${asked.id}") // R3: state and ages only
+        }
     }
 
     private fun showPhonesPanel() {
         val gid = GroupSync.active(this)?.id ?: ""
         val pad = (16 * resources.displayMetrics.density).toInt()
         val box = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding(pad, pad, pad, pad) }
-        val dialog = androidx.appcompat.app.AlertDialog.Builder(this).setTitle(R.string.phones_title).setView(box)
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this).setTitle(R.string.phones_title).setView(android.widget.ScrollView(this).apply { addView(box) }) // R6: a long list or a large font
             .setPositiveButton(android.R.string.ok, null).create()
         if (deviceRows.isEmpty()) {
             box.addView(TextView(this).apply { setText(R.string.phones_none) })

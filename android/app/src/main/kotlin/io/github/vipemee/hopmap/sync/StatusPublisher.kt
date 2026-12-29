@@ -47,8 +47,10 @@ object StatusPublisher {
     /** Builds the status now. [fix] is attached only for a watch answer. */
     fun build(context: Context, nowMs: Long, fix: StatusReport.Fix? = null, forGroup: Boolean = false): StatusReport.Status {
         val f = facts(context)
-        val state = StatusReport.stateOf(if (f.noGpsSince > 0L) "unknown" else SecureStore.loadMovementClass(context))
-        val stillSince = SecureStore.loadStillSinceMs(context)
+        // R2: a phone whose last GPS fix shows a speed is not said to be still, although one reading does not change its movement state.
+        val lying = SecureStore.loadStillState(context)
+        val state = StatusReport.stateOf(if (f.noGpsSince > 0L) "unknown" else StatusReport.movementNow(SecureStore.loadMovementClass(context), if (lying.moving != null) lying.movingMps else null, SecureStore.loadVehicleSpeedMps(context)))
+        val stillSince = lying.sinceMs
         val night = SecureStore.loadNightModeEnabled(context) && state == "still" && stillSince > 0L &&
             nowMs - stillSince >= SecureStore.loadNightAfterMs(context)
         val watch = WatchMode.state(context)
@@ -64,6 +66,7 @@ object StatusPublisher {
             SecureStore.saveReasonCode(context, reason)
             SecureStore.saveReasonSince(context, if (reason == StatusReport.NO_NETWORK) f.offlineSince else if (reason == StatusReport.NO_GPS_FIX) f.noGpsSince else if (reason == StatusReport.UPLOAD_FAILING) f.uploadFailingSince else if (reason == StatusReport.STILL || reason == StatusReport.NIGHT_QUIET) stillSince.takeIf { it > 0L } ?: nowMs else nowMs)
         }
+        if ((reason == StatusReport.STILL) && stillSince > SecureStore.loadReasonSince(context)) SecureStore.saveReasonSince(context, stillSince) // R2: it has moved since
         val declared = when {
             watched -> SecureStore.loadWatchFixIntervalMs(context)
             state == "still" -> maxOf(SecureStore.loadStatusHeartbeatMs(context), if (night) SecureStore.loadNightIntervalMs(context) else 0L)

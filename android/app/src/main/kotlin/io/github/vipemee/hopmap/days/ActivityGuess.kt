@@ -35,9 +35,11 @@ class GuessParams(
     val spikeReturn: Double = 0.5,
     /** F4: confidence taken off a walk, run or bike guess when the phone gave no step data (unknown, not "no steps"). */
     val stepsUnknownPenalty: Double = 0.05,
+    /** R4: a step reading counts for the time since the previous reading, up to this long (s); a longer one only for the last interval. */
+    val stepsSpanS: Long = 300,
 ) {
     /** Changes whenever a setting changes: stored with the guess so that a stale guess can be recomputed. */
-    fun fingerprint(): Int = listOf(walkMaxKmh, runMaxKmh, footMaxKmh, bikeMaxKmh, vehicleFastKmh, stepsFootPerS, stepsNonePerS, stepsRunPerS, stepsMinS, minMovingS, bikeNoStepsMinKmh, spikeKmh, spikeLegM, spikeLegMinKmh, spikeReturn, stepsUnknownPenalty, ActivityGuess.RULES).hashCode()
+    fun fingerprint(): Int = listOf(walkMaxKmh, runMaxKmh, footMaxKmh, bikeMaxKmh, vehicleFastKmh, stepsFootPerS, stepsNonePerS, stepsRunPerS, stepsMinS, minMovingS, bikeNoStepsMinKmh, spikeKmh, spikeLegM, spikeLegMinKmh, spikeReturn, stepsUnknownPenalty, stepsSpanS, ActivityGuess.RULES).hashCode()
 }
 
 /** What the guess looks at for one trip. Nothing here is a coordinate. */
@@ -66,7 +68,7 @@ class Guess(val mode: String, val confidence: Double)
 object ActivityGuess {
 
     /** Raised when the RULES below change (not only the settings): it is part of the fingerprint, so stored guesses are made again. */
-    const val RULES = 2
+    const val RULES = 3 // 3: R4, a bike the phone saw as a vehicle, right next to a vehicle trip
 
     private fun r2(v: Double) = Math.round(v * 100) / 100.0
 
@@ -115,14 +117,18 @@ object ActivityGuess {
      * OF-A4: a "run" guessed from the speed alone (no step data) that touches a vehicle trip, without a stay or more than [tolMs]
      * between them, is the slow end of that ride: people do not run straight out of a moving car. The owner's correction of the
      * neighbour counts; a trip the owner corrected is left alone (its guess is only a guess behind the correction).
+     *
+     * R4: a "bike" of any confidence that the phone itself saw as a vehicle for half of the time or more is the same case: a car in
+     * town has the speeds of a bike. Zero steps are no objection (a bike has none either); real steps are. A bike ride with a stay
+     * before and after it, or next to a walk, stays a bike.
      */
-    fun nextToVehicle(trips: List<Trip>, stays: List<Stay>, tolMs: Long): List<Trip> {
+    fun nextToVehicle(trips: List<Trip>, stays: List<Stay>, tolMs: Long, stepsNonePerS: Double = GuessParams().stepsNonePerS): List<Trip> {
         val s = trips.sortedBy { it.start }
         fun touches(a: Trip, b: Trip) = b.start - a.end in 0..tolMs && stays.none { it.start < b.start && it.end > a.end }
         return s.mapIndexed { i, t ->
-            // A weak "bike" that the phone itself saw as a vehicle is the same case at a slightly higher speed.
-            val weak = t.modeGuess == "run" || (t.modeGuess == "bike" && (t.confidence ?: 1.0) <= 0.5 && (t.vehicleShare ?: 0.0) >= 0.5)
-            if (t.gapOnly || !weak || t.stepRate != null) return@mapIndexed t
+            val weak = (t.modeGuess == "run" && t.stepRate == null) ||
+                (t.modeGuess == "bike" && (t.vehicleShare ?: 0.0) >= 0.5 && (t.stepRate ?: 0.0) < stepsNonePerS)
+            if (t.gapOnly || t.modeUser != null || !weak) return@mapIndexed t
             val before = s.getOrNull(i - 1)?.takeIf { !it.gapOnly && it.mode == "vehicle" && touches(it, t) }
             val after = s.getOrNull(i + 1)?.takeIf { !it.gapOnly && it.mode == "vehicle" && touches(t, it) }
             if (before == null && after == null) t else t.withGuess("vehicle", 0.5, t.guessFp ?: 0)

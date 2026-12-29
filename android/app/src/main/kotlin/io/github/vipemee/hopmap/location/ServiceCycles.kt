@@ -26,6 +26,9 @@ class ServiceCycles {
 
     fun cycleEnds() { busy.value = false }
 
+    /** R1: a ticket for [answered] without waking anything: the loop is about to be started. */
+    fun ticket(): Long = started.value
+
     /** Asks the loop to run its due cycle now; returns the ticket for [answered]. */
     fun poke(): Long {
         val t = started.value

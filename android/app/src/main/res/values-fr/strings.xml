@@ -161,6 +161,15 @@
     <string name="set_mv_park_leave_checks">...recherché ce nombre de fois après vous en être éloigné</string>
     <string name="set_mv_park_leg">Un tronçon au moins aussi long à une vitesse de conduite est un trajet en voiture, même s’il n’a pas été vu sur le moment (m, 0 = désactivé)</string>
     <string name="set_mv_park_drive_steps">...avec moins de pas que cela pour 100 m</string>
+    <string name="set_service_restart_max">Enregistrement arrêté par le téléphone : nombre maximal de refus d’Android avant d’arrêter les essais (0 = l’alarme n’essaie jamais)</string>
+    <string name="set_service_restart_wait">...au moins ce délai entre deux essais, doublé après chaque refus (secondes)</string>
+    <string name="set_service_restart_warn">...et une notification quand tous les essais ont été refusés (1 = oui, 0 = non)</string>
+    <string name="set_still_move">Téléphone immobile : une position GPS plus éloignée que cela (m), au-delà des précisions, est un autre lieu</string>
+    <string name="set_still_move_net">...de même pour une position réseau (m), qu’une seconde doit confirmer</string>
+    <string name="set_still_stop_seen">...une position au moins ce délai après une position en mouvement est nécessaire pour dire que le déplacement est terminé (secondes)</string>
+    <string name="set_mv_confirm_distance">Début d’un trajet en véhicule : après une seule mesure GPS rapide, la distance parcourue la confirme à partir de ce multiple des précisions (0 = désactivé)</string>
+    <string name="set_mv_daemon_probation">...application fermée aussi, prendre la position supplémentaire que demande un trajet possible (1 = oui, 0 = non)</string>
+    <string name="set_mv_fix_max_age">Une position mesurée il y a plus longtemps que cela n’est pas nouvelle (secondes, 0 = sans limite)</string>
     <string name="set_mv_park_walk_steps">Parking : ce nombre de pas sur une position à vitesse de marche signifie que la voiture était déjà garée (0 = désactivé)</string>
     <string name="set_mv_disp_dt">Un déplacement vu par une source quelconque compte quand les deux positions sont espacées d’au moins (s ; 0 = désactivé)</string>
     <string name="set_mv_disp_factor">...et que le déplacement vaut au moins ce multiple de la somme des deux précisions</string>
@@ -224,6 +233,8 @@
     <string name="recording_reminder_channel">Rappel d’enregistrement</string>
     <string name="recording_reminder_title">L’enregistrement HopMap est désactivé</string>
     <string name="recording_reminder_text">Vos déplacements ne sont pas enregistrés. Touchez pour ouvrir la carte et activer l’enregistrement.</string>
+    <string name="recording_limited_title">HopMap enregistre moins que d’habitude</string>
+    <string name="recording_limited_text">Android n’a pas laissé HopMap relancer son enregistrement : des déplacements peuvent manquer. Ouvrez HopMap une fois pour le relancer. Pour éviter cela, autorisez HopMap à utiliser la batterie sans restriction dans les réglages du téléphone.</string>
     <string name="no_positions">Aucune position pour l’instant</string>
     <string name="err_offline">Pas de connexion au serveur. Vérifiez le réseau ; HopMap réessaie tout seul.</string>
     <string name="err_timeout">Le serveur a mis trop de temps à répondre. HopMap réessaie tout seul.</string>
@@ -297,6 +308,7 @@
     <string name="set_guess_steps_none">Estimation d’activité : pas par seconde sous lesquels il n’y a pas de pas</string>
     <string name="set_guess_steps_run">Estimation d’activité : pas par seconde à partir desquels une allure à pied est une course</string>
     <string name="set_guess_steps_min">Estimation d’activité : secondes de données de pas nécessaires (s)</string>
+    <string name="set_guess_steps_span">Estimation d’activité : un compte de pas couvre le temps écoulé depuis le précédent, jusqu’à cette durée (s)</string>
     <string name="set_guess_min_moving">Estimation d’activité : un trajet plus court reçoit une faible confiance (s)</string>
     <string name="set_guess_bike_nosteps">Estimation d’activité : sans pas, un trajet à allure de marche est du vélo à partir de cette vitesse habituelle (km/h)</string>
     <string name="set_guess_spike_kmh">Estimation d’activité : un segment plus rapide est un saut GPS et est écarté (km/h)</string>

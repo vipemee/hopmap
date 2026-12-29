@@ -7,7 +7,7 @@ class ServiceStartCauseTest {
     @Test
     fun `only the owner's own activation uses the visible channel`() {
         assertEquals("hopmap_sharing", ServiceStartCause.channelFor(ServiceStartCause.USER))
-        for (c in listOf(ServiceStartCause.APP_OPEN, ServiceStartCause.SYSTEM_RESTART, ServiceStartCause.OTHER))
+        for (c in listOf(ServiceStartCause.APP_OPEN, ServiceStartCause.SYSTEM_RESTART, ServiceStartCause.BOOT, ServiceStartCause.APP_UPDATED, ServiceStartCause.ALARM, ServiceStartCause.OTHER))
             assertEquals("hopmap_sharing_quiet", ServiceStartCause.channelFor(c))
     }
 

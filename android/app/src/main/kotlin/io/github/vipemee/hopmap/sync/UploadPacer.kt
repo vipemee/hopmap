@@ -47,7 +47,7 @@ object UploadPacer {
             params(context),
             hasGroup = GroupSync.sharing(context).isNotEmpty(),
             vehicle = state == MovementState.VEHICLE,
-            stillSinceMs = SecureStore.loadStillSinceMs(context),
+            stillSinceMs = SecureStore.loadLyingSinceMs(context),
             nowMs = nowMs,
         )
     }
@@ -56,7 +56,7 @@ object UploadPacer {
     private fun soloIntervalMs(context: Context, nowMs: Long): Long =
         UploadSchedule.effectiveIntervalMs(
             params(context), hasGroup = false, vehicle = false,
-            stillSinceMs = SecureStore.loadStillSinceMs(context), nowMs = nowMs,
+            stillSinceMs = SecureStore.loadLyingSinceMs(context), nowMs = nowMs,
         )
 
     /** The first slot boundary strictly after [nowMs]: slots are aligned on multiples of [intervalMs]. */

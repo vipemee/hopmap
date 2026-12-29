@@ -71,6 +71,11 @@ class VehicleGate(
     /** DS4: a distance covered without one step (at least [noStepsDispFactor] times the two accuracies, at [noStepsMps] or more on average) asks for one too. */
     val noStepsDispFactor: Float = 2f,
     val noStepsMinDtMs: Long = 45_000L,
+    /**
+     * R2: after ONE good GPS reading at a vehicle speed, a fix without a usable speed (fused, network) confirms it when the distance
+     * covered since then is at least this many times the two accuracies, at a vehicle speed; 0 = off.
+     */
+    val confirmDistFactor: Float = 2f,
     /** MV1: bike speed (m/s) accepted when the steps are few (< [bikeMaxStepsPerS]); 0 = off (only the vehicle speed counts). */
     val bikeSpeedMps: Float = 2.5f,
     /** MV1: steps per second below which a speed between the bike and the vehicle threshold is not a walk or a run. */
@@ -188,6 +193,9 @@ class MovementStateMachine(
     var partialDtMs: Long = 0L
     var partialAtMs: Long = 0L
 
+    /** R2: time of the last good GPS reading at a vehicle speed that nothing confirmed yet (0 = none). */
+    var lastGpsHitAtMs: Long = 0L
+
     /** VE3: set when this cycle left VEHICLE although a walk had begun before: when it began, how long it lasted. */
     var vehicleWalk: VehicleWalk? = null
         private set
@@ -240,6 +248,7 @@ class MovementStateMachine(
         candidateSinceMs = 0L
         lastVehicleSpeedAtMs = 0L
         vehicleHits = 0
+        lastGpsHitAtMs = 0L
         walkEvidenceSinceMs = 0L
         slowHits = 0
         fastHits = 0
@@ -298,6 +307,10 @@ class MovementStateMachine(
         displacementM: Float? = null,
         displacementAccSumM: Float? = null,
         displacementDtMs: Long = 0L,
+        /** R2: distance, accuracy sum and time since the fix before this one: for the extra fix of a probation the first fix of the cycle, else as above. */
+        fromHitM: Float? = displacementM,
+        fromHitAccSumM: Float? = displacementAccSumM,
+        fromHitDtMs: Long = displacementDtMs,
         /** MV1: this evaluation is the ONE extra fix a probation asked for. */
         probation: Boolean = false,
         /** F5: satellites used by the GNSS chip at the time of this cycle's fix wait (null = not measured: a borrowed or continuous fix). */
@@ -329,9 +342,20 @@ class MovementStateMachine(
         // B2-2: a vehicle-level reading counts only from a good GPS fix and only when confirmed; anything else is
         // "no usable speed" (it neither upgrades nor arms the hold). A slow reading is always usable and breaks a run of hits.
         var speedUsed = if (fresh != null) "used" else if (nonGpsSpeed) "ignored:non_gps" else if (poorWalkSpeed) "ignored:poor_acc" else "none"
+        // R2: one good GPS reading at a vehicle speed, then a fix without a usable speed that is as far away as that speed takes the phone.
+        // The reading and the distance are two independent proofs; a distance alone (two network positions) never is one here.
+        val coveredMps = if (fresh == null && gate != null && gate.confirmDistFactor > 0f && state != MovementState.VEHICLE &&
+            lastGpsHitAtMs > 0L && nowMs - lastGpsHitAtMs in 0..gate.confirmWindowMs && fromHitM != null && fromHitAccSumM != null &&
+            fromHitDtMs in 1L..gate.confirmWindowMs && fromHitAccSumM <= 2f * gate.dispMaxAccM && fromHitM >= gate.confirmDistFactor * fromHitAccSumM
+        ) (fromHitM / (fromHitDtMs / 1000f)).takeIf { it >= vehicleSpeedMps } else null
         val speed: Float? = when {
+            coveredMps != null -> {
+                vehicleHits = maxOf(vehicleHits + 1, gate!!.confirmFixes); lastHitAtMs = nowMs; lastGpsHitAtMs = 0L
+                speedUsed = "confirmed:distance"; probationNote = "distance"; immediate = true
+                coveredMps
+            }
             fresh == null -> null
-            gate == null || fresh < vThr -> { if (gate != null) vehicleHits = 0; fresh }
+            gate == null || fresh < vThr -> { if (gate != null) { vehicleHits = 0; lastGpsHitAtMs = 0L }; fresh }
             else -> {
                 val isGps = !gate.gpsOnly || speedProvider == "gps"
                 val goodGps = isGps && speedAccM != null && speedAccM > 0f && speedAccM <= gate.maxAccM
@@ -348,6 +372,7 @@ class MovementStateMachine(
                     vehicleHits = if (lastHitAtMs > 0L && nowMs - lastHitAtMs in 0..gate.confirmWindowMs) vehicleHits + 1 else 1
                     lastHitAtMs = nowMs
                     if (vehicleHits >= gate.confirmFixes || impliedAgrees) {
+                        lastGpsHitAtMs = 0L
                         speedUsed = "confirmed"; if (probation && vehicleHits >= gate.confirmFixes) probationNote = "agreed"
                         // DS2: the distance since the previous position proves the two readings of two checks.
                         val travelled = gate.twoChecksNow && speedAccM!! <= gate.probationMaxAccM && displacementM != null && displacementAccSumM != null &&
@@ -364,6 +389,7 @@ class MovementStateMachine(
                             probationWanted = true
                             probationNote = "asked"
                         }
+                        if (isGps && speedAccM!! <= gate.probationMaxAccM) lastGpsHitAtMs = nowMs
                         null
                     }
                 }

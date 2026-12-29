@@ -82,7 +82,23 @@ object WatchChecker {
         budgetPerHourMs = SecureStore.loadWatchBudgetPerHourMs(context),
     )
 
+    /**
+     * The version of each request file already read. R3: kept on disk too: an MLS message can be decrypted only once, so every new
+     * process used to read the same request again and log "bad" (harmless: the lease is left as it is, but the file was fetched again).
+     */
     private val groupTags = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private var tagsLoaded = false
+
+    fun encodeTags(tags: Map<String, String>): String = org.json.JSONObject(tags).toString()
+
+    fun decodeTags(v: String?): Map<String, String> = try {
+        val o = org.json.JSONObject(v!!)
+        o.keys().asSequence().associateWith { o.getString(it) }
+    } catch (e: Exception) { emptyMap() }
+
+    /** Only the requests of the groups this phone still shares with ([folders]). */
+    fun keepOnly(tags: Map<String, String>, folders: List<String>): Map<String, String> =
+        tags.filterKeys { k -> folders.any { k.startsWith("$it/") } }
 
     /** Runs the check for this phone (solo and/or group). Never throws. */
     fun run(context: Context, force: Boolean = false) {
@@ -107,13 +123,19 @@ object WatchChecker {
                 st = r.state; granted = granted || r.granted; requests++
                 LogFile.log(TAG, "solo check: ${r.outcome}")
             }
-            for (group in GroupSync.sharing(context)) {
+            synchronized(groupTags) {
+                if (!tagsLoaded) { for ((k, v) in decodeTags(SecureStore.loadWatchTags(context))) groupTags.putIfAbsent(k, v); tagsLoaded = true }
+            }
+            val tagsBefore = groupTags.toMap()
+            val groups = GroupSync.sharing(context)
+            for (group in groups) {
                 val pond = context.pond
                 val r = checkGroup(pond.cloud ?: break, group.folder, pond.messages(group.id) ?: continue, group.memberId, now, p, st, groupTags)
                 st = r.state; granted = granted || r.granted; requests++
                 LogFile.log(TAG, "group check: ${r.outcome}")
             }
             WatchMode.save(context, st)
+            if (groupTags != tagsBefore) SecureStore.saveWatchTags(context, encodeTags(keepOnly(groupTags, groups.map { it.folder }))) // after the lease: a request is never marked read and lost
             if (requests > 0) io.github.vipemee.hopmap.util.UsageStats.global.check(0L, 0L)
             if (granted) {
                 SecureStore.saveWatchJustGranted(context, true)

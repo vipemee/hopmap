@@ -32,7 +32,7 @@ object Phases {
     const val PHASES_VERSION = 1
 
     /** Version of the labelling and refinement algorithm; raise it when labels for the same trace can change. */
-    const val REFINE_VERSION = 2 // 2: OF-A3/A4, a stop while walking no longer splits a walk, a slow ride is not a run
+    const val REFINE_VERSION = 3 // 3: R4, a car taken for a bike right after a vehicle trip; 2: OF-A3/A4, a stop while walking no longer splits a walk, a slow ride is not a run
 
     const val UNKNOWN = "unknown"
     val ACTIVITIES = setOf("walk", "run", "bike", "vehicle", "rest", "parking", UNKNOWN)

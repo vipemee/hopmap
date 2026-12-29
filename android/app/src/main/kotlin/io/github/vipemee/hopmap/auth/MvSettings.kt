@@ -174,7 +174,21 @@ object MvSettings {
     // SB: up to this long a stillness is told as a duration, beyond it by its start time
     val STILL_SINCE_MIN = S("map_still_since_min", 60f, R.string.set_map_still_since)
 
+    // R1: the alarm starts the recording service again
+    val RESTART_MAX = S("service_restart_max", 6f, R.string.set_service_restart_max)
+    val RESTART_WAIT_S = S("service_restart_wait_s", 300f, R.string.set_service_restart_wait)
+    val RESTART_WARN = S("service_restart_warn", 1f, R.string.set_service_restart_warn)
+    // R2: a still phone that is somewhere else
+    val STILL_MOVE_M = S("still_move_m", 75f, R.string.set_still_move)
+    val STILL_MOVE_NET_M = S("still_move_net_m", 300f, R.string.set_still_move_net)
+    val STILL_STOP_SEEN_S = S("still_stop_seen_s", 30f, R.string.set_still_stop_seen)
+    val CONFIRM_BY_DISTANCE = S("mv_confirm_by_distance", 2f, R.string.set_mv_confirm_distance)
+    val DAEMON_PROBATION = S("mv_daemon_probation", 1f, R.string.set_mv_daemon_probation)
+    // R3: a fix received now may have been measured minutes ago
+    val FIX_MAX_AGE_S = S("mv_fix_max_age_s", 30f, R.string.set_mv_fix_max_age)
+
     val ALL: List<S> = listOf(
+        RESTART_MAX, RESTART_WAIT_S, RESTART_WARN, STILL_MOVE_M, STILL_MOVE_NET_M, STILL_STOP_SEEN_S, CONFIRM_BY_DISTANCE, DAEMON_PROBATION, FIX_MAX_AGE_S,
         MAP_WAIT_S, MAP_FRESH_S, STILL_SINCE_MIN,
         AFTER_TRIP_MIN, AFTER_TRIP_S, AFTER_TRIP_COARSE_CHECKS, AFTER_TRIP_COARSE_S, MOTION_DETECT,
         SERVICE_WAKE_S, STOPPED_EXACT_IDLE, FOLLOW_MAX, FOLLOW_S, WALK_STEPS, NEAR_DUP_S,

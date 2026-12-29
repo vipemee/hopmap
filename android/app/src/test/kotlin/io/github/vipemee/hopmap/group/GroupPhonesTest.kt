@@ -238,6 +238,13 @@ class GroupPhonesTest {
         assertTrue(r.granted)
         assertEquals(now + 600_000L, r.state.leaseUntil)
         assertEquals("none", check(r.state).outcome) // the same file is not read twice
+        // R3: nor after the end of the process, when the tags are read back (an MLS message cannot be decrypted twice).
+        val stored = WatchChecker.decodeTags(WatchChecker.encodeTags(tags))
+        assertEquals(tags, stored)
+        tags.clear(); tags.putAll(stored)
+        assertEquals("none", check(r.state).outcome)
+        assertEquals(tags, WatchChecker.keepOnly(tags + ("HopMap/left/watch/x.bin" to "1"), listOf(alice.views.single().folder)))
+        assertTrue(WatchChecker.decodeTags("damaged").isEmpty())
         // The other way: the open map writes the request, only in a group this phone shares with.
         val own = "alice:HopMap/$id/watch/${alice.id}.bin"
         GroupSync.requestWatch(app)

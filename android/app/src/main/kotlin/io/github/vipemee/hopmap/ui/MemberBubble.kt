@@ -68,14 +68,17 @@ class MemberBubble(
         }
     }
 
-    fun open(m: Member, synced: Boolean, canAsk: Boolean, freshMs: Long, timeoutMs: Long) {
+    /** Returns the wait as it begins, for the diagnostic log. */
+    fun open(m: Member, synced: Boolean, canAsk: Boolean, freshMs: Long, timeoutMs: Long): String {
         close()
         openKey = m.key
         member = m
-        wait = RefreshWait(System.currentTimeMillis(), m.at, synced, canAsk, freshMs, timeoutMs)
+        val now = System.currentTimeMillis()
+        val w = RefreshWait(now, m.at, synced, canAsk, freshMs, timeoutMs).also { wait = it }
         build()
         show()
         host.post(tick)
+        return w.describe(now)
     }
 
     fun close() {

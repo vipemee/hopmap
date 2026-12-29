@@ -511,7 +511,7 @@ class ReturnActivity : AppCompatActivity(), SensorEventListener {
             box.addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(8) })
             box.addView(TextView(this).apply { text = getString(R.string.ret_open_web_note); textSize = 13f; setPadding(0, dp(4), 0, 0) })
         }
-        dlg = AlertDialog.Builder(this).setTitle(R.string.ret_open_title).setView(box)
+        dlg = AlertDialog.Builder(this).setTitle(R.string.ret_open_title).setView(android.widget.ScrollView(this).apply { addView(box) }) // R6
             .setNegativeButton(R.string.ret_cancel, null).create()
         dlg.show()
     }

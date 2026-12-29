@@ -175,6 +175,15 @@
     <string name="set_mv_park_leave_checks">...looked for this many times after you went away from it</string>
     <string name="set_mv_park_leg">A stretch at least this long at driving speed is a drive, even when it was not noticed at the time (m, 0 = off)</string>
     <string name="set_mv_park_drive_steps">...with fewer steps than this per 100 m</string>
+    <string name="set_service_restart_max">Recording stopped by the phone: starts tried again after this many refusals by Android at most (0 = the alarm never tries)</string>
+    <string name="set_service_restart_wait">...at least this long between two tries, doubled after each refusal (seconds)</string>
+    <string name="set_service_restart_warn">...and one notification when every try was refused (1 = yes, 0 = no)</string>
+    <string name="set_still_move">Still phone: a GPS position further away than this (m), beyond the accuracies, is another place</string>
+    <string name="set_still_move_net">...the same for a network position (m), which a second one must confirm</string>
+    <string name="set_still_stop_seen">...a position at least this long after a moving one is needed to say that the move has ended (seconds)</string>
+    <string name="set_mv_confirm_distance">Start of a drive: after one fast GPS reading, the distance covered confirms it from this many times the accuracies (0 = off)</string>
+    <string name="set_mv_daemon_probation">...with the app closed too, take the extra position that a possible drive asks for (1 = yes, 0 = no)</string>
+    <string name="set_mv_fix_max_age">A position measured longer ago than this is not a new one (seconds, 0 = no limit)</string>
     <string name="set_mv_park_walk_steps">Parking: this many steps on a position at walking speed mean the car was already parked (0 = off)</string>
     <string name="set_mv_disp_dt">A move seen from any provider counts when the two fixes are at least this far apart in time (s; 0 = off)</string>
     <string name="set_mv_disp_factor">...and the displacement is at least this many times the sum of the two accuracies</string>
@@ -240,6 +249,8 @@
     <string name="recording_reminder_channel">Recording reminder</string>
     <string name="recording_reminder_title">HopMap recording is off</string>
     <string name="recording_reminder_text">Your moves are not being recorded. Tap to open the map and turn recording on.</string>
+    <string name="recording_limited_title">HopMap records less than usual</string>
+    <string name="recording_limited_text">Android did not let HopMap start its recording again, so some moves may be missing. Open HopMap once to start it. To avoid this, allow HopMap to use the battery without restriction in the phone\'s settings.</string>
     <string name="no_positions">No positions yet</string>
     <string name="err_offline">No connection to the server. Check the network; HopMap retries by itself.</string>
     <string name="err_timeout">The server took too long to answer. HopMap retries by itself.</string>
@@ -317,6 +328,7 @@
     <string name="set_guess_steps_none">Activity guess: steps per second below which there are no steps</string>
     <string name="set_guess_steps_run">Activity guess: steps per second from which a foot pace is a run</string>
     <string name="set_guess_steps_min">Activity guess: seconds of step data needed (s)</string>
+    <string name="set_guess_steps_span">Activity guess: a step count covers the time since the previous one, up to this long (s)</string>
     <string name="set_guess_min_moving">Activity guess: a shorter trip gets a low confidence (s)</string>
     <string name="set_guess_bike_nosteps">Activity guess: without steps, a foot-pace trip is a bike from this typical speed (km/h)</string>
     <string name="set_guess_spike_kmh">Activity guess: a segment faster than this is a GPS jump and is left out (km/h)</string>

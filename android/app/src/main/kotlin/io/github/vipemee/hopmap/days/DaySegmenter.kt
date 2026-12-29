@@ -180,7 +180,7 @@ object DaySegmenter {
     private fun withNeighbours(list: List<Seg>, p: DayParams): List<Seg> {
         val trips = list.filterIsInstance<Seg.TripSeg>().map { it.trip }
         val stays = list.filterIsInstance<Seg.StaySeg>().map { Stay(it.start, it.end, 0, it.gaps) }
-        val byId = ActivityGuess.nextToVehicle(trips, stays, p.stayMinS * 1000).associateBy { it.id }
+        val byId = ActivityGuess.nextToVehicle(trips, stays, p.stayMinS * 1000, p.guess.stepsNonePerS).associateBy { it.id }
         return list.map { if (it is Seg.TripSeg) Seg.TripSeg(byId[it.trip.id] ?: it.trip) else it }
     }
 
@@ -285,8 +285,9 @@ object DaySegmenter {
         val hist = HashMap<Int, Long>()
         var movingS = 0L
         var dist = 0.0
-        // D6 evidence: steps over the moving intervals that carry a step value, and the time share of the vehicle state.
-        var stepSum = 0L
+        // D6 evidence: steps over the moving intervals that a step reading covers, and the time share of the vehicle state.
+        val covered = StepSpans.of(fixes, gapReason, ca, cb, p.guess.stepsSpanS)
+        val readings = HashSet<Int>()
         var stepS = 0L
         var vehicleS = 0L
         var labelledS = 0L
@@ -311,12 +312,13 @@ object DaySegmenter {
                 dist += d
                 // The interval that ends on the first point of the NEXT mode is mostly the change itself: it counts as time and distance but not as a speed sample, so a walk before a drive is not "fast".
                 if (!(boundaryEnd && to == cb)) Hist.add(hist, kmh, w)
-                val st = fixes[to].steps
-                if (st != null) { stepSum += st; stepS += w }
+                val reading = covered.reading[to]
+                if (reading >= 0) { stepS += w; readings.add(reading) }
                 if (fixes[to].movement != null) { labelledS += w; if (fixes[to].movement == "vehicle") vehicleS += w }
             }
             i = next
         }
+        val stepSum = Math.round(readings.sumOf { fixes[it].steps!! * covered.share[it] })
         val stepsKnown = stepS >= p.guess.stepsMinS
         val stepRate = if (stepsKnown) Math.round(stepSum.toDouble() / stepS * 100) / 100.0 else null
         val vehicleShare = if (labelledS > 0) Math.round(vehicleS.toDouble() / labelledS * 100) / 100.0 else if (mode == "vehicle") 1.0 else 0.0
@@ -334,6 +336,36 @@ object DaySegmenter {
             hist = h, steps = if (stepsKnown) stepSum else null, gaps = gaps,
             stepRate = stepRate, vehicleShare = vehicleShare, guessFp = p.guess.fingerprint(),
         )
+    }
+}
+
+/**
+ * R4: which step reading covers which interval of a trip. The counter is read once per recording cycle, but in a vehicle the points of
+ * the continuous GPS come between two readings and carry none: only the interval that ended on a reading used to count, so a short
+ * drive had "no step data" although the counter had been read, and read 0, all along.
+ */
+internal class StepSpans(
+    /** For each point, the reading that covers the interval ending on it, -1 = none. */
+    val reading: IntArray,
+    /** For each reading, the share of its time that lies inside the trip (its steps are spread evenly over that time). */
+    val share: DoubleArray,
+) {
+    companion object {
+        fun of(fixes: List<Fix>, gapReason: Array<String?>, ca: Int, cb: Int, spanS: Long): StepSpans {
+            val reading = IntArray(fixes.size) { -1 }
+            val share = DoubleArray(fixes.size) { 1.0 }
+            for (r in ca + 1..cb) {
+                if (fixes[r].steps == null || gapReason[r] != null) continue
+                var q = r - 1
+                while (q > 0 && fixes[q].steps == null && gapReason[q] == null && fixes[r].t - fixes[q - 1].t <= spanS * 1000) q--
+                // No earlier reading within the time or before a gap: only the last interval is known to be covered.
+                if (fixes[q].steps == null) q = r - 1
+                for (i in maxOf(q, ca) + 1..r) reading[i] = r
+                val all = fixes[r].t - fixes[q].t
+                if (q < ca && all > 0) share[r] = (fixes[r].t - fixes[ca].t).toDouble() / all
+            }
+            return StepSpans(reading, share)
+        }
     }
 }
 

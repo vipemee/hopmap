@@ -14,6 +14,8 @@ battery-saving schedule when the lease ends.
 - Uses only the Murena Workspace storage (WebDAV). No new server, no Google service, no push.
 - Nothing leaves the phone in clear. A request and an answer are encrypted; the server sees only file
   names, sizes and times.
+- A reader waits for a newer PLACE or a newer real check (`lastCheckTs` with a source other than `none`, STATUS-REPORT.md), not for
+  a newer sending: a slot sends the last known place again, whatever its age (R3, 0.1.0-beta50).
 - It is NOT instant. Latency of the FIRST answer = the time to the phone's next check: about 5 minutes
   (the slot, default 5 min, 15 min with night mode), up to about 9 minutes more in the worst case in
   Android sleep mode (see `docs/UPLOAD-LAYOUT.md` section 2 and the F5 notes in WHATSNEW). Say so in the
