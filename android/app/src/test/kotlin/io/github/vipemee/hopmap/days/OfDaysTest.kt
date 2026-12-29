@@ -77,10 +77,59 @@ class OfDaysTest {
         fun bike(share: Double, conf: Double) = Trip(2, 1_000_000, 2_000_000, "bike", conf, null, 1000, 600, 12.0, 8.0, 13.8, 26.0, listOf(13 to 600L), null, emptyList(), vehicleShare = share)
         assertEquals("vehicle", ActivityGuess.nextToVehicle(listOf(ride, bike(1.0, 0.5)), emptyList(), tol)[1].modeGuess)
         assertEquals("bike", ActivityGuess.nextToVehicle(listOf(ride, bike(0.0, 0.5)), emptyList(), tol)[1].modeGuess)
-        assertEquals("bike", ActivityGuess.nextToVehicle(listOf(ride, bike(1.0, 0.75)), emptyList(), tol)[1].modeGuess)
+        assertEquals("vehicle", ActivityGuess.nextToVehicle(listOf(ride, bike(1.0, 0.75)), emptyList(), tol)[1].modeGuess) // R4: whatever its confidence (was "bike")
         // steps were counted: the phone knows better
         val counted = Trip(2, 1_000_000, 2_000_000, "run", 0.85, null, 1000, 600, 9.0, 8.0, 9.5, 11.0, listOf(9 to 600L), 1500, emptyList(), stepRate = 2.5)
         assertEquals("run", ActivityGuess.nextToVehicle(listOf(ride, counted), emptyList(), tol)[1].modeGuess)
+    }
+
+    // --- R4: 29/12, a car in town taken for a bike, right after a vehicle trip
+
+    private fun town(conf: Double, share: Double, rate: Double? = null, user: String? = null) =
+        Trip(2, 1_000_000, 1_540_000, "bike", conf, user, 1800, 250, 24.0, 3.0, 21.7, 35.3, listOf(22 to 250L), rate?.let { 0L }, emptyList(), stepRate = rate, vehicleShare = share)
+
+    @Test fun `R4 the bike guess that touches a vehicle trip and was seen as a vehicle is one`() {
+        val ride = trip(1, 0, 1_000_000, "vehicle", p50 = 40.0)
+        fun next(t: Trip, stays: List<Stay> = emptyList(), first: Trip = ride) = ActivityGuess.nextToVehicle(listOf(first, t), stays, tol)[1]
+        assertEquals("vehicle", next(town(0.7, 0.91)).mode)
+        assertEquals("vehicle", next(town(0.56, 1.0)).mode)
+        assertEquals("the counter was read and says 0", "vehicle", next(town(0.77, 0.91, rate = 0.0)).mode)
+        assertEquals("steps were made", "bike", next(town(0.7, 0.91, rate = 0.5)).mode)
+        assertEquals("the phone did not see a vehicle", "bike", next(town(0.7, 0.4)).mode)
+        assertEquals("after a walk", "bike", next(town(0.7, 0.91), first = trip(1, 0, 1_000_000, "walk")).mode)
+        assertEquals("on its own", "bike", ActivityGuess.nextToVehicle(listOf(town(0.7, 1.0)), emptyList(), tol)[0].mode)
+        val later = Trip(2, 1_400_000, 1_940_000, "bike", 0.7, null, 1800, 250, 24.0, 3.0, 21.7, 35.3, listOf(22 to 250L), null, emptyList(), vehicleShare = 0.91)
+        assertEquals("after a stay", "bike", next(later, listOf(Stay(1_000_000, 1_400_000, 1, emptyList()))).mode)
+        val corrected = next(town(0.7, 0.91, user = "bike"))
+        assertEquals("the owner's word", listOf("bike", "bike"), listOf(corrected.mode, corrected.modeGuess))
+    }
+
+    @Test fun `R4 a stored bike of the older rules is guessed again`() {
+        val g = GuessParams()
+        val ride = Trip(1, 0, 1_000_000, "vehicle", 0.9, null, 9000, 900, 40.0, 5.0, 40.0, 60.0, listOf(40 to 900L), null, emptyList(), vehicleShare = 1.0, guessFp = 2)
+        val d = DaySummary(date, 0, 1, 0L, true, false, null, Totals(1800, 0, 0, 6000), emptyMap(), emptyList(), listOf(ride, town(0.7, 0.91)))
+        assertEquals(setOf("vehicle"), DayBuilder.reguessed(d, g)!!.trips.map { it.mode }.toSet())
+    }
+
+    /** A drive as recorded: a cycle every [cycleS] with a step reading, a point of the continuous GPS every 5 s between them without. */
+    private fun drive(minutes: Int, cycleS: Int, stepsPerCycle: Long): Sim {
+        val s = Sim("2026-12-10T15:00:00Z")
+        s.still(30)
+        for (i in 1..minutes * 60 / 5) {
+            s.t += 5_000L; s.lat += 22.0 / 3.6 * 5 / 111_320.0
+            s.add("vehicle", if (i * 5 % cycleS == 0) stepsPerCycle else null)
+        }
+        s.still(30)
+        return s
+    }
+
+    @Test fun `R4 a step reading covers the points between two readings`() {
+        val t = build(drive(3, 15, 0L).fixes).trips.single()
+        assertEquals("read 12 times, 0 each time: not unknown", 0.0, t.stepRate!!, 0.0)
+        assertEquals(0L, t.steps)
+        val walked = build(drive(3, 15, 30L).fixes).trips.single() // 2 steps per second
+        assertEquals(2.0, walked.stepRate!!, 0.2)
+        assertNull("one reading for more than the limit covers its last interval only", build(drive(12, 600, 0L).fixes).trips.single().stepRate)
     }
 
     @Test fun `a stored day is guessed again with the new rules and keeps the owner's correction`() {

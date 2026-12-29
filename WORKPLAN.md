@@ -14,6 +14,34 @@ How findings were verified:
 
 ---
 
+# Recording not restarted, wrong "still since", old positions, car taken for a bike (owner, 2026-12-29 on 0.1.0-beta49, branch recording-restart)
+
+Seen on two phones on 2026-12-29: the other phone (a Samsung, Android 17) and the owner's phone (Fairphone, Android 16). New values are Advanced settings with Reset.
+
+- [x] R1. (0.1.0-beta50; build, unit tests, not seen on a phone) After an update of the app the recording service stayed off for 22 hours, until the app was opened: only the alarm recorded, without steps, motion sensor or continuous GPS, so drives were partly missed.
+  - [x] R1a. (0.1.0-beta50; build, unit tests, not seen on a phone) Start the service after an app update and after a boot, and from the sync alarm when it is not running, if recording is on and the permissions allow it (location, and location all the time). Never when recording was switched off. Causes `boot`, `app_updated`, `alarm`, all on the quiet notification channel.
+  - [x] R1b. (0.1.0-beta50; build, unit tests, not seen on a phone) A refusal by Android is caught and logged; the alarm goes on recording as before. Tries further and further apart, then none until a boot, an update, the app opened or a changed permission (`service_restart_max`, `service_restart_wait_s`).
+  - [x] R1c. (0.1.0-beta50; build, unit tests, not seen on a phone) No second cycle at the same time: the alarm that started the service waits for its cycle.
+  - [x] R1d. (0.1.0-beta50; build, unit tests, not seen on a phone) The owner is told once when every try was refused (`service_restart_warn`); the notification goes when the service runs again.
+  - [x] R1e. (0.1.0-beta50; build, unit tests, not seen on a phone) Wrong comments corrected (BootReceiver, manifest).
+- [x] R2. (0.1.0-beta50; build, unit tests and replay of two exports, not seen on a phone) "Still for 45 min" for a phone that had travelled 2.8 km.
+  - [x] R2a. (0.1.0-beta50; build, unit tests and replay of two exports, not seen on a phone) The still time starts again when a usable fix is clearly away from the place (`still_move_m`; a network position needs more, `still_move_net_m`, and a second one that agrees), at the time of the first fix at the new place. A network or fused fix that the acceptance rule refuses never moves it (the replay had a false fused place hundreds of km away, "3 m" accurate).
+  - [x] R2b. (0.1.0-beta50; build, unit tests and replay of two exports, not seen on a phone) A phone whose last GPS fix shows a walking or driving speed is not published as still.
+  - [x] R2c. (0.1.0-beta50; build, unit tests and replay of two exports, not seen on a phone) One GPS reading at a vehicle speed followed by a non-GPS fix: the distance covered between the two confirms the ride (`mv_confirm_by_distance`); the alarm also takes the extra fix a probation asks for (`mv_daemon_probation`).
+  - [x] R2d. (0.1.0-beta50; build, unit tests and replay of two exports, not seen on a phone) Night mode, upload pace, reason time: they follow the corrected time.
+- [x] R3. (0.1.0-beta50; build, unit tests, not seen on a phone) An old position given as fresh.
+  - [x] R3a. (0.1.0-beta50; build, unit tests, not seen on a phone) A fix is judged by its own time (`mv_fix_max_age_s`): an old one does not end the wait, its speed is not used, and it counts as a check at its own time.
+  - [x] R3b. (0.1.0-beta50; build, unit tests, not seen on a phone) Map: a member is "fresh" only when the place, or a real check of it, is recent; otherwise the frog waits. News without a newer place or check does not end the wait.
+  - [x] R3c. (0.1.0-beta50; build, unit tests, not seen on a phone) One log line when a bubble opens (state, ages, request written or not), no coordinates, no names.
+  - [x] R3d. (0.1.0-beta50; build, unit tests, not seen on a phone) `group check: bad` after each process death: the requests already read are remembered on disk.
+- [x] R4. (0.1.0-beta50; build, unit tests and replay of two exports, not seen on a phone) Car taken for a bike, twice, right after a vehicle trip.
+  - [x] R4a. (0.1.0-beta50; build, unit tests and replay of two exports, not seen on a phone) A bike guess that the phone itself saw as a vehicle at least half of the time, and that touches a vehicle trip without a stay, becomes a vehicle whatever its confidence. Never a corrected trip. Stored guesses are made again (RULES 3).
+  - [x] R4b. (0.1.0-beta50; build, unit tests and replay of two exports, not seen on a phone) Steps unknown although the counter read 0: a step reading covers every point since the previous reading, not only the last one (`guess_steps_span_s`).
+- [x] R6. (0.1.0-beta50; build and unit tests, not seen on a phone) Owner, 2026-12-29: with a large font the window "Export diagnostic backup" did not scroll and its buttons were out of reach. Its text and boxes now scroll, the buttons stay on the screen. Same fix for the phones list and "Open in another app".
+- [ ] R5. Owner tests (checklist.md section 0, r1 to r9), on two phones, after the published beta.
+
+---
+
 # Owner feedback on 0.1.0-beta47: map, groups, days (owner, 2026-12-28, branch feedback-beta47, released in 0.1.0-beta48)
 
 Seven remarks after a day with beta47. The ones about vehicle detection and parking are FB7, on their own branch, so that either part can be released alone.

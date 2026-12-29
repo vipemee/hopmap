@@ -72,6 +72,8 @@ endpoint roots used for connectivity probing. All HopMap data lives under `HopMa
 - **Google-free location**: `LocationManager` (standard API), never `passive`, never the Play
   Services Fused Location. "Now" location: logic reused from ShareMyLoc (last location reused if
   < 2 min, otherwise `requestSingleUpdate` network + GPS, 15 s max).
+- **Recording restart (R1, 0.1.0-beta50)**: the service is started again after a boot, after an update of the app and from the sync
+  alarm, when recording is on and "location all the time" is granted (`ServiceRestart`). If Android refuses, the alarm records alone.
 - **Continuous sharing**: foreground service `foregroundServiceType="location"` + persistent
   notification (mandatory), permissions `ACCESS_FINE_LOCATION`, `ACCESS_BACKGROUND_LOCATION`,
   `FOREGROUND_SERVICE_LOCATION`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, and, only if the owner allows it

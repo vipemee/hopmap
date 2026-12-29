@@ -24,7 +24,7 @@ class BubbleLineTest {
     }
 
     private val recent = RefreshWait.Snapshot(now - 10_000L, 1.0, 2.0, null, placeAt = now - 12_000L)
-    private val oldPlace = recent.copy(placeAt = now - 12 * min)
+    private val oldPlace = recent.copy(placeAt = now - 12 * min, checkAt = now - 12_000L) // checked just now (R3: without that, the bubble waits)
     private val before = RefreshWait.Snapshot(now - 20 * min, 1.0, 2.0, null)
 
     private fun fresh(s: RefreshWait.Snapshot) = RefreshWait(now, s, true, true, 60_000L, 330_000L)

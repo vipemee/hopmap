@@ -221,24 +221,35 @@ object GroupSync {
         if (url.startsWith("${account.server}/")) WebDavClient().delete(url, DavCredentials.Account(account.login, account.appPassword))
     }
 
+    /** R3: what became of a request for fresh positions, for the diagnostic log. */
+    enum class Asked(val id: String) {
+        WRITTEN("written"),
+        /** The last request still runs on the members' phones. */
+        STILL_ACTIVE("skipped:still_active"),
+        NOT_SHARING("not_sharing"),
+        FAILED("failed"),
+    }
+
     /** F6: the map is open: asks the members for fast updates, renewed by the caller about every 4 minutes. */
     @Synchronized
-    fun requestWatch(context: Context, nowMs: Long = System.currentTimeMillis()) {
-        val group = active(context)?.takeIf { SecureStore.isGroupSharingEnabled(context, it.id) } ?: return
+    fun requestWatch(context: Context, nowMs: Long = System.currentTimeMillis()): Asked {
+        val group = active(context)?.takeIf { SecureStore.isGroupSharingEnabled(context, it.id) } ?: return Asked.NOT_SHARING
         val last = SecureStore.loadWatchRequestLastTs(context)
         // FW: after a change of group the new one is asked at once.
-        if (group.id == SecureStore.loadWatchRequestGroup(context) && nowMs - last < SecureStore.loadWatchRequestRenewMs(context)) return
-        try {
+        if (group.id == SecureStore.loadWatchRequestGroup(context) && nowMs - last < SecureStore.loadWatchRequestRenewMs(context)) return Asked.STILL_ACTIVE
+        return try {
             val issued = maxOf(nowMs, last + 1)
             val body = WatchRequest.build(Groups.newId(), issued, issued + SecureStore.loadWatchRequestLeaseMs(context), "member")
             val pond = context.pond
-            val data = (pond.messages(group.id) ?: return).encryptApplicationMessage(body.toByteArray())
-            (pond.cloud ?: return).put("${group.folder}/$WATCH_FOLDER/${group.memberId}.bin", data)
+            val data = (pond.messages(group.id) ?: return Asked.FAILED).encryptApplicationMessage(body.toByteArray())
+            (pond.cloud ?: return Asked.FAILED).put("${group.folder}/$WATCH_FOLDER/${group.memberId}.bin", data)
             SecureStore.saveWatchRequestLastTs(context, issued)
             SecureStore.saveWatchRequestGroup(context, group.id)
             LogFile.log(TAG, "watch request written")
+            Asked.WRITTEN
         } catch (e: Exception) {
             LogFile.log(TAG, "watch request failed: ${LogFile.brief(e)}")
+            Asked.FAILED
         }
     }
 }

@@ -30,7 +30,7 @@ enum class BubbleLine {
                 RefreshWait.State.REFUSED -> REFUSED
                 RefreshWait.State.BUSY -> BUSY
                 RefreshWait.State.NOT_ASKED -> NOT_ASKED
-                RefreshWait.State.NO_ANSWER -> if (kind != null) NO_ANSWER_YET else NO_ANSWER
+                RefreshWait.State.NO_ANSWER -> if (w.emptyNews) NO_NEWER_PLACE else if (kind != null) NO_ANSWER_YET else NO_ANSWER
             }
         }
     }

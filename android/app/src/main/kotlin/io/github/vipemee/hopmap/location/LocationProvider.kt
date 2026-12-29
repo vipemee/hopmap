@@ -28,9 +28,10 @@ import java.util.concurrent.TimeUnit
  * and NETWORK (on /e/OS, network = microG's location backends), all requested together, best
  * fix wins. Last-known lookups also read the free PASSIVE provider (fixes of other apps).
  * "Now" position: ALWAYS a fresh fix (never a cached one — a cached fix makes the effective
- * refresh cadence never better than the cache age). The last known fix is reused ONLY as an
- * on-failure fallback (marked reused_last_known in the raw trace), and serves the instant map
- * display via lastKnown().
+ * refresh cadence never better than the cache age). R3: Android itself delivers cached fixes to a
+ * new listener, so a fix is judged by its own time (FixAge): an old one never ends the wait. The
+ * newest old fix is returned ONLY when nothing newer came, with its own time (callers ask FixAge),
+ * and serves the instant map display via lastKnown().
  *
  * Fix quality (like navigation apps): a single accuracy value never ends the wait early.
  * A fix is "qualified" (accepted immediately) only when it is complete (speed + bearing
@@ -43,10 +44,6 @@ import java.util.concurrent.TimeUnit
 object LocationProvider {
 
     private const val TAG = "LocationProvider"
-
-    /** Location extras marking a reused last-known fix (fallback): original sensor time kept apart. */
-    private const val EXTRA_REUSED_LAST_KNOWN = "reused_last_known"
-    private const val EXTRA_SENSOR_TIME_MS = "sensor_time_ms"
 
     /**
      * Dedicated background looper for the location callbacks: NEVER the main looper.
@@ -86,18 +83,9 @@ object LocationProvider {
         return firstFixAtMs > 0 && System.currentTimeMillis() - firstFixAtMs >= maxWaitMs
     }
 
-    /** Marks a last-known fix reused as a fallback: reuse time becomes the point time, the original sensor time is kept in extras. */
     /** PS1: records where the fix came from (own_fresh, own_continuous, borrowed); buildGeoJson writes it as the point property `src`. */
     private fun tag(loc: Location, src: String): Location {
         loc.extras = (loc.extras ?: Bundle()).also { it.putString(PointSource.EXTRA, src) }
-        return loc
-    }
-
-    private fun markReused(loc: Location): Location {
-        val extras = loc.extras ?: Bundle().also { loc.extras = it }
-        extras.putBoolean(EXTRA_REUSED_LAST_KNOWN, true)
-        extras.putLong(EXTRA_SENSOR_TIME_MS, loc.time)
-        loc.time = System.currentTimeMillis()
         return loc
     }
 
@@ -139,7 +127,8 @@ object LocationProvider {
      * Always requests a FRESH fix (the last-known cache is never served here — see class doc).
      * onProvisional is called for each non-qualified (coarse) fix received while waiting, so the
      * caller can display it immediately marked as provisional and update it in place when a
-     * refined fix arrives. Throws only when no fix at all is available (not even last known).
+     * refined fix arrives. When nothing new came, the newest fix Android knows is returned with its own time: ask
+     * [FixAge.isOld] before taking it for the position of now. Throws only when there is no fix at all.
      */
     @Throws(Exception::class)
     fun getFreshLocation(
@@ -196,7 +185,14 @@ object LocationProvider {
         val box = arrayOfNulls<Location>(1)
         val firstFixAt = java.util.concurrent.atomic.AtomicLong(0L)
         val latch = CountDownLatch(1)
+        val oldFix = java.util.concurrent.atomic.AtomicReference<Location?>(null)
+        val maxAgeMs = io.github.vipemee.hopmap.auth.MvSettings.ms(context, io.github.vipemee.hopmap.auth.MvSettings.FIX_MAX_AGE_S)
         val listener = LocationListener { loc ->
+            // R3: a cached fix: neither an answer nor a provisional position. The wait goes on for a newer one.
+            if (FixAge.isOld(FixAge.ageMs(loc), maxAgeMs)) {
+                if (loc.time > (oldFix.get()?.time ?: 0L)) oldFix.set(loc)
+                return@LocationListener
+            }
             firstFixAt.compareAndSet(0L, System.currentTimeMillis())
             // Don't stop at the first (often coarse network) fix: report it as provisional,
             // keep the best one, and finish early only on a qualified fix or at the max-wait ceiling.
@@ -255,9 +251,10 @@ object LocationProvider {
             SecureStore.saveLastFixSensorMs(context, it.time)
             return tag(it, PointSource.OWN_FRESH)
         }
-        bestLastKnown(lm)?.let {
-            LogFile.log(TAG, "position: fallback to last known (age ${(System.currentTimeMillis() - it.time) / 1000} s, marked reused)")
-            return tag(markReused(it), PointSource.BORROWED)
+        listOfNotNull(oldFix.get(), bestLastKnown(lm)).maxByOrNull { it.time }?.let {
+            LogFile.log(TAG, "position: nothing new in ${System.currentTimeMillis() - t0} ms, last known fix kept with its own time (age ${FixAge.ageMs(it) / 1000} s, provider=${it.provider})")
+            SecureStore.saveLastFixSensorMs(context, maxOf(it.time, SecureStore.loadLastFixSensorMs(context)))
+            return tag(it, if (it === oldFix.get()) PointSource.OWN_FRESH else PointSource.BORROWED)
         }
         throw Exception("No position available (location off?)")
     }
@@ -351,13 +348,6 @@ object LocationProvider {
         if (loc.hasBearing()) props.put("bearing_deg", loc.bearing)
         PointSource.write(props, loc.extras?.getString(PointSource.EXTRA)) // PS1: where the fix came from (optional)
         props.put("provider", loc.provider)
-        // Reused last-known fallback: the point time is the reuse time; the original
-        // sensor timestamp is kept in a separate field so the RAW entry stays traceable.
-        val extras = loc.extras
-        if (extras != null && extras.getBoolean(EXTRA_REUSED_LAST_KNOWN, false)) {
-            props.put("reused_last_known", true)
-            props.put("sensor_timestamp", geojsonTimestamp(extras.getLong(EXTRA_SENSOR_TIME_MS, loc.time)))
-        }
         feature.put("properties", props)
         return feature.toString() // CR-C7: compact, it is stored or padded as is
     }

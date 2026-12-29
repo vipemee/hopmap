@@ -505,6 +505,23 @@ object SecureStore {
     /** When the movement state last became "stopped" (0 = not stopped); written by [saveMovementClass]. */
     fun loadStillSinceMs(context: Context): Long = getLongPref(context, "still_since_ms", 0L)
 
+    /** R2: the place the phone lies still at, and whether its last fix says it moves (see [io.github.vipemee.hopmap.location.StillSince]). */
+    fun loadStillState(context: Context) = io.github.vipemee.hopmap.location.StillSince.decode(loadStillSinceMs(context), getStringPrefOrNull(context, "still_state"))
+    /** The same for the upload pace at night: 0 also while the last fix shows a move. */
+    fun loadLyingSinceMs(context: Context): Long = loadStillState(context).let { if (it.moving != null) 0L else it.sinceMs }
+    fun loadStillSinceParams(context: Context) = io.github.vipemee.hopmap.location.StillSince.Params(
+        moveM = MvSettings.get(context, MvSettings.STILL_MOVE_M), moveNetM = MvSettings.get(context, MvSettings.STILL_MOVE_NET_M),
+        walkingMps = loadWalkingSpeedMps(context), speedMaxAccM = loadVehicleGate(context).maxAccM, stopSeenMs = MvSettings.ms(context, MvSettings.STILL_STOP_SEEN_S),
+    )
+
+    /** R1: the last tries to start the recording service from the background. */
+    fun loadServiceRestart(context: Context) = io.github.vipemee.hopmap.location.ServiceRestart.decode(getStringPrefOrNull(context, "service_restart"))
+    fun saveServiceRestart(context: Context, s: io.github.vipemee.hopmap.location.ServiceRestart.State) = putStringPrefValue(context, "service_restart", io.github.vipemee.hopmap.location.ServiceRestart.encode(s))
+
+    /** R3: the watch requests already read, so that a new process does not read the same message twice (it can be decrypted only once). */
+    fun loadWatchTags(context: Context): String? = getStringPrefOrNull(context, "watch_group_tags")
+    fun saveWatchTags(context: Context, v: String) = putStringPrefValue(context, "watch_group_tags", v)
+
     /** AT1: the after-trip watch (end time, checks in a row without a usable fix). */
     fun loadAfterTrip(context: Context) = io.github.vipemee.hopmap.location.AfterTripWatch.State(
         getLongPref(context, "after_trip_until_ts", 0L), getLongPref(context, "after_trip_coarse", 0L).toInt(),
@@ -1040,7 +1057,7 @@ object SecureStore {
                 "day_stay_min_s", "day_stay_radius_m", "day_trip_min_dist_m", "day_hard_gap_s", "day_moving_min_kmh",
                 "day_unlabeled_moving_kmh", "day_mode_min_s", "day_finalize_after_h", "day_slow_trip_kmh", "day_split_gap_s",
                 "guess_walk_max_kmh", "guess_run_max_kmh", "guess_foot_max_kmh", "guess_bike_max_kmh", "guess_vehicle_fast_kmh",
-                "guess_steps_foot", "guess_steps_none", "guess_steps_run", "guess_steps_min_s", "guess_min_moving_s", "guess_bike_nosteps_kmh", "guess_spike_kmh", "guess_spike_leg_m", "guess_spike_leg_min_kmh", "guess_spike_return", "guess_steps_unknown_penalty",
+                "guess_steps_foot", "guess_steps_none", "guess_steps_run", "guess_steps_min_s", "guess_min_moving_s", "guess_bike_nosteps_kmh", "guess_spike_kmh", "guess_spike_leg_m", "guess_spike_leg_min_kmh", "guess_spike_return", "guess_steps_unknown_penalty", "guess_steps_span_s",
                 "stats_fast_percentile", "stats_slow_percentile", "progress_show_after_ms",
                 "parking_walk_within_s", "parking_min_drive_s", "parking_min_drive_m", "parking_rest_kmh", "parking_keep", "parking_lookback_min", "parking_min_median_kmh", "return_advance_m", "return_simplify_m", "return_fix_interval_ms", "return_off_path_m", "return_max_waypoints", "return_lookahead",
             )) e.remove(k)
@@ -1274,6 +1291,7 @@ object SecureStore {
             spikeLegMinKmh = f("guess_spike_leg_min_kmh", d.spikeLegMinKmh),
             spikeReturn = f("guess_spike_return", d.spikeReturn),
             stepsUnknownPenalty = f("guess_steps_unknown_penalty", d.stepsUnknownPenalty),
+            stepsSpanS = getLongPref(context, "guess_steps_span_s", d.stepsSpanS),
         )
     }
     fun saveGuessFloat(context: Context, key: String, v: Float) = putFloatPref(context, key, v)
@@ -1477,18 +1495,27 @@ object SecureStore {
 
     // --- Movement state machine (shared by the foreground loop and the daemon) ---
 
-    fun saveMovementClass(context: Context, state: String, candidate: String?, candidateSinceMs: Long) {
+    /** [fixes]: the usable fixes of this cycle, in time order (R2: a phone that is somewhere else was not still). */
+    fun saveMovementClass(
+        context: Context, state: String, candidate: String?, candidateSinceMs: Long,
+        fixes: List<io.github.vipemee.hopmap.location.StillSince.Fix> = emptyList(),
+    ) {
         io.github.vipemee.hopmap.util.UsageStats.global.movementState(state)
         try {
             // F9-6: remember since when the phone has been "stopped" (night mode). Read BEFORE the write.
             val previous = prefs(context).getString(KEY_MOVEMENT_CLASS, null)
-            val stillSince = prefs(context).getLong("still_since_ms", 0L)
-            val newStill = when {
-                state != "stopped" -> 0L
-                previous == "stopped" && stillSince > 0L -> stillSince
-                else -> System.currentTimeMillis()
+            val now = System.currentTimeMillis()
+            val p = loadStillSinceParams(context)
+            val before = loadStillState(context)
+            val stopped = state == "stopped"
+            var still = if (previous == "stopped") before else io.github.vipemee.hopmap.location.StillSince.State()
+            if (fixes.isEmpty()) still = io.github.vipemee.hopmap.location.StillSince.next(still, stopped, null, now, p)
+            for (f in fixes) still = io.github.vipemee.hopmap.location.StillSince.next(still, stopped, f, now, p)
+            if (still != before) {
+                prefs(context).edit().putLong("still_since_ms", still.sinceMs).putString("still_state", io.github.vipemee.hopmap.location.StillSince.encode(still)).apply()
+                if (stopped && previous == "stopped" && before.sinceMs > 0L && still.sinceMs > before.sinceMs)
+                    io.github.vipemee.hopmap.util.LogFile.log("StillSince", "the phone is at another place: still time restarted, ${(still.sinceMs - before.sinceMs) / 60_000} min later than before")
             }
-            if (newStill != stillSince) prefs(context).edit().putLong("still_since_ms", newStill).apply()
             io.github.vipemee.hopmap.location.AfterTripWatch.noteStateChange(context, previous, state) // AT1
             prefs(context).edit()
                 .putString(KEY_MOVEMENT_CLASS, state)
@@ -1590,6 +1617,7 @@ object SecureStore {
         dispMinMps = MvSettings.get(context, MvSettings.DISP_MIN_MPS),
         dispMaxAccM = MvSettings.get(context, MvSettings.DISP_MAX_ACC),
         walkStepsPerS = MvSettings.get(context, MvSettings.WALK_STEPS),
+        confirmDistFactor = MvSettings.get(context, MvSettings.CONFIRM_BY_DISTANCE),
         walkProbation = MvSettings.flag(context, MvSettings.WALK_PROBATION),
         stepsExitPerS = MvSettings.get(context, MvSettings.STEPS_EXIT_PER_S),
         stepsExitFixes = MvSettings.get(context, MvSettings.STEPS_EXIT_FIXES).toInt().coerceAtLeast(1),
@@ -1616,6 +1644,7 @@ object SecureStore {
         getLongPref(context, "off_vehicle_since", 0L), getLongPref(context, "walk_since", 0L), getLongPref(context, "walk_last", 0L),
         getLongPref(context, "step_hits", 0L), getLongPref(context, "step_hit_steps", 0L), getLongPref(context, "step_hit_at", 0L),
         getLongPref(context, "step_partial", 0L), getLongPref(context, "step_partial_dt", 0L), getLongPref(context, "step_partial_at", 0L),
+        getLongPref(context, "gps_hit_at", 0L),
     )
     /** The movement state machine as it was left by the last cycle (state, candidate, hold and evidence counters): one place for the service loop and the alarm daemon. */
     fun restoreMovementMachine(context: Context): io.github.vipemee.hopmap.location.MovementStateMachine =
@@ -1631,6 +1660,7 @@ object SecureStore {
                 m.offVehicleSinceMs = a[9]; m.walkSinceMs = a[10]; m.walkLastMs = a[11]
                 m.stepHits = a[12].toInt(); m.stepHitSteps = a[13]; m.lastStepHitAtMs = a[14]
                 m.partialSteps = a[15]; m.partialDtMs = a[16]; m.partialAtMs = a[17]
+                m.lastGpsHitAtMs = a[18]
             }
         }
     fun saveMovementAux(context: Context, m: io.github.vipemee.hopmap.location.MovementStateMachine) {
@@ -1639,7 +1669,8 @@ object SecureStore {
                 .putLong("walk_evidence_since", m.walkEvidenceSinceMs).putLong("walk_evidence_at", m.walkEvidenceAtMs).putLong("slow_hits", m.slowHits.toLong()).putLong("slow_last_at", m.lastSlowAtMs).putLong("last_eval_at", m.lastEvalAtMs).putLong("fast_hits", m.fastHits.toLong()).putLong("low_sat_since", m.lowSatSinceMs)
                 .putLong("off_vehicle_since", m.offVehicleSinceMs).putLong("walk_since", m.walkSinceMs).putLong("walk_last", m.walkLastMs)
                 .putLong("step_hits", m.stepHits.toLong()).putLong("step_hit_steps", m.stepHitSteps).putLong("step_hit_at", m.lastStepHitAtMs)
-                .putLong("step_partial", m.partialSteps).putLong("step_partial_dt", m.partialDtMs).putLong("step_partial_at", m.partialAtMs).apply()
+                .putLong("step_partial", m.partialSteps).putLong("step_partial_dt", m.partialDtMs).putLong("step_partial_at", m.partialAtMs)
+                .putLong("gps_hit_at", m.lastGpsHitAtMs).apply()
         } catch (e: Exception) { Log.e(TAG, "movement aux", e) }
     }
 

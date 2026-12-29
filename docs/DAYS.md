@@ -357,7 +357,10 @@ Written while building D6 (activity guess and correction) and D7 (Stats), branch
     the confidence by 0.1, fewer than 60 s of moving time caps it at 0.4. "vehicle" stays one class: train, bus, tram and
     car are told apart only by the owner (item 19). Every threshold is an Advanced setting (`guess_*`, with the reset
     of the Advanced settings), none is a contract value: a viewer MUST NOT recompute the guess, it reads `mode_guess`
-    and `confidence`.
+    and `confidence`. Since 0.1.0-beta50 (R4): a `bike` that the phone's own state called "vehicle" for at least half of its moving
+    time, without steps, and that touches a vehicle trip with no stay between them, becomes `vehicle` (0.5) whatever its confidence
+    (a car in town has the speeds of a bike); a trip the owner corrected is never touched. A step reading covers the time since the
+    previous reading (up to `guess_steps_span_s`, 300 s), so `step_rate` is 0, not absent, on a short drive with a working counter.
 18. NEW OPTIONAL TRIP FIELDS (D6-1), all ignorable by a reader: `steps` (steps counted inside the trip, absent without
     step data), `step_rate` (steps per second of moving time, absent without step data), `vehicle_share` (0 to 1),
     and `guess_fp` (a number, PHONE ONLY: it says which guess settings made the guess, so the phone can recompute a

@@ -60,6 +60,7 @@ class StatusReportTest {
         assertTrue("heartbeat due", StatusReport.needsWrite(a, status(t0 + 30 * min), t0 + 30 * min))
         assertTrue("state change", StatusReport.needsWrite(a, status(t0 + 5 * min, state = "walking", reason = "none"), t0 + 5 * min))
         assertTrue("reason change", StatusReport.needsWrite(a, status(t0 + 5 * min, reason = "location_off"), t0 + 5 * min))
+        assertTrue("still, but at another place (R2)", StatusReport.needsWrite(a, status(t0 + 5 * min, since = t0 + 4 * min), t0 + 5 * min))
         val fix = StatusReport.Fix(t0, 1.0, 2.0, 5.0)
         assertTrue("a watch answer always carries its fix", StatusReport.needsWrite(a, status(t0 + min, fix = fix), t0 + min))
     }

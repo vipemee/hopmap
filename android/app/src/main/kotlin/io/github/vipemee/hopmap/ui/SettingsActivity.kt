@@ -336,6 +336,12 @@ class SettingsActivity : AppCompatActivity() {
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding(48, 16, 48, 0)
         }
+        // R6: the text and the boxes scroll together, so that with a large font the buttons stay on the screen.
+        layout.addView(android.widget.TextView(this).apply {
+            setText(R.string.export_backup_consent)
+            textSize = 16f
+            setPadding(0, 0, 0, 24)
+        })
         for ((labelRes, key) in categories) {
             val cb = android.widget.CheckBox(this).apply {
                 // F4-5: the estimate is filled in once the counts are known (see below).
@@ -360,8 +366,7 @@ class SettingsActivity : AppCompatActivity() {
         }
         androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle(R.string.export_backup_title)
-            .setMessage(R.string.export_backup_consent)
-            .setView(layout)
+            .setView(android.widget.ScrollView(this).apply { addView(layout) })
             .setPositiveButton(R.string.export_backup_share) { _, _ ->
                 val selected = boxes.filter { it.isChecked }.map { it.tag as String }.toSet()
                 // 2 MB log + traces + toString(2): built and written on IO, never on the UI thread.
@@ -1006,6 +1011,7 @@ class SettingsActivity : AppCompatActivity() {
         numRow(R.string.set_guess_steps_none, guessParams.stepsNonePerS, gf("guess_steps_none"))
         numRow(R.string.set_guess_steps_run, guessParams.stepsRunPerS, gf("guess_steps_run"))
         numRow(R.string.set_guess_steps_min, guessParams.stepsMinS.toDouble()) { SecureStore.saveGuessLong(this, "guess_steps_min_s", it.toLong()) }
+        numRow(R.string.set_guess_steps_span, guessParams.stepsSpanS.toDouble()) { SecureStore.saveGuessLong(this, "guess_steps_span_s", it.toLong()) }
         numRow(R.string.set_guess_min_moving, guessParams.minMovingS.toDouble()) { SecureStore.saveGuessLong(this, "guess_min_moving_s", it.toLong()) }
         numRow(R.string.set_guess_bike_nosteps, guessParams.bikeNoStepsMinKmh, gf("guess_bike_nosteps_kmh"))
         numRow(R.string.set_guess_spike_kmh, guessParams.spikeKmh, gf("guess_spike_kmh"))

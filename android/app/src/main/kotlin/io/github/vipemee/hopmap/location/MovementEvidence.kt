@@ -32,6 +32,14 @@ object MovementEvidence {
         else Displacement(PositionAcceptance.distanceM(last, fix).toFloat(), fix.accM + last.accM, fix.timeMs - last.timeMs)
     } catch (e: Exception) { null }
 
+    /** R2: the same between two fixes of one cycle, the first of which is not judged yet. */
+    fun between(from: String, to: String): Displacement? {
+        val a = PositionGate.parse(from) ?: return null
+        val b = PositionGate.parse(to) ?: return null
+        if (a.accM == null || b.accM == null || b.timeMs <= a.timeMs) return null
+        return Displacement(PositionAcceptance.distanceM(a, b).toFloat(), a.accM + b.accM, b.timeMs - a.timeMs)
+    }
+
     /** Evidence from [geojson] (the fresh fix, not yet stamped with the new state). Never throws. */
     @Synchronized
     fun observe(context: Context, geojson: String): ImpliedSpeed.Evidence {

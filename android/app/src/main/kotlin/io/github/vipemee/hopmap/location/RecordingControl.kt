@@ -23,6 +23,7 @@ object RecordingControl {
     private const val TAG = "RecordingControl"
     private const val CHANNEL = "recording_reminder"
     private const val NOTIF_ID = 4711
+    private const val LIMITED_ID = 4712
 
     fun setActive(context: Context, active: Boolean, cause: String, nowMs: Long = System.currentTimeMillis()) {
         val was = SecureStore.loadSharingActive(context)
@@ -31,7 +32,7 @@ object RecordingControl {
         val type = if (active) "recording_on" else "recording_off"
         SecureStore.logEvent(context, type, cause)
         LogFile.log(TAG, "$type cause=$cause (was ${if (was) "on" else "off"})")
-        if (active) cancelReminder(context) else scheduleReminder(context, nowMs)
+        if (active) cancelReminder(context) else { scheduleReminder(context, nowMs); cancelLimited(context) }
     }
 
     private fun alarmIntent(context: Context): PendingIntent =
@@ -52,7 +53,17 @@ object RecordingControl {
         (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTIF_ID)
     }
 
-    internal fun postReminder(context: Context) {
+    /** R1: Android refused every start of the recording service: said once, taken back when the service runs again. */
+    internal fun postLimited(context: Context) =
+        post(context, LIMITED_ID, context.getString(R.string.recording_limited_title), context.getString(R.string.recording_limited_text))
+
+    internal fun cancelLimited(context: Context) =
+        (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(LIMITED_ID)
+
+    internal fun postReminder(context: Context) =
+        post(context, NOTIF_ID, context.getString(R.string.recording_reminder_title), context.getString(R.string.recording_reminder_text))
+
+    private fun post(context: Context, id: Int, title: String, text: String) {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             nm.createNotificationChannel(
@@ -64,10 +75,11 @@ object RecordingControl {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         nm.notify(
-            NOTIF_ID,
+            id,
             NotificationCompat.Builder(context, CHANNEL)
-                .setContentTitle(context.getString(R.string.recording_reminder_title))
-                .setContentText(context.getString(R.string.recording_reminder_text))
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 .setSmallIcon(android.R.drawable.ic_menu_mylocation)
                 .setContentIntent(open)
                 .setAutoCancel(true)

@@ -70,6 +70,13 @@ object StatusReport {
     fun nextNewsBy(atMs: Long, declaredMs: Long, slackPercent: Int, minSlackMs: Long): Long =
         atMs + declaredMs + maxOf(minSlackMs, declaredMs * slackPercent / 100)
 
+    /** R2: the movement to tell: the state machine's, except "stopped" when the last fix showed a move at [movingMps] (null = it did not). */
+    fun movementNow(label: String, movingMps: Float?, vehicleSpeedMps: Float): String = when {
+        label != "stopped" || movingMps == null -> label
+        movingMps >= vehicleSpeedMps -> "vehicle"
+        else -> "walking"
+    }
+
     /** The movement label of the state machine as the contract names it. */
     fun stateOf(movementLabel: String): String = when (movementLabel) {
         "stopped" -> "still"
@@ -156,6 +163,6 @@ object StatusReport {
         if (nowMs >= previous.at + previous.declaredMs) return true // the declared promise (without its slack) runs out
         return previous.state != next.state || previous.reason != next.reason || previous.mode != next.mode ||
             previous.gasp != next.gasp || previous.detail != next.detail || previous.watch?.state != next.watch?.state || previous.watch?.req != next.watch?.req ||
-            previous.declaredMs != next.declaredMs || previous.deviceName != next.deviceName || next.fix != null
+            previous.declaredMs != next.declaredMs || previous.deviceName != next.deviceName || previous.stillSince != next.stillSince || next.fix != null
     }
 }

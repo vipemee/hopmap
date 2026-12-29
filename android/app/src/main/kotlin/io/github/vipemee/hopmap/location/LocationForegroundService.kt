@@ -52,13 +52,21 @@ class LocationForegroundService : Service() {
         val cycles = ServiceCycles()
 
         /** [cause] says whether the owner did this (the visible notification channel) or not (the quiet one), see [ServiceStartCause]. */
-        fun start(context: Context, cause: ServiceStartCause = ServiceStartCause.OTHER) {
+        /**
+         * R1: false when Android refused: from the background it throws ForegroundServiceStartNotAllowedException (Android 12+) or
+         * SecurityException. Never throws; without the service the sync alarm records alone.
+         */
+        fun start(context: Context, cause: ServiceStartCause = ServiceStartCause.OTHER): Boolean = try {
             val i = Intent(context, LocationForegroundService::class.java).setAction(ACTION_START).putExtra(EXTRA_CAUSE, cause.id)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(i)
             } else {
                 context.startService(i)
             }
+            true
+        } catch (e: Exception) {
+            LogFile.log(TAG, "start refused by Android: cause=${cause.id} ${e.javaClass.simpleName}")
+            false
         }
 
         fun stop(context: Context) {
@@ -72,6 +80,7 @@ class LocationForegroundService : Service() {
     private var sensorThread: android.os.HandlerThread? = null
     private var lastSpeed: Float? = null
     private var loopStarted = false
+    @Volatile private var startCause = ServiceStartCause.OTHER
     private var gaspReceiver: io.github.vipemee.hopmap.sync.GaspReceiver? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -109,11 +118,14 @@ class LocationForegroundService : Service() {
         } catch (e: Exception) {
             LogFile.log(TAG, "startForeground refused, service not started: ${e.javaClass.simpleName}: ${e.message}")
             shutdown()
+            val app = applicationContext
+            if (cause != ServiceStartCause.USER) Thread { runCatching { ServiceRestart.noteRefused(app) } }.start() // R1: reads the disk
             return START_NOT_STICKY
         }
         LogFile.log(TAG, "onStartCommand action=${intent?.action} cause=${cause.id} channel=${ServiceStartCause.channelFor(cause)} previous_exit=${previousExit()}")
         io.github.vipemee.hopmap.util.UsageStats.global.serviceStart(cause.id)
         running = true
+        startCause = cause
         if (!loopStarted) {
             loopStarted = true
             scope.launch { loop() }
@@ -144,6 +156,14 @@ class LocationForegroundService : Service() {
 
     private suspend fun loop() {
         LogFile.log(TAG, "loop started")
+        // R1: only the owner starts recording. Any other start, also the system's own, follows the owner's switch
+        // (just after the owner's tap the switch may not be stored yet).
+        if (startCause != ServiceStartCause.USER && !SecureStore.loadSharingActive(this)) {
+            LogFile.log(TAG, "recording is off: service stopped (cause=${startCause.id})")
+            shutdown()
+            return
+        }
+        ServiceRestart.noteRunning(this)
         startSensors()
         SecureStore.loadGasp(this) // F2: drops a "shutdown" gasp of an earlier boot
         // With a Murena account the personal trace is also kept in the account's HopMap/solo/ (ADR 15).
@@ -213,8 +233,9 @@ class LocationForegroundService : Service() {
                         LogFile.log(TAG, "raw provisional point: ${e.message}")
                     }
                 }
-                lastSpeed = if (loc.hasSpeed()) loc.speed else null
-                SecureStore.saveLastCheck(this, System.currentTimeMillis(), io.github.vipemee.hopmap.sync.CheckSource.classify(true, loc.provider, if (loc.hasAccuracy()) loc.accuracy else null, SecureStore.loadGoodAccuracyM(this))) // ST2: a real check, and what it got
+                val oldFix = FixAge.noteCheck(this, loc) // ST2 + R3: a real check, what it got, and when that was measured
+                lastSpeed = if (loc.hasSpeed() && !oldFix) loc.speed else null // R3: an old speed says nothing about now
+                val stillFixes = mutableListOf(StillSince.fixOf(this, loc)) // R2: read now, while the age of the fix is known
                 // Hardware step counter (free non-wakeup read at each cycle): delta since the
                 // last cycle, used as walking evidence when no fresh GPS speed exists.
                 val stepSample = StepCounter.sample(this)
@@ -238,19 +259,19 @@ class LocationForegroundService : Service() {
                 val preVerdict = try { PositionGate.check(this, locGeo, SecureStore.loadMovementClass(this), commit = false) } catch (e: Exception) { null }
                 val stillNow = !(detector?.moving ?: true) // MV8: the accelerometer reports stillness (its own delay)
                 val stillP = SecureStore.loadStillStopParams(this)
-                noFixNow = noteFixOutcome(NoGpsFix.usable(preVerdict), StillStop.noFixCycles(SecureStore.loadNoFixCycles(this), MovementState.fromLabel(SecureStore.loadMovementClass(this)), stillNow, stillP)).inNoFix
+                noFixNow = noteFixOutcome(!oldFix && NoGpsFix.usable(preVerdict), StillStop.noFixCycles(SecureStore.loadNoFixCycles(this), MovementState.fromLabel(SecureStore.loadMovementClass(this)), stillNow, stillP)).inNoFix
                 var evidence = ImpliedSpeed.Evidence()
                 val prevState = machine.state
                 val gateNow = SecureStore.loadVehicleGate(this)
                 val disp = if (noFixNow) null else MovementEvidence.displacement(this, locGeo) // MV1: before observe/check advance anything
                 if (!noFixNow) evidence = MovementEvidence.observe(this, locGeo)
-                fun evalFix(l: android.location.Location, stepRead: StepCounter.Sample, ev: io.github.vipemee.hopmap.location.ImpliedSpeed.Evidence, d: MovementEvidence.Displacement?, probation: Boolean, since: Long) {
+                fun evalFix(l: android.location.Location, stepRead: StepCounter.Sample, ev: io.github.vipemee.hopmap.location.ImpliedSpeed.Evidence, d: MovementEvidence.Displacement?, probation: Boolean, since: Long, old: Boolean, fromPrevious: MovementEvidence.Displacement? = d) {
                     // MV2: the cycle's own fix may be a fused one without a speed: prefer the latest continuous GPS fix that has one.
                     val l0 = l
                     val steps = stepRead.delta
                     val alt = if (!(l0.provider == "gps" && l0.hasSpeed())) ContinuousGnss.latestGpsSpeed(SecureStore.loadSpeedMaxAgeMs(this)) else null
                     val l = alt ?: l0
-                    val spd = if (l.hasSpeed()) l.speed else null
+                    val spd = if (l.hasSpeed() && !(old && alt == null)) l.speed else null
                     machine.evaluate(
                         moving = detector?.moving ?: true,
                         speedMps = spd,
@@ -273,17 +294,19 @@ class LocationForegroundService : Service() {
                         gate = gateNow,
                         stepsPerS = steps?.let { it * 1000f / (System.currentTimeMillis() - since).coerceAtLeast(1_000L) },
                         displacementM = d?.distM, displacementAccSumM = d?.accSumM, displacementDtMs = d?.dtMs ?: 0L,
+                        fromHitM = fromPrevious?.distM, fromHitAccSumM = fromPrevious?.accSumM, fromHitDtMs = fromPrevious?.dtMs ?: 0L,
                         probation = probation,
                         satsUsed = LocationProvider.satsUsedRecent(),
                         stepsDtMs = stepRead.dtMs,
                         stepAgeMs = stepRead.ageMs,
                     )
                 }
-                if (!noFixNow) evalFix(loc, stepSample, evidence, disp, false, prevCycleTs.takeIf { it > 0L } ?: (System.currentTimeMillis() - 60_000L))
+                if (!noFixNow) evalFix(loc, stepSample, evidence, disp, false, prevCycleTs.takeIf { it > 0L } ?: (System.currentTimeMillis() - 60_000L), oldFix)
                 // MV1: ONE credible vehicle reading asks for ONE extra fix a few seconds later; it upgrades at once if it agrees.
                 // DS1: when the extra fix is itself the first one at a vehicle speed, one more is taken (never more than probationMax in a cycle).
                 var extraFixes = 0
                 var lastFixTime = loc.time
+                var lastFixGeo = locGeo
                 while (machine.probationWanted && extraFixes < gateNow.probationMax) {
                     extraFixes++
                     var gotOne = false
@@ -302,7 +325,10 @@ class LocationForegroundService : Service() {
                             val ev2 = MovementEvidence.observe(this, g2)
                             val steps2 = StepCounter.sample(this)
                             val t2 = System.currentTimeMillis()
-                            evalFix(loc2, steps2, ev2, d2, true, t2 - gateNow.probationDelayMs)
+                            val old2 = FixAge.noteCheck(this, loc2)
+                            stillFixes.add(StillSince.fixOf(this, loc2))
+                            evalFix(loc2, steps2, ev2, d2, true, t2 - gateNow.probationDelayMs, old2, MovementEvidence.between(lastFixGeo, g2))
+                            lastFixGeo = g2
                             LogFile.log(TAG, "probation (${machine.lastDecision?.probation ?: "-"}): extra fix ${(loc2.time - loc.time) / 1000} s later, result ${machine.lastDecision?.describe()}")
                             // The extra fix is a normal point of the trace (raw always, filtered when accepted).
                             val g2s = LocationProvider.stampGeoJson(g2, SecureStore.loadLastIntervalMs(this), movement = machine.state.label)
@@ -333,10 +359,10 @@ class LocationForegroundService : Service() {
                 val vehicleWalk = if (prevState == MovementState.VEHICLE) machine.vehicleWalk else null // VE3: before the parking and the days look at the trace
                 if (vehicleWalk != null) SecureStore.addVehicleWalk(this, vehicleWalk, retention)
                 SecureStore.saveMovementAux(this, machine)
-                SecureStore.saveMovementClass(this, machine.state.label, machine.candidate?.label, machine.candidateSinceMs)
+                SecureStore.saveMovementClass(this, machine.state.label, machine.candidate?.label, machine.candidateSinceMs, stillFixes.filterNotNull())
                 SecureStore.saveLastVehicleSpeedAtMs(this, machine.lastVehicleSpeedAtMs)
                 // F6/F7: what the next planning needs (a displacement seen while stopped, a coarse-only cycle).
-                NextCycle.note(this, !(loc.hasAccuracy() && loc.accuracy <= SecureStore.loadMaxAccuracyM(this)), !noFixNow && machine.displacementSeen && machine.state == MovementState.STOPPED)
+                NextCycle.note(this, oldFix || !(loc.hasAccuracy() && loc.accuracy <= SecureStore.loadMaxAccuracyM(this)), !noFixNow && machine.displacementSeen && machine.state == MovementState.STOPPED)
                 // A2-3: continuous GNSS while in a vehicle (setting), off otherwise.
                 // F3-2: duty-cycled (relaxed when speed and heading are steady, closed after a still minute).
                 if (machine.state == MovementState.VEHICLE && SecureStore.loadVehicleContinuousGps(this)) {

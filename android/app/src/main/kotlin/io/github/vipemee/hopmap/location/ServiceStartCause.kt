@@ -13,7 +13,13 @@ enum class ServiceStartCause(val id: String) {
     APP_OPEN("app_open"),
     /** The system restarted the service (START_STICKY, null intent) after killing it. */
     SYSTEM_RESTART("system_restart"),
-    /** The boot receiver, an alarm or anything else not started by the owner. */
+    /** R1: the phone started. */
+    BOOT("boot"),
+    /** R1: the app was just updated, which ends its process and the service. */
+    APP_UPDATED("app_updated"),
+    /** R1: the sync alarm found the service not running. */
+    ALARM("alarm"),
+    /** Anything else not started by the owner. */
     OTHER("other");
 
     companion object {

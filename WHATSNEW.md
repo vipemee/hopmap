@@ -2,6 +2,25 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## 0.1.0-beta50 (vs 0.1.0-beta49), pre-release
+
+### Fixes
+- Recording starts again by itself after an update of the app, after a restart of the phone, and when the phone has stopped it. Until now it stayed reduced until HopMap was opened, and drives were partly missed. HopMap needs "location all the time" for this. If you switched recording off, it stays off.
+- Group map: "still for 45 min" is no longer said of a phone that has travelled. The time starts again when the phone is at another place, and a phone whose last GPS position shows a speed is shown as moving.
+- Group map: a position measured minutes ago is no longer taken for a new one. The frog waits until their phone has really measured its place or checked it again.
+- The start of a drive is confirmed when a single fast GPS position is followed by a position clearly further away.
+- Settings: with a large font, the buttons of "Export diagnostic backup" can be reached again: the text and the boxes scroll. The same goes for the phones list and "Open in another app".
+- Days: a car in town right after another drive is no longer taken for a bike. The days on this phone are guessed again; your own corrections are kept.
+
+### Improvements
+- If Android refuses to start the recording again several times, one notification says so.
+
+### Good to know
+- After a tap on a member's icon, a first answer can still take up to about 5 minutes: their phone looks for requests at each upload.
+- A real bike ride that begins within minutes of a drive can be shown as a vehicle: touch and hold the trip to change it.
+- Both phones need this version for the group map fixes.
+- Not tried on a phone before this release: checked with automatic tests and recorded days only.
+
 ## 0.1.0-beta49 (vs 0.1.0-beta48), pre-release
 
 ### Improvements

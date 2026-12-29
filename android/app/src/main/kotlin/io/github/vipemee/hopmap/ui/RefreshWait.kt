@@ -2,6 +2,7 @@ package io.github.vipemee.hopmap.ui
 
 import io.github.vipemee.hopmap.location.PositionPolicy
 import io.github.vipemee.hopmap.store.TraceStore
+import io.github.vipemee.hopmap.sync.CheckSource
 import org.json.JSONObject
 
 /**
@@ -11,6 +12,9 @@ import org.json.JSONObject
  * status (`hopmap_status.at`, stamped at every send, even for an unchanged position). Both come from the clock of THEIR phone and
  * are compared with each other, so a wrong clock on either side does not matter. The only comparison between the two clocks is the
  * age test "already fresh".
+ *
+ * R3: sending is not measuring. "Fresh" asks for a recent PLACE or a recent real check of it ([Snapshot.seenAt]); news that brings
+ * neither a newer place nor a newer check does not end the wait (field case: a slot sent a 4 minute old place 40 s before the tap).
  */
 class RefreshWait(
     private val tapMs: Long,
@@ -27,7 +31,12 @@ class RefreshWait(
         val stamp: Long, val lat: Double, val lon: Double, val watch: String?,
         /** When their phone was measured at this place. */
         val placeAt: Long = stamp,
+        /** R3: their last check that got a position; 0 = it got none, null = their phone does not say (older version). */
+        val checkAt: Long? = null,
     ) {
+        /** The last time their phone really knew where it was. */
+        val seenAt: Long get() = maxOf(placeAt, checkAt ?: 0L)
+
         fun samePlace(o: Snapshot) = lat == o.lat && lon == o.lon
     }
 
@@ -39,6 +48,10 @@ class RefreshWait(
     /** The last news counted; null until the groups have been read once. */
     private var known: Long? = if (synced) atTap.stamp else null
     private var place = atTap
+
+    /** R3: their phone has written since the tap, but nothing newer than what was known. */
+    var emptyNews = false
+        private set
 
     /** When the news that ended the wait was seen (this phone's clock). */
     var answeredMs = 0L
@@ -53,7 +66,7 @@ class RefreshWait(
         }
     }
 
-    private fun isFresh(s: Snapshot, nowMs: Long) = s.stamp > 0L && nowMs - s.stamp <= freshMs
+    private fun isFresh(s: Snapshot, nowMs: Long) = s.seenAt > 0L && nowMs - s.seenAt <= freshMs
 
     /** The map was drawn again with [now]. True when the icon must hop: the awaited news (moved or not), or a later move. */
     fun update(now: Snapshot, synced: Boolean, nowMs: Long): Boolean {
@@ -68,6 +81,12 @@ class RefreshWait(
             }
         } else if (now.stamp <= before) return false
         known = now.stamp
+        val nothingNew = now.checkAt != null && now.seenAt <= place.seenAt && now.samePlace(place)
+        if (nothingNew && now.watch != REFUSED && now.watch != RATE_LIMITED && (state == State.WAITING || state == State.NO_ANSWER)) {
+            place = now
+            emptyNews = true
+            return false
+        }
         val moved = !now.samePlace(place)
         place = now
         val first = state != State.ARRIVED && state != State.FRESH
@@ -96,6 +115,12 @@ class RefreshWait(
         return true
     }
 
+    /** For the diagnostic log: the state and the ages, no place and no name. */
+    fun describe(nowMs: Long): String {
+        fun age(t: Long?) = if (t == null) "unknown" else if (t <= 0L) "none" else "${(nowMs - t) / 1000}s"
+        return "state=$state place_age=${age(place.placeAt)} check_age=${age(place.checkAt)} news_age=${age(place.stamp)}"
+    }
+
     companion object {
         private const val REFUSED = "refused"
         private const val RATE_LIMITED = "rate_limited"
@@ -109,7 +134,8 @@ class RefreshWait(
             // A heartbeat gives an old place the time of its sending: the measurement is in last_fix_ts.
             val placeAt = feature.optJSONObject("properties")?.optString(PositionPolicy.PROP_LAST_FIX_TS)?.let { TraceStore.parseTs(it) } ?: shownAt
             val watch = status?.optJSONObject("watch")?.optString("state")?.ifEmpty { null }
-            return Snapshot(stamp, c.getDouble(1), c.getDouble(0), watch, placeAt)
+            val checkAt = status?.optLong("lastCheckTs", 0L)?.takeIf { it > 0L }?.let { if (status.optString("lastCheckSrc") == CheckSource.NONE) 0L else it }
+            return Snapshot(stamp, c.getDouble(1), c.getDouble(0), watch, placeAt, checkAt)
         }
     }
 }
