@@ -61,7 +61,7 @@ class CycleResult(
 }
 
 /** A position after the acceptance rule: what was decided, and stored. */
-class StoredFix(val verdict: PositionAcceptance.Verdict, val previous: String?, val current: String, val thinned: List<String>?) {
+class StoredFix(val measured: String, val verdict: PositionAcceptance.Verdict, val previous: String?, val current: String, val thinned: List<String>?) {
     val accepted: Boolean get() = verdict.accepted
 }
 
@@ -93,8 +93,27 @@ object RecordingCycle {
         }
     }
 
-    /** Runs a whole cycle. Never throws, except when it is cancelled; without any position the result says so. */
-    suspend fun record(context: Context, caller: CycleCaller): CycleResult {
+    /** OC3: one cycle at a time, whoever runs it. */
+    val lock = CycleLock()
+
+    /**
+     * Runs a whole cycle alone and stores when the next check is due. Null = not run: another cycle held the lock for more than [waitMs], or it
+     * did what was wanted while this one waited ([stillWanted] is asked only then).
+     */
+    suspend fun run(context: Context, caller: CycleCaller, waitMs: Long, stillWanted: () -> Boolean): CycleResult? {
+        var done: CycleResult? = null
+        lock.alone(waitMs) { waited ->
+            if (waited && !stillWanted()) return@alone
+            done = record(context, caller).also {
+                // Stored before the lock is free: whoever comes next sees that nothing is due. The caller plans again after its uploads.
+                SecureStore.saveNextFixDueTs(context, System.currentTimeMillis() + plannedMs(context, it))
+            }
+        }
+        return done
+    }
+
+    /** Never throws, except when it is cancelled; without any position the result says so. */
+    private suspend fun record(context: Context, caller: CycleCaller): CycleResult {
         val startMs = System.currentTimeMillis()
         // F5-2: the gap is measured against the PREVIOUS cycle, so before its time is overwritten.
         CycleNotes.beginCycle(context, startMs, caller.trigger, caller.alarmLateMs)
@@ -128,6 +147,7 @@ object RecordingCycle {
         SecureStore.saveLastCheck(context, System.currentTimeMillis(), CheckSource.NONE) // ST2: a check that got no fix
         val noFix = why == GapReason.NO_FIX && noteFixOutcome(context, false, SecureStore.loadNoFixCycles(context)).inNoFix // MV4
         NextCycle.note(context, true, false) // F7: no fix at all: one retry soon
+        lock.noteStored(false)
         return CycleResult(state, noFix = noFix, error = e)
     }
 
@@ -294,6 +314,7 @@ object RecordingCycle {
             val jumpMoving = PositionPolicy.movingForJump(caller.moving(), machine.state == MovementState.VEHICLE, if (fix.old) null else fix.speedMps, s.jumpRejectedInVehicle, s.gate.bikeSpeedMps)
             val done = store(context, geo, vehicle = machine.state == MovementState.VEHICLE, jumpMoving = jumpMoving, keepGapReason = noFix)
             stored = done
+            lock.noteStored(done.accepted)
             // MV6: one short line per cycle in a ring that outlasts the text log (no coordinates)
             CycleRing.record(context, CycleRing.format(System.currentTimeMillis(), loc.provider, fix.accuracyM, done.verdict.name, label), SecureStore.loadCycleRingLines(context))
         }
@@ -341,7 +362,7 @@ object RecordingCycle {
         } else if (verdict.accepted) {
             SecureStore.saveOwnTracePoint(context, geojson, retention) // an older GPS fix: trace only, sorted by time on load
         }
-        return StoredFix(verdict, previous, current, thinned)
+        return StoredFix(geojson, verdict, previous, current, thinned)
     }
 
     /** The delay until the next check, for every caller: the movement, no GPS signal, a drive without GPS, someone watching. */

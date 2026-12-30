@@ -186,6 +186,7 @@
     <string name="set_mv_gps_first">While moving, wait for the GPS even when another precise position comes first (1 = yes, 0 = no)</string>
     <string name="set_mv_nongps_ride_legs">No GPS: stretches at driving speed between other precise positions before the GPS stays on (0 = off)</string>
     <string name="set_mv_nongps_ride_gap">No GPS: longest time between two of these positions (seconds)</string>
+    <string name="set_map_cycle_wait">Map refresh while a check is running: wait at most this long for its position (seconds)</string>
     <string name="set_mv_nongps_ride_interval">No GPS but driving: time between two checks (seconds)</string>
     <string name="set_mv_fix_max_age">A position measured longer ago than this is not a new one (seconds, 0 = no limit)</string>
     <string name="set_mv_park_walk_steps">Parking: this many steps on a position at walking speed mean the car was already parked (0 = off)</string>

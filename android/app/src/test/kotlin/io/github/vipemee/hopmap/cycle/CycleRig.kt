@@ -25,6 +25,7 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadow.api.Shadow
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import javax.crypto.spec.SecretKeySpec
 import kotlin.coroutines.Continuation
 
@@ -49,7 +50,12 @@ object Sensors {
     @Volatile var stepReads = 0
     @Volatile var fixesAsked = 0
 
-    fun reset() { beat = null; next = 0; stepsRead = false; lastStepReadMs = 0L; stepReads = 0; fixesAsked = 0 }
+    /** A slow fix (real ms), and how many fixes were waited for at once at most. */
+    @Volatile var slowMs = 0L
+    val waiting = AtomicInteger()
+    val mostWaiting = AtomicInteger()
+
+    fun reset() { slowMs = 0L; waiting.set(0); mostWaiting.set(0); beat = null; next = 0; stepsRead = false; lastStepReadMs = 0L; stepReads = 0; fixesAsked = 0 }
     fun set(b: Beat) { beat = b; next = 0; stepsRead = false }
 }
 
@@ -64,6 +70,9 @@ class FakeFixes {
     @Implementation
     fun getFreshLocation(context: Context, longWait: Boolean, onProvisional: Function1<Location, Unit>?): Location {
         Sensors.fixesAsked++
+        Sensors.mostWaiting.accumulateAndGet(Sensors.waiting.incrementAndGet(), ::maxOf)
+        if (Sensors.slowMs > 0L) Thread.sleep(Sensors.slowMs)
+        Sensors.waiting.decrementAndGet()
         val shot = Sensors.beat?.shots?.getOrNull(Sensors.next++) ?: throw IllegalStateException("No position in this check")
         CycleRig.clock(shot.t + 1_000L)
         return shot.location()

@@ -1,9 +1,13 @@
 package io.github.vipemee.hopmap.cycle
 
+import io.github.vipemee.hopmap.auth.MvSettings
 import io.github.vipemee.hopmap.auth.SecureStore
 import io.github.vipemee.hopmap.group.HopMapOnMemory
+import io.github.vipemee.hopmap.location.LocationForegroundService
+import io.github.vipemee.hopmap.location.RecordingCycle
 import io.github.vipemee.hopmap.store.TraceStore
 import io.github.vipemee.hopmap.sync.CheckSource
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -135,9 +139,9 @@ class CycleSceneTest {
         3x stopped ok stopped gps=off
         6x walking ok walking gps=off
         2x walking>stopped non_gps_moving walking gps=off
-        9x walking>stopped non_gps_moving unknown gps=off
-        3x vehicle ok vehicle gps=off
-        stored {stopped=3, vehicle=3, walking=8}
+        8x walking>stopped non_gps_moving unknown gps=off
+        4x vehicle ok vehicle gps=off
+        stored {stopped=3, vehicle=5, walking=8}
         """.trimIndent(),
         run(CycleRig.By.ALARM, driveWithoutGps()),
     )
@@ -189,5 +193,46 @@ class CycleSceneTest {
         assertEquals(1, SecureStore.loadCoarseRetry(r.app)) // one retry soon
         assertEquals(1L, SecureStore.loadNoFix(r.app)[0]) // counted for the no-GPS mode
         assertEquals(CheckSource.NONE, SecureStore.loadLastCheckSrc(r.app))
+    }
+
+    /** The service planned a check 15 s after the last one but sleeps: the alarm that comes 40 s after that check must run it (C2). */
+    @Test fun `the alarm takes over a late service, a second delivery does nothing`() {
+        val r = CycleRig(CycleRig.By.SERVICE).also { rig = it }
+        val beats = Scene().go(1, 300, 0f, moving = false).go(3, 60, 12f).beats
+        for (b in beats) r.beat(b)
+        MvSettings.put(r.app, MvSettings.SERVICE_WAKE_S, 0f) // the loop does not answer
+        val last = beats.last().t + 25_000L // its extra fixes included
+        val due = SecureStore.loadLastCycleTs(r.app) + 15_000L
+        SecureStore.saveLastIntervalMs(r.app, 15_000L)
+        SecureStore.saveNextFixDueTs(r.app, due)
+        val late = maxOf(due + 26_000L, last)
+        Sensors.set(Beat(late, listOf(Shot(late, 11.0, 20.0, 5f, "gps", 12f)), steps = 0L))
+        CycleRig.clock(late)
+        val asked = Sensors.fixesAsked
+        r.alarmCycle()
+        assertEquals(asked + 1, Sensors.fixesAsked)
+        assertEquals(late, SecureStore.loadLastCycleTs(r.app))
+        r.alarmCycle() // the second alarm of the same moment
+        assertEquals(asked + 1, Sensors.fixesAsked)
+    }
+
+    /** The service, the alarm and the map ask at the same moment: one fix at a time, and one check, not two, for the same due time. */
+    @Test fun `service, alarm and map never measure at once`() {
+        val r = CycleRig(CycleRig.By.SERVICE).also { rig = it }
+        val beats = Scene().go(2, 300, 0f, moving = false).beats
+        r.beat(beats[0])
+        MvSettings.put(r.app, MvSettings.SERVICE_WAKE_S, 0f)
+        Sensors.set(beats[1]); Sensors.slowMs = 400L
+        CycleRig.clock(beats[1].t)
+        SecureStore.saveNextFixDueTs(r.app, beats[1].t)
+        val asked = Sensors.fixesAsked
+        val alarm = kotlin.concurrent.thread { r.alarmCycle() }
+        Thread.sleep(100L)
+        val map = kotlin.concurrent.thread { runBlocking { RecordingCycle.lock.aloneOrJoin(5_000L) { "own" } } }
+        LocationForegroundService.cycles.poke()
+        alarm.join(30_000L); map.join(30_000L)
+        runBlocking { LocationForegroundService.cycles.idle(30_000L) }
+        assertEquals(1, Sensors.mostWaiting.get())
+        assertEquals(asked + 1, Sensors.fixesAsked)
     }
 }

@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import io.github.vipemee.hopmap.R
+import io.github.vipemee.hopmap.auth.MvSettings
 import io.github.vipemee.hopmap.auth.SecureStore
 import io.github.vipemee.hopmap.group.GroupPositions
 import io.github.vipemee.hopmap.group.GroupSync
@@ -43,6 +44,7 @@ import io.github.vipemee.hopmap.location.LocationProvider
 import io.github.vipemee.hopmap.location.RecordingCycle
 import io.github.vipemee.hopmap.location.RecordingControl
 import io.github.vipemee.hopmap.location.RecordingPolicy
+import io.github.vipemee.hopmap.location.StoredFix
 import io.github.vipemee.hopmap.sync.PositionOutbox
 import io.github.vipemee.hopmap.sync.SoloSync
 import io.github.vipemee.hopmap.sync.SyncScheduler
@@ -975,15 +977,15 @@ class MapActivity : AppCompatActivity() {
                     // last definitive position ("Refreshing..." in the title bar) and only moves
                     // once, to the accepted fix. Coarse ones go to the RAW trace verbatim.
                     setRefreshing(true)
-                    val loc = LocationProvider.getFreshLocation(this@MapActivity) { RecordingCycle.storeProvisional(this@MapActivity, it) }
-                    FixAge.noteCheck(this@MapActivity, loc)
-                    // The steps are left to the recording cycle: it needs all those since its last check.
-                    val geojson = LocationProvider.stampGeoJson(LocationProvider.buildGeoJson(loc), null, movement = SecureStore.loadMovementClass(this@MapActivity))
-                    // The shared rule decides whether this fix may be shown, recorded and sent; the movement state is not touched here.
-                    val stored = RecordingCycle.store(this@MapActivity, geojson, vehicle = false, jumpMoving = true, keepGapReason = true, thin = false)
-                    val previous = stored.previous
+                    // OC3: never beside a recording cycle. When one runs, its position is the fresh one: the map waits for it, not longer.
+                    val before = SecureStore.loadOwnLastPosition(this@MapActivity)
+                    val waitMs = MvSettings.ms(this@MapActivity, MvSettings.MAP_CYCLE_WAIT_S)
+                    val joined = RecordingCycle.lock.aloneOrJoin(waitMs) { measureNow() }
+                    val stored = joined.value
+                    val previous = stored?.previous ?: before
+                    val current = if (stored != null) stored.current else SecureStore.loadOwnLastPosition(this@MapActivity).orEmpty()
                     run fix@{
-                    if (!stored.accepted) {
+                    if (if (stored != null) !stored.accepted else !joined.fresh || current.isEmpty()) {
                         // Gap, not an invented point: keep the old position and say so.
                         val lastTs = previous?.let { formatLocalTs(io.github.vipemee.hopmap.location.PositionPolicy.displayTimestamp(JSONObject(it).optJSONObject("properties"))) }
                         withContext(Dispatchers.Main) {
@@ -995,10 +997,10 @@ class MapActivity : AppCompatActivity() {
                         }
                         return@fix
                     }
+                    val geojson = stored?.measured ?: current
                     val cc = JSONObject(geojson).getJSONObject("geometry").getJSONArray("coordinates")
                     lastOwnLatLng = LatLng(cc.getDouble(1), cc.getDouble(0))
-                    val current = stored.current
-                    val account = SecureStore.loadAccount(this@MapActivity)
+                    val account = if (stored == null) null else SecureStore.loadAccount(this@MapActivity) // the other cycle sends its own point
                     // Account private folder: every position is recorded there (trace).
                     if (account != null) {
                         val base = dav.findAccountBase(
@@ -1044,6 +1046,14 @@ class MapActivity : AppCompatActivity() {
                 LogFile.log(TAG, "refreshPositions: ${e.message}")
             }
         }
+    }
+
+    /** A fix for the refresh: judged and stored like any other; the movement state and the steps are left to the recording cycle. */
+    private fun measureNow(): StoredFix {
+        val loc = LocationProvider.getFreshLocation(this) { RecordingCycle.storeProvisional(this, it) }
+        FixAge.noteCheck(this, loc)
+        val geojson = LocationProvider.stampGeoJson(LocationProvider.buildGeoJson(loc), null, movement = SecureStore.loadMovementClass(this))
+        return RecordingCycle.store(this, geojson, vehicle = false, jumpMoving = true, keepGapReason = true, thin = false)
     }
 
     private suspend fun syncOnce(): JSONArray {

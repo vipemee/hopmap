@@ -129,9 +129,9 @@ class SyncReceiver : BroadcastReceiver() {
                 val now = System.currentTimeMillis()
                 // Dedupe double delivery: the setAlarmClock and the setAndAllowWhileIdle
                 // fallback can both fire — a second cycle right after the first is skipped.
-                val sinceLast = now - SecureStore.loadLastCycleTs(appContext)
-                if (sinceLast in 1 until WatchMode.dedupeMs(appContext)) {
-                    LogFile.log(TAG, "duplicate alarm delivery skipped (${sinceLast / 1000} s since last cycle)")
+                val lastCycle = SecureStore.loadLastCycleTs(appContext)
+                if (CycleDecision.duplicate(lastCycle, due, now, WatchMode.dedupeMs(appContext))) {
+                    LogFile.log(TAG, "duplicate alarm delivery skipped (${(now - lastCycle) / 1000} s since last cycle)")
                 } else if (Heartbeat.isDue(appContext, now)) {
                     // Stopped motion: refresh the shared position's datetime WITHOUT a GPS
                     // fix (cheap PUT) — the heartbeat interval can be much shorter than the
@@ -145,7 +145,7 @@ class SyncReceiver : BroadcastReceiver() {
                     // closed never recorded a fix by alarm in the paced mode.)
                     LogFile.log(TAG, "alarm: upload slot only, next fix not due yet")
                 } else {
-                    runCycle(appContext, trigger, alarmLateMs)
+                    runCycle(appContext, trigger, alarmLateMs, receivedAt)
                 }
                 // F6: while a watch lease is active, answer with the fresh fix (and look for a renewal).
                 StatusPublisher.answerIfWatched(appContext)
@@ -174,23 +174,24 @@ class SyncReceiver : BroadcastReceiver() {
      * The recording cycle of the app, run by this alarm: the app closed, or its service late. The same cycle as in the service
      * ([RecordingCycle]); only what [CycleCaller] says differs. Then the uploads and the time of the next check.
      */
-    private suspend fun runCycle(context: Context, trigger: GapReason.Trigger, alarmLateMs: Long) {
+    private suspend fun runCycle(context: Context, trigger: GapReason.Trigger, alarmLateMs: Long, receivedAt: Long) {
         val upload = CycleUpload(TAG)
         if (!SecureStore.loadSharingActive(context)) {
             if (!UploadPacer.enabled(context)) upload.upkeep(context)
             return
         }
         val moving = try { SampledMotion.look(context) } catch (e: Exception) { LogFile.log(TAG, "motion sample: ${LogFile.brief(e)}"); true }
-        // Known before the fix is asked for: a moving phone waits for a GPS fix with a speed.
-        SecureStore.saveMovementState(context, moving, SecureStore.loadLastSpeedMps(context))
-        val result = RecordingCycle.record(
+        val result = RecordingCycle.run(
             context,
             CycleCaller(
                 who = "daemon", tag = TAG, moving = { moving }, continuousGps = LocationForegroundService.running,
                 extraFixes = AfterTripWatch.active(context) || MvSettings.flag(context, MvSettings.DAEMON_PROBATION), // R2
                 trigger = trigger, alarmLateMs = alarmLateMs,
             ),
-        )
+            // Half of the time this alarm keeps the CPU awake: the other half is for the cycle.
+            waitMs = MvSettings.ms(context, MvSettings.CYCLE_WAKELOCK_S) / 2,
+        ) { SecureStore.loadLastCycleTs(context) < receivedAt }
+        if (result == null) { LogFile.log(TAG, "alarm: another cycle is running or has just run, nothing to do"); return }
         upload.send(context, result)
         if (!result.accepted && !UploadPacer.enabled(context)) upload.upkeep(context) // without its own upload schedule this is the only moment for it
         val interval = RecordingCycle.plannedMs(context, result)

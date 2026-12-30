@@ -198,7 +198,19 @@ class LocationForegroundService : Service() {
             retryPending = false
             val thisFollowUp = followUpPending
             followUpPending = false
-            val result = RecordingCycle.record(this, caller(longWait = thisRetry))
+            val lockWaitMs = io.github.vipemee.hopmap.auth.MvSettings.ms(this, io.github.vipemee.hopmap.auth.MvSettings.CYCLE_WAKELOCK_S)
+            val result = RecordingCycle.run(this, caller(longWait = thisRetry), lockWaitMs) {
+                thisWoken || thisRetry || thisFollowUp || SecureStore.loadNextFixDueTs(this) <= System.currentTimeMillis() + 1_000L
+            }
+            if (result == null) { // OC3: the alarm ran this very cycle, or something still holds the lock
+                if (SecureStore.loadNextFixDueTs(this) <= System.currentTimeMillis() + 1_000L)
+                    SecureStore.saveNextFixDueTs(this, System.currentTimeMillis() + io.github.vipemee.hopmap.auth.MvSettings.ms(this, io.github.vipemee.hopmap.auth.MvSettings.RETRY_MIN_S))
+                LogFile.log(TAG, "cycle left to another one")
+                cycles.cycleEnds()
+                motionWatcher?.releaseWake()
+                wokenBy = waitUntilDue(cycleStartTs)
+                continue
+            }
             upload.send(this, result)
             // Re-arm the wake-up alarm at every cycle: even if it was lost (Doze, kill),
             // the foreground loop keeps the daemon alive while the app process lives.
@@ -228,37 +240,36 @@ class LocationForegroundService : Service() {
             cycles.cycleEnds()
             motionWatcher?.setStopped(MovementState.fromLabel(SecureStore.loadMovementClass(this)) == MovementState.STOPPED) // AT2: armed only while stopped (the stored state: a failed cycle has no machine)
             motionWatcher?.releaseWake()
-            // Sleep until the next cycle OR until the significant-motion trigger fires:
-            // when movement starts, the next point is taken immediately instead of waiting
-            // for the full (possibly "stopped") interval.
-            // F5-3: this wait is a coroutine timeout on the UPTIME clock, which stops while the CPU is
-            // in deep sleep, so it can last far longer than asked. The sync alarm (wall clock, wakes
-            // the phone) now runs the cycle when this loop is overdue and stores the next due time:
-            // after each wait the loop re-reads that time and waits for the rest instead of cycling again.
-            var trigger: MotionWakeGate.Source? = null // waits in slices against the STORED due time (the alarm or a watch lease may change it)
-            while (trigger == null && coroutineContext.isActive) {
-                val remaining = SecureStore.loadNextFixDueTs(this) - System.currentTimeMillis()
-                if (remaining <= 1_000L) break
-                val slice = minOf(remaining, SecureStore.loadServiceSliceMs(this))
-                trigger = waitForWake(slice)
-            }
-            if (trigger != null) {
-                wokenBy = trigger
-                motionWatcher?.holdWake()
-                // The event keeps its name (the desktop viewer knows it); the detail says which sensor woke the app.
-                val detail = "state=${result.state.label} sensor=${trigger.id}"
-                SecureStore.logEvent(this, "significant_motion", detail)
-                SecureStore.saveOwnTraceEvent(this, "significant_motion", detail, SecureStore.loadUserRetentionDays(this))
-                // Debounce: the one-shot sensor can fire repeatedly; a trigger right after a
-                // cycle must not start another full GPS+network cycle immediately.
-                val minMotion = SecureStore.loadMotionCycleMinIntervalMs(this)
-                val elapsed = System.currentTimeMillis() - cycleStartTs
-                // B3-1: a plain wait (it used to wait for the NEXT trigger, which ended the wait at once in a storm).
-                if (elapsed < minMotion) {
-                    kotlinx.coroutines.delay(minMotion - elapsed)
-                }
-            }
+            wokenBy = waitUntilDue(cycleStartTs)
         }
+    }
+
+    /**
+     * Sleeps until the next cycle OR until the significant-motion trigger fires (returned): when movement starts, the next point is taken
+     * soon instead of waiting for the full (possibly "stopped") interval.
+     * F5-3: the wait is a coroutine timeout on the UPTIME clock, which stops while the CPU is in deep sleep, so it can last far longer than
+     * asked. The sync alarm (wall clock, wakes the phone) wakes this loop, or runs the cycle when it is overdue, and stores the next due time:
+     * the wait goes in slices against the STORED time (the alarm or a watch lease may change it).
+     */
+    private suspend fun waitUntilDue(cycleStartTs: Long): MotionWakeGate.Source? {
+        var trigger: MotionWakeGate.Source? = null
+        while (trigger == null && coroutineContext.isActive) {
+            val remaining = SecureStore.loadNextFixDueTs(this) - System.currentTimeMillis()
+            if (remaining <= 1_000L) break
+            trigger = waitForWake(minOf(remaining, SecureStore.loadServiceSliceMs(this)))
+        }
+        if (trigger == null) return null
+        motionWatcher?.holdWake()
+        // The event keeps its name (the desktop viewer knows it); the detail says which sensor woke the app.
+        val detail = "state=${SecureStore.loadMovementClass(this)} sensor=${trigger.id}"
+        SecureStore.logEvent(this, "significant_motion", detail)
+        SecureStore.saveOwnTraceEvent(this, "significant_motion", detail, SecureStore.loadUserRetentionDays(this))
+        // Debounce: the one-shot sensor can fire repeatedly; a trigger right after a cycle must not start another one immediately.
+        val minMotion = SecureStore.loadMotionCycleMinIntervalMs(this)
+        val elapsed = System.currentTimeMillis() - cycleStartTs
+        // B3-1: a plain wait (it used to wait for the NEXT trigger, which ended the wait at once in a storm).
+        if (elapsed < minMotion) kotlinx.coroutines.delay(minMotion - elapsed)
+        return trigger
     }
 
     /** Waits [ms], or less when a wake-up sensor fires (returned) or the sync alarm wakes the loop (null: the caller looks at the due time again). */

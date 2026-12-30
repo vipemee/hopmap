@@ -172,6 +172,7 @@
     <string name="set_mv_gps_first">En mouvement, attendre le GPS même si une autre position précise arrive avant (1 = oui, 0 = non)</string>
     <string name="set_mv_nongps_ride_legs">Sans GPS : nombre de tronçons à vitesse de voiture entre d’autres positions précises avant de laisser le GPS allumé (0 = désactivé)</string>
     <string name="set_mv_nongps_ride_gap">Sans GPS : temps maximal entre deux de ces positions (secondes)</string>
+    <string name="set_map_cycle_wait">Actualisation de la carte pendant une vérification : attendre sa position au plus (secondes)</string>
     <string name="set_mv_nongps_ride_interval">Sans GPS mais en voiture : temps entre deux vérifications (secondes)</string>
     <string name="set_mv_fix_max_age">Une position mesurée il y a plus longtemps que cela n’est pas nouvelle (secondes, 0 = sans limite)</string>
     <string name="set_mv_park_walk_steps">Parking : ce nombre de pas sur une position à vitesse de marche signifie que la voiture était déjà garée (0 = désactivé)</string>

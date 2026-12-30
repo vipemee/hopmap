@@ -193,8 +193,11 @@ object MvSettings {
     val NONGPS_RIDE_LEGS = S("mv_nongps_ride_legs", 2f, R.string.set_mv_nongps_ride_legs)
     val NONGPS_RIDE_GAP_S = S("mv_nongps_ride_gap_s", 240f, R.string.set_mv_nongps_ride_gap)
     val NONGPS_RIDE_INTERVAL_S = S("mv_nongps_ride_interval_s", 30f, R.string.set_mv_nongps_ride_interval)
+    // OC3: a cycle is running while the owner refreshes the map: wait this long for its position
+    val MAP_CYCLE_WAIT_S = S("map_cycle_wait_s", 10f, R.string.set_map_cycle_wait)
 
     val ALL: List<S> = listOf(
+        MAP_CYCLE_WAIT_S,
         GPS_FIRST, NONGPS_RIDE_LEGS, NONGPS_RIDE_GAP_S, NONGPS_RIDE_INTERVAL_S,
         RESTART_MAX, RESTART_WAIT_S, RESTART_WARN, STILL_MOVE_M, STILL_MOVE_NET_M, STILL_STOP_SEEN_S, CONFIRM_BY_DISTANCE, DAEMON_PROBATION, FIX_MAX_AGE_S,
         MAP_WAIT_S, MAP_FRESH_S, STILL_SINCE_MIN,
