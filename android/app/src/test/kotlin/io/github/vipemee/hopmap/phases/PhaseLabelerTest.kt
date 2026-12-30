@@ -82,6 +82,14 @@ class PhaseLabelerTest {
         assertEquals(listOf("rest", "walk", "vehicle", "parking"), r.phases.map { it.activity })
     }
 
+    @Test fun `D2, a drive that the owner corrected to a bike is not followed by a parking`() {
+        val s = commute()
+        val drive = PhaseLabeler.label(s.fixes, p).phases.first { it.activity == "vehicle" }
+        val r = PhaseLabeler.label(s.fixes, p, parkingTripStarts = setOf(drive.start), userModes = mapOf(drive.start to "bike"))
+        assertEquals(listOf("rest", "walk", "vehicle", "rest"), r.phases.map { it.activity })
+        assertEquals("bike", r.phases[2].userActivity)
+    }
+
     @Test fun `a short GPS gap inside a drive keeps one phase`() {
         val s = Sim("2026-12-10T07:00:00Z")
         s.still(10)

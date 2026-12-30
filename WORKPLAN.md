@@ -14,6 +14,34 @@ How findings were verified:
 
 ---
 
+# One recording cycle for the service, the alarm and the map (owner, 2026-12-30, "Restructure first", branch one-cycle)
+
+From the audit `docs/AUDIT-RECORDING.md`: the recording cycle exists three times and the copies disagree. Nothing is published before the service and the alarm share one cycle, checked by replaying the owner's backups (local only, never in the repo). One commit per step. The service's behaviour is the reference.
+
+- [x] OC1. (built and run) Safety net: the real service and the real alarm run on a simulated phone with recorded or invented fixes; each check gives one line (state, candidate, verdict). The same tests run before and after the change.
+- [x] OC2. (built, unit tests, scenes and replay) One class, `RecordingCycle`, for the service and the alarm, with the decisions in `CycleRules` (no Android). What differs between callers is an explicit input (`CycleCaller`). The map refresh shares the part that judges and stores a position, not the movement state.
+- [x] OC3. (built, unit tests, not seen on a phone) One lock for a whole cycle, every wait bounded, the map stays quick. A late service that the alarm takes over is no longer refused as a duplicate (audit C2).
+- [x] OC4. (0.1.0-beta51; each with a test that failed before; not seen on a phone) Faults of the audit, one commit each: A1 (check soon after a movement), A2 (parked phone back to "vehicle"), A3 (a walk confirmed by a non-GPS position or without steps), A4 (a non-GPS position just after a GPS one counted as usable), D2 (parking and segments after a correction by the owner).
+- [x] OC5. (build and unit tests) Dead code of the audit, section E: `PositionFilter`, the stored last speed and last evaluation that nothing read, and the older movement rules that only tests could reach (with `B2ReplayLocalTest`, which compared the two; `CycleReplayLocalTest` replaces it).
+- [ ] OC6. Owner tests (checklist.md section 0, oc1 and following), after the published beta.
+- [x] D1 of the audit: DECIDED by the owner (2026-12-30). A bike ride within 5 minutes of a car trip becomes "vehicle" (`nextToVehicle`, unchanged, unit test added); the owner's correction of a trip wins.
+- [ ] OC7. Open, not started: the number of settings, one planner for the next delay (retry, quick check, watch), the list of events, and what to do with "in a vehicle" when no position at all arrives for a long time (the state is kept, as before; the points say "unknown").
+
+---
+
+# A drive lost although the phone was awake: the wait for the GPS was cut short (owner, 2026-12-30 on 0.1.0-beta50, branch gps-wait)
+
+Seen on the owner's phone (Fairphone, Android 16): no point in the trace for about 15 minutes of a drive, and the start of the drive before it seen about 5 minutes late. Diagnostic backup of the same day. New values are Advanced settings with Reset.
+
+Cause: the app was awake and checked 15 times. Each time a precise "fused" position arrived about 20 ms after the start and ended the wait; the acceptance rule then refused it, because only a GPS position counts while the phone moves (or just after a GPS position). So the GPS never got its 5 seconds, nor the 30 seconds of a retry. After three such checks the app said "no GPS signal" and checked every 3 minutes only. In the same drive, a GPS request that stayed open got its first position after 2 seconds.
+
+- [x] GW1. (0.1.0-beta51; build and unit tests, not seen on a phone) A non-GPS position that the acceptance rule would refuse anyway no longer ends the wait: it is kept aside and the wait for the GPS goes on, up to the existing limits. A usable GPS position wins over it, whatever the two accuracies (`mv_gps_first`). Same function for the service, the alarm and the map refresh.
+- [x] GW2. (0.1.0-beta51; build, unit tests and local replay of four exports, not seen on a phone) Safety net when the GPS still gives nothing: successive precise non-GPS positions that agree on a drive (distance, time and speed) open the continuous GPS and keep the checks close together (`mv_nongps_ride_legs`, `mv_nongps_ride_gap_s`, `mv_nongps_ride_interval_s`). These positions are never stored in the clean trace, shown or sent, and change neither the movement state nor "still since" (R2a: a false place with "3 m" accuracy exists).
+- [ ] GW3. Owner tests (checklist.md section 0, gw1 to gw3), after the published beta.
+- [ ] GW4. Open, not started: GW2 works in the recording service only, not when the alarm records alone (no continuous GPS there). Why Android had a fused position but no recent GPS position to borrow is not known.
+
+---
+
 # Recording not restarted, wrong "still since", old positions, car taken for a bike (owner, 2026-12-29 on 0.1.0-beta49, branch recording-restart)
 
 Seen on two phones on 2026-12-29: the other phone (a Samsung, Android 17) and the owner's phone (Fairphone, Android 16). New values are Advanced settings with Reset.

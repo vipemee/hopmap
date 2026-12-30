@@ -5,6 +5,9 @@ import org.junit.Test
 
 class MovementStateMachineTest {
 
+    /** Settings that let one good reading, and the accelerometer alone, count: these tests are about the delays and the speed between fixes, not about the gates. */
+    private val open = VehicleGate(confirmFixes = 1, impliedMinSpanMs = 0L, walkNeedsEvidence = false, fastDowngradeMs = 0L, oneSlowDowngradeMs = 0L)
+
     private fun machine(state: MovementState = MovementState.STOPPED) =
         MovementStateMachine(state = state)
 
@@ -24,6 +27,7 @@ class MovementStateMachineTest {
         speedMaxAgeMs = 300_000L,
         upgradeConfirmMs = 60_000L,
         downgradeAfterMs = 300_000L,
+        speedAccM = 5f, speedProvider = "gps", gate = open,
     )
 
     @Test

@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import io.github.vipemee.hopmap.R
+import io.github.vipemee.hopmap.auth.MvSettings
 import io.github.vipemee.hopmap.auth.SecureStore
 import io.github.vipemee.hopmap.group.GroupPositions
 import io.github.vipemee.hopmap.group.GroupSync
@@ -37,9 +38,13 @@ import io.github.vipemee.pond.ui.AnimalStyles
 import io.github.vipemee.pond.ui.GroupsActivity
 import io.github.vipemee.hopmap.days.DaysRepository
 import io.github.vipemee.hopmap.databinding.ActivityMapBinding
+import io.github.vipemee.hopmap.location.FixAge
 import io.github.vipemee.hopmap.location.LocationForegroundService
+import io.github.vipemee.hopmap.location.LocationProvider
+import io.github.vipemee.hopmap.location.RecordingCycle
 import io.github.vipemee.hopmap.location.RecordingControl
 import io.github.vipemee.hopmap.location.RecordingPolicy
+import io.github.vipemee.hopmap.location.StoredFix
 import io.github.vipemee.hopmap.sync.PositionOutbox
 import io.github.vipemee.hopmap.sync.SoloSync
 import io.github.vipemee.hopmap.sync.SyncScheduler
@@ -972,32 +977,15 @@ class MapActivity : AppCompatActivity() {
                     // last definitive position ("Refreshing..." in the title bar) and only moves
                     // once, to the accepted fix. Coarse ones go to the RAW trace verbatim.
                     setRefreshing(true)
-                    val loc = io.github.vipemee.hopmap.location.LocationProvider.getFreshLocation(this@MapActivity) { prov ->
-                        // The coarse provisional fix goes to the RAW trace verbatim.
-                        try {
-                            SecureStore.saveOwnTracePointRaw(
-                                this@MapActivity,
-                                io.github.vipemee.hopmap.location.LocationProvider.stampGeoJson(io.github.vipemee.hopmap.location.LocationProvider.buildGeoJson(prov), null, provisional = true),
-                                SecureStore.loadUserRetentionDays(this@MapActivity),
-                            )
-                        } catch (e: Exception) {
-                            LogFile.log(TAG, "raw provisional point: ${e.message}")
-                        }
-                    }
-                    val geojson = io.github.vipemee.hopmap.location.LocationProvider.stampGeoJson(
-                        io.github.vipemee.hopmap.location.LocationProvider.buildGeoJson(loc),
-                        null,
-                        movement = SecureStore.loadMovementClass(this@MapActivity),
-                        steps = io.github.vipemee.hopmap.location.StepCounter.sampleDelta(this@MapActivity),
-                    )
-                    // F2 + F8: the shared acceptance rule decides whether this fix may become the
-                    // displayed position, a filtered trace point and an upload.
-                    val verdict = io.github.vipemee.hopmap.location.PositionGate.check(this@MapActivity, geojson)
-                    val retentionDays = SecureStore.loadUserRetentionDays(this@MapActivity)
-                    SecureStore.saveOwnTracePointRaw(this@MapActivity, io.github.vipemee.hopmap.location.PositionGate.markRaw(geojson, verdict), retentionDays)
-                    val previous = SecureStore.loadOwnLastPosition(this@MapActivity)
+                    // OC3: never beside a recording cycle. When one runs, its position is the fresh one: the map waits for it, not longer.
+                    val before = SecureStore.loadOwnLastPosition(this@MapActivity)
+                    val waitMs = MvSettings.ms(this@MapActivity, MvSettings.MAP_CYCLE_WAIT_S)
+                    val joined = RecordingCycle.lock.aloneOrJoin(waitMs) { measureNow() }
+                    val stored = joined.value
+                    val previous = stored?.previous ?: before
+                    val current = if (stored != null) stored.current else SecureStore.loadOwnLastPosition(this@MapActivity).orEmpty()
                     run fix@{
-                    if (!verdict.accepted) {
+                    if (if (stored != null) !stored.accepted else !joined.fresh || current.isEmpty()) {
                         // Gap, not an invented point: keep the old position and say so.
                         val lastTs = previous?.let { formatLocalTs(io.github.vipemee.hopmap.location.PositionPolicy.displayTimestamp(JSONObject(it).optJSONObject("properties"))) }
                         withContext(Dispatchers.Main) {
@@ -1009,28 +997,10 @@ class MapActivity : AppCompatActivity() {
                         }
                         return@fix
                     }
+                    val geojson = stored?.measured ?: current
                     val cc = JSONObject(geojson).getJSONObject("geometry").getJSONArray("coordinates")
                     lastOwnLatLng = LatLng(cc.getDouble(1), cc.getDouble(0))
-                    // Display policy: keep the previous position as current if it is more
-                    // accurate and lies inside the new fix's accuracy circle.
-                    // If the previous point is kept (reused), it is stamped with the replaced
-                    // (fresh) fix's datetime so the live display and the trace show it.
-                    val current = if (verdict == io.github.vipemee.hopmap.location.PositionAcceptance.Verdict.ACCEPT) {
-                        io.github.vipemee.hopmap.location.PositionPolicy.displayedCurrent(this@MapActivity, previous, geojson)
-                    } else {
-                        previous ?: geojson
-                    }
-                    // A manual refresh also updates the histories (like the background service):
-                    // filtered point only if it becomes the current position.
-                    if (verdict == io.github.vipemee.hopmap.location.PositionAcceptance.Verdict.ACCEPT) {
-                        SecureStore.saveOwnLastPosition(this@MapActivity, current)
-                        if (current != previous) {
-                            SecureStore.saveOwnTracePoint(this@MapActivity, current, retentionDays)
-                        }
-                    } else {
-                        SecureStore.saveOwnTracePoint(this@MapActivity, geojson, retentionDays)
-                    }
-                    val account = SecureStore.loadAccount(this@MapActivity)
+                    val account = if (stored == null) null else SecureStore.loadAccount(this@MapActivity) // the other cycle sends its own point
                     // Account private folder: every position is recorded there (trace).
                     if (account != null) {
                         val base = dav.findAccountBase(
@@ -1076,6 +1046,14 @@ class MapActivity : AppCompatActivity() {
                 LogFile.log(TAG, "refreshPositions: ${e.message}")
             }
         }
+    }
+
+    /** A fix for the refresh: judged and stored like any other; the movement state and the steps are left to the recording cycle. */
+    private fun measureNow(): StoredFix {
+        val loc = LocationProvider.getFreshLocation(this) { RecordingCycle.storeProvisional(this, it) }
+        FixAge.noteCheck(this, loc)
+        val geojson = LocationProvider.stampGeoJson(LocationProvider.buildGeoJson(loc), null, movement = SecureStore.loadMovementClass(this))
+        return RecordingCycle.store(this, geojson, vehicle = false, jumpMoving = true, keepGapReason = true, thin = false).also { RecordingCycle.lock.noteStored(it.accepted) }
     }
 
     private suspend fun syncOnce(): JSONArray {

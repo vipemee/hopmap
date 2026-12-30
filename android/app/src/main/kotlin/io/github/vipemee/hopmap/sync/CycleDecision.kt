@@ -29,6 +29,14 @@ object CycleDecision {
     fun wakeService(serviceRunning: Boolean, fixDueBeforeMs: Long, nowMs: Long): Boolean =
         serviceRunning && fixDueBeforeMs > 0L && nowMs >= fixDueBeforeMs - 1_000L
 
+    /**
+     * C2: two alarms are armed for the same moment and both may be delivered: the second one, within [dedupeMs] of a cycle, does nothing. A cycle
+     * that was due and that nobody has run since ([lastCycleMs] is before [fixDueBeforeMs]) is no duplicate, however short the interval: a late
+     * service used to be taken over after 25 s, then refused here until 60 s.
+     */
+    fun duplicate(lastCycleMs: Long, fixDueBeforeMs: Long, nowMs: Long, dedupeMs: Long): Boolean =
+        nowMs - lastCycleMs in 1 until dedupeMs && !(fixDueBeforeMs > lastCycleMs && nowMs >= fixDueBeforeMs - 1_000L)
+
     fun decide(serviceRunning: Boolean, paced: Boolean, fixDueBeforeMs: Long, nowMs: Long, graceMs: Long): Action {
         if (serviceRunning) {
             return if (fixDueBeforeMs <= 0L || nowMs - fixDueBeforeMs < graceMs) Action.LEAVE_TO_SERVICE else Action.RUN_SERVICE_OVERDUE

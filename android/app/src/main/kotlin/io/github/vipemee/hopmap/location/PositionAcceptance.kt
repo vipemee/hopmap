@@ -72,6 +72,13 @@ object PositionAcceptance {
         REJECT_OUT_OF_ORDER(false),
     }
 
+    /** Why a non-GPS fix is refused before its place is even looked at (moving, or just after a GPS fix), or null. GW1: the fix wait asks the same question. */
+    fun nonGpsRefusal(movement: MovementState, lastGpsMs: Long, fixTimeMs: Long, gpsGuardMs: Long): Verdict? = when {
+        movement != MovementState.STOPPED -> Verdict.REJECT_NON_GPS_MOVING
+        lastGpsMs > 0 && fixTimeMs - lastGpsMs < gpsGuardMs -> Verdict.REJECT_NON_GPS_AFTER_GPS
+        else -> null
+    }
+
     fun evaluate(state: State, fix: Fix, movement: MovementState, p: Params): Verdict {
         val acc = fix.accM
         // 1. Coarse or unknown accuracy: never shown, never stored, never uploaded.
@@ -81,8 +88,7 @@ object PositionAcceptance {
 
         // 2. Non-GPS (network / fused / reused last known).
         if (!fix.gps) {
-            if (movement != MovementState.STOPPED) return Verdict.REJECT_NON_GPS_MOVING
-            if (state.lastGpsMs > 0 && fix.timeMs - state.lastGpsMs < p.gpsGuardMs) return Verdict.REJECT_NON_GPS_AFTER_GPS
+            nonGpsRefusal(movement, state.lastGpsMs, fix.timeMs, p.gpsGuardMs)?.let { return it }
             val seen = state.nonGps
             if (seen != null && distanceM(seen, fix) <= p.duplicateDistM && fix.timeMs - seen.timeMs > p.staleRepeatMs) {
                 return Verdict.REJECT_STALE_REPEAT

@@ -37,10 +37,7 @@ enum class MovementState(val label: String) {
     }
 }
 
-/**
- * B2-2 / B2-3: how much a vehicle-speed reading must prove before it counts. Every value is a SETTING (Advanced, Reset).
- * `null` (the default of [MovementStateMachine.evaluate]) keeps the older rule where any fresh speed reading counts.
- */
+/** B2-2 / B2-3: how much a vehicle-speed reading must prove before it counts. Every value is a SETTING (Advanced, Reset). */
 class VehicleGate(
     /** A speed reading counts as vehicle evidence only from a fix at least this accurate (m). */
     val maxAccM: Float = 30f,
@@ -170,7 +167,6 @@ class MovementStateMachine(
     /** MV2: consecutive slow good readings, the time of the last one, and the time of the previous evaluation (to freeze the downgrade timer). */
     var slowHits: Int = 0,
     var lastSlowAtMs: Long = 0L,
-    var lastEvalAtMs: Long = 0L,
     /** F5: consecutive used readings at [VehicleGate.holdFastMps] or more (a fast ride keeps the long hold). */
     var fastHits: Int = 0,
     /** F5: since when only [VehicleGate.lowSatMax] satellites or fewer were used (0 = not). */
@@ -200,10 +196,16 @@ class MovementStateMachine(
     var vehicleWalk: VehicleWalk? = null
         private set
 
+    /** A3: the steps of this cycle so far, its extra fixes included; null = unknown. Not persisted: the machine lives as long as the cycle. */
+    private var cycleSteps: Long? = null
+
     private fun resetStepHits() { stepHits = 0; stepHitSteps = 0L; lastStepHitAtMs = 0L }
 
     /** A vehicle again: the steps before it say nothing about the end of this ride. */
     private fun forgetWalk() { walkSinceMs = 0L; walkLastMs = 0L; partialAtMs = 0L; resetStepHits() }
+
+    /** A2: the ride is over. Neither its hold nor its readings may bring the state back at the next fix without a speed. */
+    private fun forgetRide() { lastVehicleSpeedAtMs = 0L; vehicleHits = 0; fastHits = 0; lastGpsHitAtMs = 0L }
 
     private fun noteVehicleWalk(nowMs: Long) {
         if (walkSinceMs <= 0L) return
@@ -246,14 +248,10 @@ class MovementStateMachine(
         state = MovementState.STOPPED
         candidate = null
         candidateSinceMs = 0L
-        lastVehicleSpeedAtMs = 0L
-        vehicleHits = 0
-        lastGpsHitAtMs = 0L
+        forgetRide()
         walkEvidenceSinceMs = 0L
         slowHits = 0
-        fastHits = 0
         lowSatSinceMs = 0L
-        lastEvalAtMs = nowMs
         offVehicleSinceMs = 0L
         if (wasVehicle) noteVehicleWalk(nowMs)
         forgetWalk()
@@ -300,7 +298,7 @@ class MovementStateMachine(
         speedAccM: Float? = null,
         speedProvider: String? = null,
         impliedSpanMs: Long = 0L,
-        gate: VehicleGate? = null,
+        gate: VehicleGate = VehicleGate(),
         /** MV1: steps per second since the previous cycle; null = unknown (no permission, first cycle). */
         stepsPerS: Float? = null,
         /** MV1: distance and accuracy sum between this fix and the previous accepted one, and the time between them. */
@@ -321,22 +319,22 @@ class MovementStateMachine(
         stepAgeMs: Long? = null,
     ): MovementState {
         if (!probation) vehicleWalk = null
+        cycleSteps = if (!probation) stepsDelta else if (stepsDelta != null && stepsDelta > 0L) (cycleSteps ?: 0L) + stepsDelta else cycleSteps
         probationWanted = false
         displacementSeen = false
-        lastEvalAtMs = nowMs
         var immediate = false
         var probationNote = ""
         var dispNote = ""
         val rawFresh = if (speedMps != null && speedMps >= 0f && speedAgeMs <= speedMaxAgeMs) speedMps else null
         // MV1: with few steps, a speed between the bike and the vehicle threshold is a bike, not a walk (two good fixes must agree).
         // DS3: steps that ended a while ago (the walk to the car) do not make a walk of now.
-        val stepsOk = stepsPerS != null && gate != null &&
+        val stepsOk = stepsPerS != null &&
             (stepsPerS < gate.bikeMaxStepsPerS || (gate.stepStaleMs > 0L && stepAgeMs != null && stepAgeMs >= gate.stepStaleMs))
-        val vThr = if (gate != null && gate.bikeSpeedMps > 0f && gate.bikeSpeedMps < vehicleSpeedMps && stepsOk) gate.bikeSpeedMps else vehicleSpeedMps
+        val vThr = if (gate.bikeSpeedMps > 0f && gate.bikeSpeedMps < vehicleSpeedMps && stepsOk) gate.bikeSpeedMps else vehicleSpeedMps
         // MV9: the speed field of a non-GPS fix is ignored (spikes of 69 to 318 m/s were seen with 3-5 m accuracy); a walking-level speed
         // from a GPS fix counts only when the fix is accurate (a coarse fix "moves" by its own error).
-        val nonGpsSpeed = rawFresh != null && gate != null && gate.walkNeedsEvidence && gate.gpsOnly && !SpeedSource.trusted(speedProvider)
-        val poorWalkSpeed = rawFresh != null && gate != null && gate.walkNeedsEvidence && rawFresh >= walkingSpeedMps && rawFresh < vThr &&
+        val nonGpsSpeed = rawFresh != null && gate.walkNeedsEvidence && gate.gpsOnly && !SpeedSource.trusted(speedProvider)
+        val poorWalkSpeed = rawFresh != null && gate.walkNeedsEvidence && rawFresh >= walkingSpeedMps && rawFresh < vThr &&
             speedAccM != null && speedAccM > gate.maxAccM
         val fresh = if (nonGpsSpeed || poorWalkSpeed) null else rawFresh
         // B2-2: a vehicle-level reading counts only from a good GPS fix and only when confirmed; anything else is
@@ -344,18 +342,18 @@ class MovementStateMachine(
         var speedUsed = if (fresh != null) "used" else if (nonGpsSpeed) "ignored:non_gps" else if (poorWalkSpeed) "ignored:poor_acc" else "none"
         // R2: one good GPS reading at a vehicle speed, then a fix without a usable speed that is as far away as that speed takes the phone.
         // The reading and the distance are two independent proofs; a distance alone (two network positions) never is one here.
-        val coveredMps = if (fresh == null && gate != null && gate.confirmDistFactor > 0f && state != MovementState.VEHICLE &&
+        val coveredMps = if (fresh == null && gate.confirmDistFactor > 0f && state != MovementState.VEHICLE &&
             lastGpsHitAtMs > 0L && nowMs - lastGpsHitAtMs in 0..gate.confirmWindowMs && fromHitM != null && fromHitAccSumM != null &&
             fromHitDtMs in 1L..gate.confirmWindowMs && fromHitAccSumM <= 2f * gate.dispMaxAccM && fromHitM >= gate.confirmDistFactor * fromHitAccSumM
         ) (fromHitM / (fromHitDtMs / 1000f)).takeIf { it >= vehicleSpeedMps } else null
         val speed: Float? = when {
             coveredMps != null -> {
-                vehicleHits = maxOf(vehicleHits + 1, gate!!.confirmFixes); lastHitAtMs = nowMs; lastGpsHitAtMs = 0L
+                vehicleHits = maxOf(vehicleHits + 1, gate.confirmFixes); lastHitAtMs = nowMs; lastGpsHitAtMs = 0L
                 speedUsed = "confirmed:distance"; probationNote = "distance"; immediate = true
                 coveredMps
             }
             fresh == null -> null
-            gate == null || fresh < vThr -> { if (gate != null) { vehicleHits = 0; lastGpsHitAtMs = 0L }; fresh }
+            fresh < vThr -> { vehicleHits = 0; lastGpsHitAtMs = 0L; fresh }
             else -> {
                 val isGps = !gate.gpsOnly || speedProvider == "gps"
                 val goodGps = isGps && speedAccM != null && speedAccM > 0f && speedAccM <= gate.maxAccM
@@ -396,7 +394,7 @@ class MovementStateMachine(
             }
         }
         // MV2: two good GPS readings below the slow speed shorten the downgrade delay; any faster reading ends the run.
-        if (gate != null && fresh != null) {
+        if (fresh != null) {
             val goodGps = (!gate.gpsOnly || speedProvider == "gps") && speedAccM != null && speedAccM > 0f && speedAccM <= gate.maxAccM
             if (fresh < gate.slowSpeedMps && goodGps) {
                 slowHits = if (lastSlowAtMs > 0L && nowMs - lastSlowAtMs in 0..gate.slowWindowMs) slowHits + 1 else 1
@@ -405,19 +403,19 @@ class MovementStateMachine(
         }
         // F5: a ride is FAST when the last [holdFastHits] used readings were at least [holdFastMps]: only then the long hold applies
         // (a train, a car in a tunnel). A slower ride (a bike, a crawl) holds only [holdShortMs]; any used slower reading ends the run.
-        if (gate != null && speed != null) fastHits = if (speed >= gate.holdFastMps) fastHits + 1 else 0
-        val fastRide = gate == null || gate.holdShortMs <= 0L || fastHits >= gate.holdFastHits
+        if (speed != null) fastHits = if (speed >= gate.holdFastMps) fastHits + 1 else 0
+        val fastRide = gate.holdShortMs <= 0L || fastHits >= gate.holdFastHits
         // F5: GPS is blind (few satellites used for a while): the hold of a slow ride is no longer a reason to stay vehicle.
         var satEnded = false
-        if (gate != null && gate.lowSatMs > 0L && satsUsed != null) {
+        if (gate.lowSatMs > 0L && satsUsed != null) {
             if (satsUsed <= gate.lowSatMax) { if (lowSatSinceMs == 0L) lowSatSinceMs = nowMs } else lowSatSinceMs = 0L
         }
         // blind: few satellites for long enough, after a slow ride; stays true while it lasts, so the fast delay below also applies at the cycles after the hold ended
-        if (gate != null && gate.lowSatMs > 0L && lowSatSinceMs > 0L && nowMs - lowSatSinceMs >= gate.lowSatMs && !fastRide) {
+        if (gate.lowSatMs > 0L && lowSatSinceMs > 0L && nowMs - lowSatSinceMs >= gate.lowSatMs && !fastRide) {
             lastVehicleSpeedAtMs = 0L
             satEnded = true
         }
-        val effectiveHoldMs = if (fastRide) vehicleHoldMs else minOf(vehicleHoldMs, gate!!.holdShortMs)
+        val effectiveHoldMs = if (fastRide) vehicleHoldMs else minOf(vehicleHoldMs, gate.holdShortMs)
         fun note(c: String, impliedUsed: Float?) {
             lastDecision = MovementDecision(
                 speedMps = fresh ?: speedMps, speedAccM = speedAccM, speedProvider = speedProvider, speedUsed = speedUsed,
@@ -446,10 +444,10 @@ class MovementStateMachine(
         val implied = if (impliedSpeedMps != null && impliedPairs >= impliedMinPairs) impliedSpeedMps else null
         // VE1: a window that began before the first steps still holds the end of the ride: it says nothing about now.
         val impliedStale = walkSinceMs > 0L && nowMs - impliedSpanMs < walkSinceMs
-        val impliedVehicleOk = implied != null && implied >= vehicleSpeedMps && !impliedStale && (gate == null || gate.impliedMinSpanMs <= 0L || impliedSpanMs >= gate.impliedMinSpanMs)
+        val impliedVehicleOk = implied != null && implied >= vehicleSpeedMps && !impliedStale && (gate.impliedMinSpanMs <= 0L || impliedSpanMs >= gate.impliedMinSpanMs)
         if (speed == null && impliedVehicleOk) lastVehicleSpeedAtMs = nowMs
         // VE1: walking steps with a walking GPS speed, twice in a row, end the vehicle state at once.
-        if (gate != null && gate.stepsExitPerS > 0f) {
+        if (gate.stepsExitPerS > 0f) {
             val goodGps = speedProvider == "gps" && speedAccM != null && speedAccM > 0f && speedAccM <= gate.maxAccM
             // One fast reading that is not confirmed yet already breaks the run of walking readings.
             val vehicleEvidence = (speed != null && speed >= vThr) || (goodGps && rawFresh != null && rawFresh >= vThr) ||
@@ -461,10 +459,7 @@ class MovementStateMachine(
                 candidate = null
                 candidateSinceMs = 0L
                 offVehicleSinceMs = 0L
-                // The ride is over: neither its hold nor its hits may bring the state back at the next fix without a speed.
-                lastVehicleSpeedAtMs = 0L
-                vehicleHits = 0
-                fastHits = 0
+                forgetRide()
                 slowHits = 0
                 noteVehicleWalk(nowMs)
                 note("walking(steps)", null)
@@ -473,7 +468,7 @@ class MovementStateMachine(
         } else forgetWalk()
         // B2-3: the hold is for GPS loss, not for evidence that contradicts it. Walking-level speed between good fixes for
         // holdOverrideMs ends the hold at once.
-        if (gate != null && gate.holdOverrideMs > 0L) {
+        if (gate.holdOverrideMs > 0L) {
             if (implied != null && implied < vehicleSpeedMps) {
                 val continuing = walkEvidenceSinceMs > 0L && nowMs - walkEvidenceAtMs <= 3 * gate.holdOverrideMs
                 if (!continuing) walkEvidenceSinceMs = nowMs
@@ -492,7 +487,7 @@ class MovementStateMachine(
         // more is a real move (a stay drifts inside its accuracy circles). Fast enough = a vehicle probation with the app's own GPS fix; at walking
         // pace while stopped (including a first fix whose doppler reads 0) = a walking probation. The probation fix upgrades at once if it agrees.
         var walkConfirmed = false
-        if (gate != null && gate.dispMinDtMs > 0L) {
+        if (gate.dispMinDtMs > 0L) {
             val dispOk = displacementM != null && displacementAccSumM != null && displacementDtMs >= gate.dispMinDtMs &&
                 displacementM >= gate.dispFactor * displacementAccSumM && displacementAccSumM <= 2f * gate.dispMaxAccM
             val avg = if (dispOk) displacementM!! / (displacementDtMs / 1000f) else 0f
@@ -521,13 +516,14 @@ class MovementStateMachine(
                 val zeroDisp = dispOk && avg >= gate.zeroDispMinMps && avg < gate.zeroDispMaxMps && (fresh == null || fresh < walkingSpeedMps) &&
                     speedAccM != null && speedAccM > 0f && speedAccM <= gate.probationMaxAccM
                 if (speedBand || zeroDisp) {
-                    if (probation) { walkConfirmed = true; probationNote = "walk_agreed" }
+                    // A3: only a good GPS fix confirms a walk, and never when the step counter saw no step in the whole cycle (a car that pulls out).
+                    if (probation) { if (goodGps && cycleSteps != 0L) { walkConfirmed = true; probationNote = "walk_agreed" } else probationNote = "walk_refused" }
                     else if (!probationWanted) { probationWanted = true; probationNote = "walk" }
                 }
             }
         }
         // OF-A3: a walker's GPS speed often reads 0.0 for one fix; the steps and the distance covered say more than that reading.
-        val stepsWalk = gate != null && gate.walkStepsPerS > 0f && stepsPerS != null && stepsPerS >= gate.walkStepsPerS &&
+        val stepsWalk = gate.walkStepsPerS > 0f && stepsPerS != null && stepsPerS >= gate.walkStepsPerS &&
             displacementM != null && displacementAccSumM != null && displacementM > displacementAccSumM
         val cand0 = when {
             vehicleHeld -> MovementState.VEHICLE
@@ -551,7 +547,7 @@ class MovementStateMachine(
             // then the accelerometer.
             stepsDelta != null && stepsDelta > 0 -> MovementState.WALKING
             // MV9: the accelerometer alone (a significant-motion trigger, a hand, a bump) is no evidence of a walk when the gate asks for evidence: steps or a GPS speed.
-            moving && !(gate != null && gate.walkNeedsEvidence) -> MovementState.WALKING
+            moving && !(gate.walkNeedsEvidence) -> MovementState.WALKING
             else -> MovementState.STOPPED
         }
         val cand = if (walkConfirmed && cand0 == MovementState.STOPPED) MovementState.WALKING else cand0 // F6: the walking probation agreed
@@ -559,7 +555,7 @@ class MovementStateMachine(
         if (cand == state) {
             // MV2: a speedless fix inside the vehicle hold FREEZES a pending downgrade: it is "no information", it neither counts
             // nor resets the candidate (the old rule reset it, so alternating GPS and fused fixes never downgraded).
-            if (vehicleHeld && gate != null && gate.freezePending && candidate != null) return state
+            if (vehicleHeld && gate.freezePending && candidate != null) return state
             candidate = null
             candidateSinceMs = 0L
             offVehicleSinceMs = 0L
@@ -587,15 +583,15 @@ class MovementStateMachine(
             return state
         }
         // Asymmetric confirmation time: fast up, slow down.
-        val fastDown = gate != null && gate.fastDowngradeMs > 0L && slowHits >= gate.slowFixes
+        val fastDown = gate.fastDowngradeMs > 0L && slowHits >= gate.slowFixes
         // F5: ONE slow good reading with a low speed between good fixes over a minute is enough (the 2026-12-17 walk after a ride: 2 readings and 120 s came 1 min 40 s late).
-        val oneSlowDown = gate != null && gate.oneSlowDowngradeMs > 0L && slowHits >= 1 && impliedSpeedMps != null && impliedPairs >= 1 &&
+        val oneSlowDown = gate.oneSlowDowngradeMs > 0L && slowHits >= 1 && impliedSpeedMps != null && impliedPairs >= 1 &&
             impliedSpanMs >= gate.slowImpliedSpanMs && impliedSpeedMps < gate.slowImpliedMps
         // F5: the hold was just ended by the satellites: the fast delay applies (nothing proves the ride goes on).
         var down = downgradeAfterMs // the shortest delay that applies wins
-        if (fastDown) down = minOf(down, gate!!.fastDowngradeMs)
-        if (oneSlowDown) down = minOf(down, gate!!.oneSlowDowngradeMs)
-        if (satEnded && gate != null && gate.fastDowngradeMs > 0L) down = minOf(down, gate.fastDowngradeMs)
+        if (fastDown) down = minOf(down, gate.fastDowngradeMs)
+        if (oneSlowDown) down = minOf(down, gate.oneSlowDowngradeMs)
+        if (satEnded && gate.fastDowngradeMs > 0L) down = minOf(down, gate.fastDowngradeMs)
         val required = if (cand.ordinal > state.ordinal) upgradeConfirmMs else down
         val due = nowMs - candidateSinceMs >= required
         // VE2: the normal delay also runs from the end of the vehicle evidence; the fast delays above only from the candidate itself.
@@ -607,7 +603,7 @@ class MovementStateMachine(
             candidate = null
             candidateSinceMs = 0L
             offVehicleSinceMs = 0L
-            if (wasVehicle) noteVehicleWalk(nowMs)
+            if (wasVehicle) { noteVehicleWalk(nowMs); forgetRide() }
             if (state == MovementState.VEHICLE) forgetWalk()
         }
         return state

@@ -2,6 +2,28 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## 0.1.0-beta51 (vs 0.1.0-beta50), pre-release
+
+### Fixes
+- Drives are no longer lost while the phone is awake. When another precise position came before the GPS, HopMap stopped waiting for the GPS, then refused that other position: on one drive nothing was recorded for 15 minutes. It now goes on waiting for the GPS as long as planned. This also helps at the start of a drive.
+- After a movement is noticed, the next check comes sooner, as intended. In a vehicle it used to come up to a minute late instead.
+- When Android puts the recording to sleep, the backup alarm really takes over a check that is late. Until now it often skipped it.
+- With the recording service off, the alarm now follows the same rules as the service: it knows when the phone lies still, counts the steps, sees a drive without GPS and finds the parking place. While you drive, it can check more often than once a minute.
+- A parked phone no longer goes back to "in a vehicle" because of two positions without a speed.
+- The start of a drive is no longer taken for a walk when the step counter saw no step, or when the position does not come from the GPS.
+- No GPS signal: positions refused just after the last GPS position now count too, so the app says "no GPS" and slows down as it should.
+- Days: after you correct a drive to a bike ride, the stay that follows is no longer called a parking in the shared trace. The days on this phone are labelled again; days already sent keep their labels until you tap "Re-analyse and share".
+
+### Improvements
+- When the GPS stays silent but other precise positions show a drive, the GPS stays on and HopMap checks every 30 seconds instead of every 3 minutes. Those positions are not recorded, shown or sent.
+- The recording service, the backup alarm and the refresh of the map never measure at the same time. If a check is already running, the map shows the position of that check.
+
+### Good to know
+- Battery: while the phone moves, or up to 10 minutes after a GPS position, a check can keep the GPS on for some seconds more (usually 5 at most, 12 with a good signal, 30 for a retry after a movement). No change for a phone that has been still for longer.
+- Battery: more GPS use while driving or walking with the service off, and a few more checks in a vehicle. Fewer checks caused by the motion sensor while you already walk or drive. A phone that lies still: no change expected.
+- Five new values in Settings, Advanced.
+- Not tried on a phone before this release: checked with automatic tests and recorded days only.
+
 ## 0.1.0-beta50 (vs 0.1.0-beta49), pre-release
 
 ### Fixes

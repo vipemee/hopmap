@@ -16,7 +16,7 @@ object DayPhases {
         for (t in d.trips) if (!t.gapOnly) items += Item(t.start, t.end, t)
         items.sortBy { it.start }
         val out = ArrayList<PhaseRec>()
-        var prevTrip: io.github.vipemee.hopmap.days.Trip? = null
+        val parking = ParkedStay(parkingTripStarts)
         for ((i, it) in items.withIndex()) {
             val live = !d.final && i == items.lastIndex
             val t = it.trip
@@ -24,10 +24,9 @@ object DayPhases {
                 val user = t.modeUser?.let { m -> Phases.fromMode(m) }
                 val conf = t.confidence?.let { c -> (if (c <= 1.0) c * 100 else c).toInt().coerceIn(0, 100) }
                 out += PhaseRec(it.start, it.start, it.end, Phases.fromMode(t.modeGuess), conf, !live || user != null, user, t.distanceM, t.movingS * 1000, 0)
-                prevTrip = t
+                parking.trip(t.start, user ?: Phases.fromMode(t.modeGuess), false)
             } else {
-                val parked = prevTrip != null && Phases.fromMode(prevTrip.modeUser ?: prevTrip.modeGuess) == "vehicle" && prevTrip.start in parkingTripStarts
-                out += PhaseRec(it.start, it.start, it.end, if (parked) "parking" else "rest", null, !live, null, null, null, 0)
+                out += PhaseRec(it.start, it.start, it.end, if (parking.stay()) "parking" else "rest", null, !live, null, null, null, 0)
             }
         }
         return out

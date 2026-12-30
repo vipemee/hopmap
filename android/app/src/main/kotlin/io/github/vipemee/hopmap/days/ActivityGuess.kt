@@ -118,9 +118,11 @@ object ActivityGuess {
      * between them, is the slow end of that ride: people do not run straight out of a moving car. The owner's correction of the
      * neighbour counts; a trip the owner corrected is left alone (its guess is only a guess behind the correction).
      *
-     * R4: a "bike" of any confidence that the phone itself saw as a vehicle for half of the time or more is the same case: a car in
-     * town has the speeds of a bike. Zero steps are no objection (a bike has none either); real steps are. A bike ride with a stay
-     * before and after it, or next to a walk, stays a bike.
+     * R4, the owner's rule (2026-12-30): a bike ride within [tolMs] (5 minutes) before or after a car trip does not stay a bike, it becomes a
+     * "vehicle": a car in town has the speeds of a bike. The state of the phone cannot tell the two apart (a bike is seen as a vehicle too),
+     * so a real bike ride right next to a car trip changes as well; this is wanted, and the owner's correction of the trip wins. Zero steps
+     * are no objection (a bike has none either). It stays a bike with real steps, when the phone saw a vehicle for less than half of the
+     * time, with a stay between the two, or next to a walk.
      */
     fun nextToVehicle(trips: List<Trip>, stays: List<Stay>, tolMs: Long, stepsNonePerS: Double = GuessParams().stepsNonePerS): List<Trip> {
         val s = trips.sortedBy { it.start }

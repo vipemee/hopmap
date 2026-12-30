@@ -104,6 +104,21 @@ class OfDaysTest {
         assertEquals("the owner's word", listOf("bike", "bike"), listOf(corrected.mode, corrected.modeGuess))
     }
 
+    /** The owner's decision of 2026-12-30 (audit D1): this is the rule, not a fault. */
+    @Test fun `D1 a bike ride within 5 minutes of a car trip is a vehicle, before or after it, unless the owner says bike`() {
+        val min = 60_000L
+        fun bike(start: Long, user: String? = null) =
+            Trip(2, start, start + 10 * min, "bike", 0.8, user, 2500, 600, 15.0, 8.0, 15.0, 22.0, listOf(15 to 600L), 0L, emptyList(), stepRate = 0.0, vehicleShare = 1.0)
+        val car = trip(1, 60 * min, 80 * min, "vehicle", p50 = 40.0)
+        fun mode(t: Trip) = ActivityGuess.nextToVehicle(listOf(car, t), emptyList(), 5 * min).first { it.id == 2L }.mode
+        assertEquals("5 minutes after", "vehicle", mode(bike(85 * min)))
+        assertEquals("6 minutes after", "bike", mode(bike(86 * min)))
+        assertEquals("5 minutes before", "vehicle", mode(bike(45 * min)))
+        assertEquals("6 minutes before", "bike", mode(bike(44 * min)))
+        assertEquals("the owner corrected it", "bike", mode(bike(85 * min, user = "bike")))
+        assertEquals(5 * min, DayParams().stayMinS * 1000)
+    }
+
     @Test fun `R4 a stored bike of the older rules is guessed again`() {
         val g = GuessParams()
         val ride = Trip(1, 0, 1_000_000, "vehicle", 0.9, null, 9000, 900, 40.0, 5.0, 40.0, 60.0, listOf(40 to 900L), null, emptyList(), vehicleShare = 1.0, guessFp = 2)

@@ -743,9 +743,6 @@ object SecureStore {
     private const val KEY_WALKING_SPEED_MPS = "walking_speed_mps"
     private const val KEY_MAP_POLL_MS = "map_poll_ms"
     private const val KEY_TRACE_MIN_WIDTH_M = "trace_min_width_m"
-    private const val KEY_LAST_MOVING = "last_moving"
-    private const val KEY_LAST_SPEED_MPS = "last_speed_mps"
-    private const val KEY_LAST_SPEED_AT_MS = "last_speed_at_ms"
     private const val KEY_MOVEMENT_CLASS = "movement_class"
     private const val KEY_MOVEMENT_CANDIDATE = "movement_candidate"
     private const val KEY_MOVEMENT_CANDIDATE_SINCE = "movement_candidate_since"
@@ -1471,28 +1468,6 @@ object SecureStore {
     fun saveTraceMinWidthM(context: Context, v: Float) = putFloatPref(context, KEY_TRACE_MIN_WIDTH_M, v)
     fun loadTraceMinWidthM(context: Context): Float = getFloatPref(context, KEY_TRACE_MIN_WIDTH_M, 150f)
 
-    /** Last known movement state (persisted so the daemon uses the same interval as the app). */
-    fun saveMovementState(context: Context, moving: Boolean, speedMps: Float?) {
-        try {
-            val e = prefs(context).edit()
-            e.putBoolean(KEY_LAST_MOVING, moving)
-            if (speedMps != null) {
-                e.putFloat(KEY_LAST_SPEED_MPS, speedMps)
-                e.putLong(KEY_LAST_SPEED_AT_MS, System.currentTimeMillis())
-            } else {
-                e.remove(KEY_LAST_SPEED_MPS)
-            }
-            e.apply()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to store movement state", e)
-        }
-    }
-
-    fun loadLastMoving(context: Context): Boolean = getBoolPref(context, KEY_LAST_MOVING, true)
-
-    /** Timestamp (ms) of the last persisted GPS speed, 0 when never recorded. */
-    fun loadLastSpeedAtMs(context: Context): Long = getLongPref(context, KEY_LAST_SPEED_AT_MS, 0L)
-
     // --- Movement state machine (shared by the foreground loop and the daemon) ---
 
     /** [fixes]: the usable fixes of this cycle, in time order (R2: a phone that is somewhere else was not still). */
@@ -1639,7 +1614,7 @@ object SecureStore {
     fun loadMovementAux(context: Context): LongArray = longArrayOf(
         getLongPref(context, "vehicle_hits", 0L), getLongPref(context, "vehicle_last_hit_at", 0L),
         getLongPref(context, "walk_evidence_since", 0L), getLongPref(context, "walk_evidence_at", 0L),
-        getLongPref(context, "slow_hits", 0L), getLongPref(context, "slow_last_at", 0L), getLongPref(context, "last_eval_at", 0L),
+        getLongPref(context, "slow_hits", 0L), getLongPref(context, "slow_last_at", 0L),
         getLongPref(context, "fast_hits", 0L), getLongPref(context, "low_sat_since", 0L),
         getLongPref(context, "off_vehicle_since", 0L), getLongPref(context, "walk_since", 0L), getLongPref(context, "walk_last", 0L),
         getLongPref(context, "step_hits", 0L), getLongPref(context, "step_hit_steps", 0L), getLongPref(context, "step_hit_at", 0L),
@@ -1656,17 +1631,17 @@ object SecureStore {
         ).also { m ->
             loadMovementAux(context).let { a ->
                 m.vehicleHits = a[0].toInt(); m.lastHitAtMs = a[1]; m.walkEvidenceSinceMs = a[2]; m.walkEvidenceAtMs = a[3]
-                m.slowHits = a[4].toInt(); m.lastSlowAtMs = a[5]; m.lastEvalAtMs = a[6]; m.fastHits = a[7].toInt(); m.lowSatSinceMs = a[8]
-                m.offVehicleSinceMs = a[9]; m.walkSinceMs = a[10]; m.walkLastMs = a[11]
-                m.stepHits = a[12].toInt(); m.stepHitSteps = a[13]; m.lastStepHitAtMs = a[14]
-                m.partialSteps = a[15]; m.partialDtMs = a[16]; m.partialAtMs = a[17]
-                m.lastGpsHitAtMs = a[18]
+                m.slowHits = a[4].toInt(); m.lastSlowAtMs = a[5]; m.fastHits = a[6].toInt(); m.lowSatSinceMs = a[7]
+                m.offVehicleSinceMs = a[8]; m.walkSinceMs = a[9]; m.walkLastMs = a[10]
+                m.stepHits = a[11].toInt(); m.stepHitSteps = a[12]; m.lastStepHitAtMs = a[13]
+                m.partialSteps = a[14]; m.partialDtMs = a[15]; m.partialAtMs = a[16]
+                m.lastGpsHitAtMs = a[17]
             }
         }
     fun saveMovementAux(context: Context, m: io.github.vipemee.hopmap.location.MovementStateMachine) {
         try {
             prefs(context).edit().putLong("vehicle_hits", m.vehicleHits.toLong()).putLong("vehicle_last_hit_at", m.lastHitAtMs)
-                .putLong("walk_evidence_since", m.walkEvidenceSinceMs).putLong("walk_evidence_at", m.walkEvidenceAtMs).putLong("slow_hits", m.slowHits.toLong()).putLong("slow_last_at", m.lastSlowAtMs).putLong("last_eval_at", m.lastEvalAtMs).putLong("fast_hits", m.fastHits.toLong()).putLong("low_sat_since", m.lowSatSinceMs)
+                .putLong("walk_evidence_since", m.walkEvidenceSinceMs).putLong("walk_evidence_at", m.walkEvidenceAtMs).putLong("slow_hits", m.slowHits.toLong()).putLong("slow_last_at", m.lastSlowAtMs).putLong("fast_hits", m.fastHits.toLong()).putLong("low_sat_since", m.lowSatSinceMs)
                 .putLong("off_vehicle_since", m.offVehicleSinceMs).putLong("walk_since", m.walkSinceMs).putLong("walk_last", m.walkLastMs)
                 .putLong("step_hits", m.stepHits.toLong()).putLong("step_hit_steps", m.stepHitSteps).putLong("step_hit_at", m.lastStepHitAtMs)
                 .putLong("step_partial", m.partialSteps).putLong("step_partial_dt", m.partialDtMs).putLong("step_partial_at", m.partialAtMs)
@@ -1681,6 +1656,10 @@ object SecureStore {
         putStringPrefValue(context, "vehicle_walks", io.github.vipemee.hopmap.days.VehicleWalks.encode(io.github.vipemee.hopmap.days.VehicleWalks.add(loadVehicleWalks(context), w, retentionDays)))
         io.github.vipemee.hopmap.util.LogFile.log("VehicleWalk", "the walk began ${(w.endMs - w.fromMs) / 1000} s before the vehicle state ended")
     }
+
+    /** OC2: since when the alarm's looks at the accelerometer were all still (0 = not). */
+    fun loadSampledStillSince(context: Context): Long = getLongPref(context, "sampled_still_since", 0L)
+    fun saveSampledStillSince(context: Context, v: Long) = putLongPref(context, "sampled_still_since", v)
 
     /** F6/F7: what the last cycle leaves for the next planning: the coarse-retry state (see NextCycle) and a displacement seen while stopped. */
     fun loadCoarseRetry(context: Context): Int = getLongPref(context, "coarse_retry", 0L).toInt()
@@ -1833,13 +1812,6 @@ object SecureStore {
             (prefs(context).getString(KEY_LOGIN_EXTRA_HOSTS, "") ?: "")
                 .split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
         } catch (e: Exception) { emptyList() }
-
-    /** Last GPS speed (m/s), null when unknown. */
-    fun loadLastSpeedMps(context: Context): Float? =
-        try {
-            val p = prefs(context)
-            if (!p.contains(KEY_LAST_SPEED_MPS)) null else p.getFloat(KEY_LAST_SPEED_MPS, -1f).takeIf { it >= 0f }
-        } catch (e: Exception) { null }
 
     // --- The user's choices about each group -----------------------------------------------------
 

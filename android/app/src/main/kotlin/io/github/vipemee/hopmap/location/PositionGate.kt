@@ -57,6 +57,9 @@ object PositionGate {
     /** The last fix the acceptance rule accepted, or null. */
     fun lastAccepted(context: Context): PositionAcceptance.Fix? = stateFromJson(SecureStore.loadAcceptanceState(context)).last
 
+    /** GW1: when the last GPS fix was seen, accepted or not (0 = never). */
+    fun lastGpsMs(context: Context): Long = stateFromJson(SecureStore.loadAcceptanceState(context)).lastGpsMs
+
     /** The RAW copy of a rejected point: same content plus the reason. */
     fun markRaw(geojson: String, verdict: PositionAcceptance.Verdict): String {
         if (verdict.accepted) return geojson
