@@ -49,6 +49,29 @@ class CycleLockTest {
         assertEquals(false, lock.alone(50L) { waited -> waited })
     }
 
+    @Test fun `a caller stopped at the very moment it gets the lock does not keep it`() = runBlocking {
+        repeat(300) {
+            val entered = CompletableDeferred<Unit>()
+            val go = CompletableDeferred<Unit>()
+            val holder = launch(Dispatchers.Default) { lock.alone(0L) { entered.complete(Unit); go.await() } }
+            entered.await()
+            val waiter = launch(Dispatchers.Default) { lock.alone(5_000L) { } }
+            delay(1L)
+            go.complete(Unit); waiter.cancelAndJoin(); holder.join()
+            assertEquals("free again", lock.alone(0L) { "free again" })
+        }
+    }
+
+    @Test fun `a cycle that fails tells the map nothing new, whatever the one before gave`() = runBlocking {
+        lock.alone(0L) { lock.noteStored(true) }
+        val entered = CompletableDeferred<Unit>()
+        val cycle = launch(Dispatchers.IO) { lock.alone(0L) { entered.complete(Unit); delay(300L) } }
+        entered.await()
+        val joined = lock.aloneOrJoin(5_000L) { "own" }
+        assertNull(joined.value); assertFalse(joined.fresh)
+        cycle.join()
+    }
+
     @Test fun `the map takes the position of the running cycle without waiting for its end`() = runBlocking {
         val measured = CompletableDeferred<Unit>()
         val entered = CompletableDeferred<Unit>()

@@ -1053,7 +1053,7 @@ class MapActivity : AppCompatActivity() {
         val loc = LocationProvider.getFreshLocation(this) { RecordingCycle.storeProvisional(this, it) }
         FixAge.noteCheck(this, loc)
         val geojson = LocationProvider.stampGeoJson(LocationProvider.buildGeoJson(loc), null, movement = SecureStore.loadMovementClass(this))
-        return RecordingCycle.store(this, geojson, vehicle = false, jumpMoving = true, keepGapReason = true, thin = false)
+        return RecordingCycle.store(this, geojson, vehicle = false, jumpMoving = true, keepGapReason = true, thin = false).also { RecordingCycle.lock.noteStored(it.accepted) }
     }
 
     private suspend fun syncOnce(): JSONArray {

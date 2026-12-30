@@ -22,9 +22,15 @@ class CycleLock {
         val waited = !mutex.tryLock()
         if (waited) {
             var mine = false // kept apart: a lock taken just when the time is up must not be lost
-            withTimeoutOrNull(waitMs) { mutex.lock(); mine = true }
+            try {
+                withTimeoutOrNull(waitMs) { mutex.lock(); mine = true }
+            } catch (e: Throwable) { // stopped at the very moment it got the lock
+                if (mine) mutex.unlock()
+                throw e
+            }
             if (!mine) return null
         }
+        accepted = false
         return try { block(waited) } finally { stored = false; mutex.unlock() }
     }
 
@@ -38,7 +44,7 @@ class CycleLock {
 
     /** For the map: runs [block] alone when no cycle runs, else waits at most [waitMs] for the position of the running one. */
     suspend fun <T : Any> aloneOrJoin(waitMs: Long, block: suspend () -> T): Joined<T> {
-        if (mutex.tryLock()) return try { Joined(block(), true) } finally { stored = false; mutex.unlock() }
+        if (mutex.tryLock()) return try { accepted = false; Joined(block(), true) } finally { stored = false; mutex.unlock() }
         val known = withTimeoutOrNull(waitMs) { while (mutex.isLocked && !stored) delay(100L); true }
         return Joined(null, known == true && accepted)
     }
