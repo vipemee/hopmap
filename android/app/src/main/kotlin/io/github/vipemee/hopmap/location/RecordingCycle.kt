@@ -170,7 +170,6 @@ object RecordingCycle {
             val fix = loc.seen(old)
             stillFixes += StillSince.fixOf(context, loc) // R2: read now, while the age of the fix is known
             val steps = StepCounter.sample(context)
-            SecureStore.saveMovementState(context, caller.moving(), if (old) null else fix.speedMps) // R3: an old speed says nothing about now
             judgeMovement(fix, steps)
             storeStream()
             noteChange()

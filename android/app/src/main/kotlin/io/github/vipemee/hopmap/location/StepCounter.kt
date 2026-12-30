@@ -33,7 +33,7 @@ object StepCounter {
     fun setEnabled(context: Context, on: Boolean) {
         enabledCache = on
         SecureStore.saveStepsEnabled(context, on)
-        if (!on) StepSensor.stop() // the next read forgets the baseline (see [sampleDelta])
+        if (!on) StepSensor.stop() // the next read forgets the baseline (see [sample])
     }
 
     /** True when the counter may be read: the owner's switch is on and Android allows it. */
@@ -53,13 +53,6 @@ object StepCounter {
 
     @Volatile private var lastDiagLogMs = 0L
 
-    /**
-     * F1: the step delta since the last read (null = unknown), and the day total is fed from the same read. With the batched listener of
-     * [StepSensor] running (the recording service) the newest counter value comes from a flush; without it (app closed: the alarm daemon,
-     * the Map alone) the old one-shot read is the fallback.
-     */
-    fun sampleDelta(context: Context, waitMs: Long = 2_000L): Long? = sample(context, waitMs).delta
-
     /** VE1: a delta and the real time it covers (ms, 0 = unknown): another reader (the Map's refresh) may have read the counter since the last cycle. */
     class Sample(
         val delta: Long?, val dtMs: Long,
@@ -67,7 +60,11 @@ object StepCounter {
         val ageMs: Long? = null,
     )
 
-    /** See [sampleDelta]. */
+    /**
+     * F1: the step delta since the last read (null = unknown), and the day total is fed from the same read. With the batched listener of
+     * [StepSensor] running (the recording service) the newest counter value comes from a flush; without it (app closed: the alarm daemon,
+     * the Map alone) the old one-shot read is the fallback.
+     */
     fun sample(context: Context, waitMs: Long = 2_000L): Sample {
         val none = Sample(null, 0L)
         if (!allowed(context)) {

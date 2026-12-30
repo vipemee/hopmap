@@ -6,6 +6,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Settings that let one good reading, and the accelerometer alone, count: these tests are about the speed between fixes, not about the gates. */
+private val open = VehicleGate(confirmFixes = 1, impliedMinSpanMs = 0L, walkNeedsEvidence = false)
+
 /** F11: synthetic sequences only (arbitrary coordinates, no real data). */
 class ImpliedSpeedTest {
 
@@ -35,6 +38,7 @@ class ImpliedSpeedTest {
                 vehicleSpeedMps = 3.0f, walkingSpeedMps = 0.5f, speedMaxAgeMs = 300_000L,
                 upgradeConfirmMs = 60_000L, downgradeAfterMs = downgradeMs, vehicleHoldMs = vehicleHoldMs,
                 impliedSpeedMps = e.speedMps, impliedPairs = e.pairs, gapSpeedMps = e.gapSpeedMps, impliedMinPairs = p.minPairs,
+                speedAccM = acc, speedProvider = "gps", gate = open,
             )
             if (m.state != before) changes.add("${before.label}->${m.state.label}")
             return m.state
@@ -97,7 +101,7 @@ class ImpliedSpeedTest {
         val m = MovementStateMachine(state = MovementState.STOPPED)
         var s = MovementState.STOPPED
         for (i in 0..24) {
-            s = m.evaluate(true, null, Long.MAX_VALUE, i * 5_000L, 3f, 0.5f, 300_000L, 60_000L, 300_000L)
+            s = m.evaluate(true, null, Long.MAX_VALUE, i * 5_000L, 3f, 0.5f, 300_000L, 60_000L, 300_000L, gate = open)
         }
         assertEquals(MovementState.WALKING, s)
     }

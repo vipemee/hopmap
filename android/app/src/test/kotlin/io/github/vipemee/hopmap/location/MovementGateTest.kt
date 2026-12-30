@@ -14,7 +14,7 @@ class MovementGateTest {
 
     private fun eval(
         m: MovementStateMachine, now: Long, speed: Float?, acc: Float? = 8f, provider: String? = "gps",
-        implied: Float? = null, pairs: Int = 0, span: Long = 0L, gate: VehicleGate? = this.gate, moving: Boolean = true,
+        implied: Float? = null, pairs: Int = 0, span: Long = 0L, gate: VehicleGate = this.gate, moving: Boolean = true,
     ): MovementState = m.evaluate(
         moving = moving, speedMps = speed, speedAgeMs = 0L, nowMs = now, vehicleSpeedMps = 4f, walkingSpeedMps = 0.5f,
         speedMaxAgeMs = 300_000L, upgradeConfirmMs = 60_000L, downgradeAfterMs = 300_000L, vehicleHoldMs = 900_000L,
@@ -29,13 +29,6 @@ class MovementGateTest {
         // the cycles after it have no speed: nothing is held, the phone stays walking
         for (i in 1..10) assertEquals(MovementState.WALKING, eval(m, i * 30_000L, null, acc = 100f, provider = "gps", gate = oldWalk))
         assertTrue(m.lastDecision!!.describe().contains("cand=walking"))
-    }
-
-    @Test
-    fun `the old rule (no gate) still takes the same fused reading as vehicle evidence`() {
-        val m = MovementStateMachine(state = MovementState.WALKING)
-        eval(m, 1_000, 5f, acc = 49f, provider = "fused", gate = null)
-        assertEquals(1_000L, m.lastVehicleSpeedAtMs)
     }
 
     @Test

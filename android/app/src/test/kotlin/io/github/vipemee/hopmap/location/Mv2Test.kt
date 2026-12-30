@@ -50,21 +50,6 @@ class Mv2Test {
     }
 
     @Test
-    fun `the same morning shape with the old rule needed the whole hold`() {
-        val end = at(8, 31)
-        val m = rideUntil(end)
-        // the old rule: no gate (a speedless fix resets the timer and keeps the hold); the hold ends 15 minutes after the last fast speed
-        val cycles = (1..30).map { k -> Triple(end + k * min, if (k % 2 == 1) 0.1f else null, if (k % 2 == 1) "gps" else "fused") }
-        var first: Long? = null
-        for ((t, s, p) in cycles) {
-            val st = m.evaluate(moving = true, speedMps = s, speedAgeMs = 0, nowMs = t, vehicleSpeedMps = 4f, walkingSpeedMps = 0.5f, speedMaxAgeMs = 300_000L,
-                upgradeConfirmMs = 60_000L, downgradeAfterMs = 300_000L, vehicleHoldMs = 900_000L, speedAccM = if (p == "gps") 8f else 60f, speedProvider = p, gate = null)
-            if (st != MovementState.VEHICLE) { first = t; break }
-        }
-        assertTrue("the old rule held the vehicle for at least 15 minutes (${first?.let { (it - end) / min }})", first == null || first - end >= 15 * min)
-    }
-
-    @Test
     fun `evening shape, readings two minutes apart with a speedless fix between, stopped at the second slow reading`() {
         val end = at(18, 47)
         val m = rideUntil(end)
