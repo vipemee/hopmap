@@ -1645,3 +1645,10 @@ State on 2026-12-26 (released as 0.1.0-beta38): the code of every item is writte
 Released in 0.1.0-beta49, with pond-kit 0.5.0, up from 0.2.1.
 - [ ] The shared screen of pond-kit: account (sign in/out) first, then groups; the sharing switch and "show on the map" stay in each group's card; texts name the screen "Account and groups" (0.1.0-beta49; owner device test ag1)
 - [x] Tag pond-kit v0.5.0 before the release (after merging)
+
+## TG. Group folders out of the top of the files (owner, 2026-12-30)
+Branch `tidy-group-folders`, with pond-kit 0.7.0 (on top of 0.6.0). Not published; the version number is chosen at the release.
+- [x] A member's group folder is moved into the app's folder, groups already joined included; found again when it was moved
+- [x] Leaving a group gives the share back; the files of the group are never deleted by it
+- [ ] Tag pond-kit v0.7.0 before the release (after merging)
+- [ ] Owner device test

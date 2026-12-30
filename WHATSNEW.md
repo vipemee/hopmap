@@ -2,6 +2,12 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## Next beta (not published)
+- Groups: on the Murena account of someone who was invited, the folder of the group is now in `HopMap/`, no longer at the top of their files under a name like `1c90173f…`. Folders already there are moved at the next sync. If it is moved by hand, the app finds it again.
+- Leaving a group takes its folder out of your files at once.
+- Two phones on the same Murena account: update both. One left on an earlier version no longer finds the folder and forgets the group.
+- Tested against a server in memory only, never on a real Murena account.
+
 ## 0.1.0-beta50 (vs 0.1.0-beta49), pre-release
 
 ### Fixes
