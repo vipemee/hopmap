@@ -135,6 +135,8 @@ class PositionAcceptanceTest {
         moving = true, speedMps = speed, speedAgeMs = if (speed != null) 0L else Long.MAX_VALUE,
         nowMs = nowS * 1000, vehicleSpeedMps = 8f, walkingSpeedMps = 0.8f, speedMaxAgeMs = 300_000L,
         upgradeConfirmMs = 60_000L, downgradeAfterMs = 300_000L, stepsDelta = null, vehicleHoldMs = holdMs,
+        // settings that let one good reading, and the accelerometer alone, count, with one hold for every ride: this test is about the hold
+        speedAccM = 5f, speedProvider = "gps", gate = VehicleGate(confirmFixes = 1, holdShortMs = 0L, walkNeedsEvidence = false),
     )
 
     @Test
