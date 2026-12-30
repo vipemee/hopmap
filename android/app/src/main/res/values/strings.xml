@@ -610,7 +610,7 @@
     <string name="tour_who_murena">Can Murena read my positions?</string>
     <string name="tour_who_murena_text">No. Everything is encrypted on this phone before it is sent. Murena stores files it cannot read. It can see that files are written, and when.</string>
     <string name="tour_who_group">What do the members of my group see?</string>
-    <string name="tour_who_group_text">Only your latest position, your icon and the username you choose, end-to-end encrypted. Never your trace, your days or your places. When you stop recording, your position is taken away from the group.</string>
+    <string name="tour_who_group_text">Only your latest position, your icon and the username you choose, end-to-end encrypted. Never your trace, your days or your places. When you stop recording, your position is taken away from the group.\n\nOn Murena, they can only reach the folder shared with the group, never the rest of your account.</string>
     <string name="tour_who_computer">What does my computer see?</string>
     <string name="tour_who_computer_text">Nothing until you associate it yourself with its QR code. Then it can read your trace. You can end this at any time.</string>
     <string name="tour_who_authors">What do the authors of HopMap receive?</string>
