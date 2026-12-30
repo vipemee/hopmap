@@ -21,11 +21,11 @@ From the audit `docs/AUDIT-RECORDING.md`: the recording cycle exists three times
 - [x] OC1. (built and run) Safety net: the real service and the real alarm run on a simulated phone with recorded or invented fixes; each check gives one line (state, candidate, verdict). The same tests run before and after the change.
 - [x] OC2. (built, unit tests, scenes and replay) One class, `RecordingCycle`, for the service and the alarm, with the decisions in `CycleRules` (no Android). What differs between callers is an explicit input (`CycleCaller`). The map refresh shares the part that judges and stores a position, not the movement state.
 - [x] OC3. (built, unit tests, not seen on a phone) One lock for a whole cycle, every wait bounded, the map stays quick. A late service that the alarm takes over is no longer refused as a duplicate (audit C2).
-- [ ] OC4. Faults of the audit, one commit each: A1 (check soon after a movement), A2 (parked phone back to "vehicle"), A3 (a walk confirmed by a non-GPS position or without steps), A4 (a non-GPS position just after a GPS one counted as usable), D2 (parking and segments after a correction by the owner).
-- [ ] OC5. Dead code of the audit, section E.
+- [x] OC4. (0.1.0-beta50-dev2; each with a test that failed before; not seen on a phone) Faults of the audit, one commit each: A1 (check soon after a movement), A2 (parked phone back to "vehicle"), A3 (a walk confirmed by a non-GPS position or without steps), A4 (a non-GPS position just after a GPS one counted as usable), D2 (parking and segments after a correction by the owner).
+- [x] OC5. (build and unit tests) Dead code of the audit, section E: `PositionFilter`, the stored last speed and last evaluation that nothing read, and the older movement rules that only tests could reach (with `B2ReplayLocalTest`, which compared the two; `CycleReplayLocalTest` replaces it).
 - [ ] OC6. Owner tests (checklist.md section 0, oc1 and following), after the published beta.
 - [x] D1 of the audit: DECIDED by the owner (2026-12-30). A bike ride within 5 minutes of a car trip becomes "vehicle" (`nextToVehicle`, unchanged, unit test added); the owner's correction of a trip wins.
-- [ ] OC7. Open, not started: the number of settings, one planner for the next delay (retry, quick check, watch), the list of events.
+- [ ] OC7. Open, not started: the number of settings, one planner for the next delay (retry, quick check, watch), the list of events, and what to do with "in a vehicle" when no position at all arrives for a long time (the state is kept, as before; the points say "unknown").
 
 ---
 

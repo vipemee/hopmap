@@ -2,6 +2,24 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## 0.1.0-beta50-dev2 (vs 0.1.0-beta50-dev1), branch one-cycle, not published
+
+### Fixes
+- After a movement is noticed, the next check comes sooner, as intended. In a vehicle it used to come up to a minute late instead.
+- When Android puts the recording to sleep, the backup alarm really takes over a check that is late. Until now it often skipped it.
+- With the recording service off, the alarm now follows the same rules as the service: it knows when the phone lies still, counts the steps, sees a drive without GPS and finds the parking place. While you drive, it can check more often than once a minute.
+- A parked phone no longer goes back to "in a vehicle" because of two positions without a speed.
+- The start of a drive is no longer taken for a walk when the step counter saw no step, or when the position does not come from the GPS.
+- No GPS signal: positions refused just after the last GPS position now count too, so the app says "no GPS" and slows down as it should.
+- Days: after you correct a drive to a bike ride, the stay that follows is no longer called a parking in the shared trace. The days on this phone are labelled again; days already sent keep their labels until you tap "Re-analyse and share".
+
+### Improvements
+- The recording service, the backup alarm and the refresh of the map never measure at the same time. If a check is already running, the map shows the position of that check.
+
+### Good to know
+- Battery: more GPS use while driving or walking with the service off, and a few more checks in a vehicle. Fewer checks caused by the motion sensor while you already walk or drive. A phone that lies still: no change expected.
+- One new value in Settings, Advanced. Not tried on a phone: checked with automatic tests and recorded days only.
+
 ## 0.1.0-beta50-dev1 (vs 0.1.0-beta50), branch gps-wait, not published
 
 ### Fixes

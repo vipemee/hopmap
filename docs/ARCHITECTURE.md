@@ -75,6 +75,12 @@ endpoint roots used for connectivity probing. All HopMap data lives under `HopMa
 - **Waiting for the GPS (GW1, GW2, 0.1.0-beta50-dev1)**: a non-GPS fix that the acceptance rule would refuse does not end the wait
   (`GpsFirst`); the usual limits of the wait apply. Precise non-GPS fixes that follow each other like a drive (`NonGpsRide`) only open the
   continuous GPS and keep the checks close together: they are never a position and never evidence for the movement state.
+- **One recording cycle (OC, 0.1.0-beta50-dev2)**: `RecordingCycle` measures, judges the movement (`CycleRules`, `MovementStateMachine`), judges
+  the position (`PositionGate`), stores and plans. The service loop and the sync alarm both run it; what differs between them is an
+  explicit input (`CycleCaller`: accelerometer source, continuous GPS allowed, number of extra positions). The alarm opens the continuous GPS
+  only while the service runs: without a foreground service Android gives a background app few positions. The map refresh shares the last
+  part only (`store`) and never changes the movement state. `CycleLock` lets one cycle run at a time, with bounded waits and never during an
+  upload; the map joins a running cycle. Uploads are in `CycleUpload`.
 - **Recording restart (R1, 0.1.0-beta50)**: the service is started again after a boot, after an update of the app and from the sync
   alarm, when recording is on and "location all the time" is granted (`ServiceRestart`). If Android refuses, the alarm records alone.
 - **Continuous sharing**: foreground service `foregroundServiceType="location"` + persistent
