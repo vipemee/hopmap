@@ -208,8 +208,14 @@ object RecordingCycle {
             // MV4: after a few checks without a usable fix the phone says "no GPS" instead of guessing: the state machine is not fed.
             noFix = noteFixOutcome(context, CycleRules.usable(fix, verdict), CycleRules.noFixCycles(s, machine.state, still)).inNoFix
             noteNonGpsRide(CycleRules.rideFix(fix, loc.latitude, loc.longitude), fix.gps)
-            if (!noFix) evaluate(fix, steps, CycleRules.stepsSince(prevCycleMs, System.currentTimeMillis()), geo, false, null)
+            val judged = CycleRules.judged(noFix, machine.state, verdict)
+            if (judged) evaluate(fix, steps, CycleRules.stepsSince(prevCycleMs, System.currentTimeMillis()), geo, false, null)
             extraFixes(geo)
+            if (noFix && judged && machine.state != before) { // the phone left: quick checks again, the count of checks without GPS begins anew
+                noFix = false
+                SecureStore.saveNoFix(context, 0, 0L)
+                SecureStore.savePendingGapReason(context, GapReason.NO_GPS_FIX)
+            }
             if (CycleRules.stillStop(machine.state, still, fix, verdict, streamed(), s)) {
                 LogFile.log(caller.tag, "still phone, no good GPS fix: vehicle -> stopped (no movement for the still delay)")
                 machine.forceStopped(System.currentTimeMillis())
@@ -221,7 +227,7 @@ object RecordingCycle {
             SecureStore.saveMovementClass(context, machine.state.label, machine.candidate?.label, machine.candidateSinceMs, stillFixes.filterNotNull())
             SecureStore.saveLastVehicleSpeedAtMs(context, machine.lastVehicleSpeedAtMs)
             // F6/F7: what the next planning needs (a displacement seen while stopped, a coarse-only cycle).
-            NextCycle.note(context, CycleRules.coarse(fix, s), !noFix && machine.displacementSeen && machine.state == MovementState.STOPPED)
+            NextCycle.note(context, CycleRules.coarse(fix, s), judged && machine.displacementSeen && machine.state == MovementState.STOPPED)
             // A2-3: continuous GPS in a vehicle, and (GW2) while other precise positions show a drive and the GPS says nothing.
             if (CycleRules.continuousGps(machine.state, rideWithoutGps, streamAllowed)) {
                 ContinuousGnss.noteCycleFix(if (fix.old) null else fix.speedMps)

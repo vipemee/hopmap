@@ -254,4 +254,19 @@ class CycleSceneTest {
         assertTrue(runBlocking { cycles.answered(ticket, 5_000L) })
         runBlocking { cycles.idle(20_000L) }
     }
+
+    /**
+     * Found by a replay: "no GPS signal" says why nothing is recorded; it must not make a stopped phone blind to its departure. The GPS that
+     * the other positions made the service open answers between the checks, while the checks themselves still get a fused position.
+     */
+    @Test fun `a drive that starts while the phone has no GPS signal is still seen`() {
+        val s = Scene().go(2, 60, 0f).go(4, 60, 0f, gps = false).go(4, 60, 20f, gps = false)
+        val beats = s.beats.mapIndexed { i, b ->
+            if (i < 8) b else Beat(b.t, b.shots, b.moving, b.steps, b.stepAgeMs, (1..9).map { k -> Shot(b.t - k * 5_000L, b.shots[0].lat - k * 100 / 111_195.0, 20.0, 5f, "gps", 20f, cont = true) }.reversed())
+        }
+        val r = CycleRig(CycleRig.By.SERVICE).also { rig = it }
+        val lines = beats.map { r.beat(it) }
+        assertTrue("the no-GPS mode is on before the start\n" + lines.joinToString("\n"), lines[5].contains("stopped") && lines[5].contains(" unknown "))
+        assertTrue("the drive is seen, and the GPS stays on\n" + lines.joinToString("\n"), lines.last().startsWith("vehicle") && lines.last().endsWith("gps=on"))
+    }
 }

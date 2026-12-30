@@ -122,6 +122,14 @@ object CycleRules {
     /** MV4 + MV8: how many checks in a row without a usable fix start the no-GPS mode. */
     fun noFixCycles(s: CycleSettings, state: MovementState, still: Boolean): Int = StillStop.noFixCycles(s.noFixCycles, state, still, s.still)
 
+    /**
+     * MV4 + A4: without a GPS signal the state machine is not fed, because it would guess from the accelerometer alone. Except for a stopped
+     * phone whose precise non-GPS position is refused only because the GPS spoke a short time ago: its steps and distances still show that
+     * it leaves, and nothing else would before the GPS is back.
+     */
+    fun judged(noFix: Boolean, state: MovementState, verdict: PositionAcceptance.Verdict?): Boolean =
+        !noFix || (state == MovementState.STOPPED && verdict == PositionAcceptance.Verdict.REJECT_NON_GPS_AFTER_GPS)
+
     /** MV8: a still phone without a good GPS fix, neither [fix] nor [streamed], is not in a vehicle any more. */
     fun stillStop(state: MovementState, still: Boolean, fix: SeenFix, verdict: PositionAcceptance.Verdict?, streamed: SeenFix?, s: CycleSettings): Boolean {
         val good = (NoGpsFix.usable(verdict) && StillStop.goodGps(fix.provider, fix.accuracyM, s.gate.maxAccM)) ||
