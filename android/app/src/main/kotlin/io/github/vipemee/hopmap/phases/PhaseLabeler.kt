@@ -32,7 +32,7 @@ object Phases {
     const val PHASES_VERSION = 1
 
     /** Version of the labelling and refinement algorithm; raise it when labels for the same trace can change. */
-    const val REFINE_VERSION = 3 // 3: R4, a car taken for a bike right after a vehicle trip; 2: OF-A3/A4, a stop while walking no longer splits a walk, a slow ride is not a run
+    const val REFINE_VERSION = 4 // 4: D2, no parking after a drive that the owner corrected; 3: R4, a car taken for a bike right after a vehicle trip; 2: OF-A3/A4, a stop while walking no longer splits a walk, a slow ride is not a run
 
     const val UNKNOWN = "unknown"
     val ACTIVITIES = setOf("walk", "run", "bike", "vehicle", "rest", "parking", UNKNOWN)
@@ -52,8 +52,7 @@ object Phases {
  * PH-1: the phone decides the activity of every point of the FILTERED trace, on the device, from the existing
  * segmentation (D1 stays and trips, D6 activity guess, D5 parking), then a refinement step. Pure, unit-tested.
  *
- * - A STAY is `rest`, or `parking` when it directly follows a vehicle trip that a parking record says ended there
- *   ([parkingTripStarts] = the `tripStart` of the parking records).
+ * - A STAY is `rest`, or `parking` by the rule of [ParkedStay] ([parkingTripStarts] = the `tripStart` of the parking records).
  * - A TRIP is its effective activity (the owner's correction wins: it is stated as `user_activity` of the phase and the
  *   algorithm never overwrites it); a gap-only trip has no point and no phase.
  * - REFINEMENT: the labels come from the whole segment (its neighbours, the speed between points, the steps), not from the
@@ -96,24 +95,19 @@ object PhaseLabeler {
         if (fixes.isEmpty()) return Result(emptyList(), emptyList(), 0L)
         val segs = DaySegmenter.segment(fixes, p)
         val infos = ArrayList<Info>()
-        var prev: Info? = null
+        val parking = ParkedStay(parkingTripStarts)
         for (s in segs) {
-            val info = when (s) {
+            infos += when (s) {
                 is Seg.TripSeg -> {
                     val t = s.trip
                     val user = (t.modeUser ?: userModes[t.start])?.let { Phases.fromMode(it) }
                     val conf = t.confidence?.let { c -> (if (c <= 1.0) c * 100 else c).toInt().coerceIn(0, 100) }
-                    Info(s, Phases.fromMode(t.modeGuess), conf, user, t.distanceM, t.movingS * 1000)
+                    val guess = Phases.fromMode(t.modeGuess)
+                    parking.trip(t.start, user ?: guess, t.gapOnly)
+                    Info(s, guess, conf, user, t.distanceM, t.movingS * 1000)
                 }
-                is Seg.StaySeg -> {
-                    val before = prev
-                    val parked = before != null && before.seg is Seg.TripSeg && before.activity == "vehicle" &&
-                        before.seg.trip.start in parkingTripStarts
-                    Info(s, if (parked) "parking" else "rest", null, null, null, null)
-                }
+                is Seg.StaySeg -> Info(s, if (parking.stay()) "parking" else "rest", null, null, null, null)
             }
-            infos += info
-            prev = info
         }
         joinRemoved(infos, removedStays)
         // Each fix belongs to the last segment that starts at or before it; the boundary point goes to the later one.
