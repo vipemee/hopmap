@@ -1,7 +1,9 @@
 package io.github.vipemee.hopmap.cycle
 
+import io.github.vipemee.hopmap.auth.SecureStore
 import io.github.vipemee.hopmap.group.HopMapOnMemory
 import io.github.vipemee.hopmap.store.TraceStore
+import io.github.vipemee.hopmap.sync.CheckSource
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -41,6 +43,7 @@ class Scene(startMs: Long = T0) {
 /**
  * OC1: what the service and the alarm do with the same journeys, check by check. The expected lines were taken from the app as it was before
  * the shared cycle; a change of a line is a change of behaviour and is explained in the commit that makes it.
+ * Since OC2 the alarm differs from the service only in the continuous GPS and in the next check after a cycle without any position.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(
@@ -100,7 +103,7 @@ class CycleSceneTest {
         11x vehicle ok vehicle gps=off
         1x vehicle>walking ok vehicle gps=off
         7x walking ok walking gps=off
-        stored {stopped=3, vehicle=10, walking=8}
+        stored {stopped=3, vehicle=11, walking=8}
         """.trimIndent(),
         run(CycleRig.By.ALARM, driveThenWalk()),
     )
@@ -131,11 +134,10 @@ class CycleSceneTest {
         1x walking>stopped ok walking gps=off
         3x stopped ok stopped gps=off
         6x walking ok walking gps=off
-        5x walking>stopped non_gps_moving walking gps=off
-        4x stopped non_gps_after_gps stopped gps=off
-        2x stopped teleport stopped gps=off
+        2x walking>stopped non_gps_moving walking gps=off
+        9x walking>stopped non_gps_moving unknown gps=off
         3x vehicle ok vehicle gps=off
-        stored {stopped=3, vehicle=2, walking=7}
+        stored {stopped=3, vehicle=3, walking=8}
         """.trimIndent(),
         run(CycleRig.By.ALARM, driveWithoutGps()),
     )
@@ -160,8 +162,32 @@ class CycleSceneTest {
         1x walking>stopped ok walking gps=off
         1x stopped ok stopped gps=off
         12x vehicle ok vehicle gps=off
-        stored {stopped=1, vehicle=6, walking=1}
+        stored {stopped=1, vehicle=7, walking=1}
         """.trimIndent(),
         run(CycleRig.By.ALARM, parkedWithoutFix()),
     )
+
+    /** The car is parked in a garage, only non-GPS positions come and the phone lies still. The alarm used not to look at the accelerometer. */
+    private fun parkedWithoutGps() = Scene().go(2, 300, 0f, moving = false).go(6, 60, 12f).go(6, 60, 0f, moving = false, gps = false, acc = 60f, said = null)
+
+    @Test fun `alarm, a still phone without GPS is no longer in a vehicle`() = assertEquals(
+        """
+        1x walking>stopped ok walking gps=off
+        1x stopped ok stopped gps=off
+        6x vehicle ok vehicle gps=off
+        2x vehicle non_gps_moving vehicle gps=off
+        1x stopped non_gps_moving unknown gps=off
+        3x stopped non_gps_after_gps stopped gps=off
+        stored {stopped=1, vehicle=7, walking=1}
+        """.trimIndent(),
+        run(CycleRig.By.ALARM, parkedWithoutGps()),
+    )
+
+    @Test fun `the alarm leaves what the service leaves for the next check`() {
+        val r = CycleRig(CycleRig.By.ALARM).also { rig = it }
+        r.beat(Beat(Scene.T0, emptyList(), steps = 0L))
+        assertEquals(1, SecureStore.loadCoarseRetry(r.app)) // one retry soon
+        assertEquals(1L, SecureStore.loadNoFix(r.app)[0]) // counted for the no-GPS mode
+        assertEquals(CheckSource.NONE, SecureStore.loadLastCheckSrc(r.app))
+    }
 }

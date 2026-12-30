@@ -1682,6 +1682,10 @@ object SecureStore {
         io.github.vipemee.hopmap.util.LogFile.log("VehicleWalk", "the walk began ${(w.endMs - w.fromMs) / 1000} s before the vehicle state ended")
     }
 
+    /** OC2: since when the alarm's looks at the accelerometer were all still (0 = not). */
+    fun loadSampledStillSince(context: Context): Long = getLongPref(context, "sampled_still_since", 0L)
+    fun saveSampledStillSince(context: Context, v: Long) = putLongPref(context, "sampled_still_since", v)
+
     /** F6/F7: what the last cycle leaves for the next planning: the coarse-retry state (see NextCycle) and a displacement seen while stopped. */
     fun loadCoarseRetry(context: Context): Int = getLongPref(context, "coarse_retry", 0L).toInt()
     fun saveCoarseRetry(context: Context, v: Int) = putLongPref(context, "coarse_retry", v.toLong())

@@ -11,11 +11,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import io.github.vipemee.hopmap.auth.MvSettings
 import io.github.vipemee.hopmap.auth.SecureStore
-import io.github.vipemee.hopmap.group.GroupSync
+import io.github.vipemee.hopmap.location.AfterTripWatch
+import io.github.vipemee.hopmap.location.CycleCaller
+import io.github.vipemee.hopmap.location.GapReason
+import io.github.vipemee.hopmap.location.LocationForegroundService
+import io.github.vipemee.hopmap.location.RecordingCycle
+import io.github.vipemee.hopmap.location.SampledMotion
 import io.github.vipemee.hopmap.util.LogFile
-import io.github.vipemee.hopmap.webdav.DavCredentials
-import io.github.vipemee.hopmap.webdav.WebDavClient
 
 /**
  * Periodic background sync (ADR 14 adapted: no push in MVP) via AlarmManager
@@ -62,13 +66,13 @@ class SyncReceiver : BroadcastReceiver() {
                 // OF-A1: a due cycle of a running service: wake its loop now, before the slot's network traffic (this receiver holds the
                 // CPU on until the cycle is over). It used to be left to the sleeping loop until a grace of up to 120 s had passed.
                 val wakeWaitMs = io.github.vipemee.hopmap.auth.MvSettings.ms(appContext, io.github.vipemee.hopmap.auth.MvSettings.SERVICE_WAKE_S)
-                val cycles = io.github.vipemee.hopmap.location.LocationForegroundService.cycles
+                val cycles = LocationForegroundService.cycles
                 // R1: the service is not running although recording is on (update, kill, boot): start it, before the network traffic, while
                 // Android still allows it. Its loop then runs the cycle; this alarm only keeps the CPU on.
                 val startTicket = cycles.ticket()
-                val serviceStarted = !io.github.vipemee.hopmap.location.LocationForegroundService.running &&
+                val serviceStarted = !LocationForegroundService.running &&
                     io.github.vipemee.hopmap.location.ServiceRestart.tryStart(appContext, io.github.vipemee.hopmap.location.ServiceStartCause.ALARM)
-                var ticket = if (!serviceStarted && wakeWaitMs > 0L && CycleDecision.wakeService(io.github.vipemee.hopmap.location.LocationForegroundService.running, fixDueBefore, receivedAt)) cycles.poke() else null
+                var ticket = if (!serviceStarted && wakeWaitMs > 0L && CycleDecision.wakeService(LocationForegroundService.running, fixDueBefore, receivedAt)) cycles.poke() else null
                 // A1-12 fixed upload schedule: the slot carries ALL network traffic, whether or
                 // not the foreground service runs (its loop only records in that mode).
                 if (UploadPacer.isDue(appContext)) {
@@ -79,7 +83,7 @@ class SyncReceiver : BroadcastReceiver() {
                     val m = io.github.vipemee.hopmap.auth.MvSettings
                     val answered = cycles.answered(startTicket, if (wakeWaitMs > 0L) wakeWaitMs else (m.SERVICE_WAKE_S.def * 1000f).toLong())
                     // Never two cycles at once: a service that runs but is slow keeps the cycle; only a refused one leaves it to this alarm.
-                    if (answered || io.github.vipemee.hopmap.location.LocationForegroundService.running) {
+                    if (answered || LocationForegroundService.running) {
                         LogFile.log(TAG, "alarm: recording service started again, the cycle is its own (answered=$answered)")
                         cycles.idle(m.ms(appContext, m.CYCLE_WAKELOCK_S))
                         return@launch
@@ -91,9 +95,9 @@ class SyncReceiver : BroadcastReceiver() {
                 // F5-3: ...unless the service is OVERDUE. Its own wait runs on the uptime clock, which
                 // stops in deep sleep, so a 15 to 30 minute wait can last for hours while the alarm,
                 // which does wake the phone, used to do nothing here (found in the owner's night data).
-                var trigger = io.github.vipemee.hopmap.location.GapReason.Trigger.ALARM
+                var trigger = GapReason.Trigger.ALARM
                 val due = if (SecureStore.takeWatchJustGranted(appContext)) minOf(fixDueBefore, SecureStore.loadNextFixDueTs(appContext)) else fixDueBefore // F6: a lease just granted by the slot wants a fix now
-                val serviceRunning = io.github.vipemee.hopmap.location.LocationForegroundService.running
+                val serviceRunning = LocationForegroundService.running
                 if (ticket == null && wakeWaitMs > 0L && CycleDecision.wakeService(serviceRunning, due, receivedAt)) ticket = cycles.poke()
                 var unanswered = false
                 if (ticket != null) {
@@ -119,11 +123,10 @@ class SyncReceiver : BroadcastReceiver() {
                 }
                 if (action == CycleDecision.Action.RUN_SERVICE_OVERDUE) {
                     LogFile.log(TAG, "alarm: foreground service overdue by ${(receivedAt - fixDueBefore) / 1000} s, the alarm runs the cycle")
-                    trigger = io.github.vipemee.hopmap.location.GapReason.Trigger.ALARM_SERVICE_OVERDUE
+                    trigger = GapReason.Trigger.ALARM_SERVICE_OVERDUE
                 }
                 SecureStore.logEvent(appContext, "alarm_wake", "state=${SecureStore.loadMovementClass(appContext)} late=${alarmLateMs / 1000}s")
                 val now = System.currentTimeMillis()
-                SyncScheduler.checkRecordingGap(appContext, now, trigger, alarmLateMs)
                 // Dedupe double delivery: the setAlarmClock and the setAndAllowWhileIdle
                 // fallback can both fire — a second cycle right after the first is skipped.
                 val sinceLast = now - SecureStore.loadLastCycleTs(appContext)
@@ -141,22 +144,8 @@ class SyncReceiver : BroadcastReceiver() {
                     // push the due time forward and so made every alarm look "not due": the app
                     // closed never recorded a fix by alarm in the paced mode.)
                     LogFile.log(TAG, "alarm: upload slot only, next fix not due yet")
-                } else if (UploadPacer.enabled(appContext)) {
-                    // A1-12: record only; the point waits for the next upload slot.
-                    SecureStore.saveLastCycleTs(appContext, now)
-                    publishCurrentIfSharing(appContext, null, defer = true)
-                    val state = io.github.vipemee.hopmap.location.MovementState.fromLabel(SecureStore.loadMovementClass(appContext))
-                    val interval = io.github.vipemee.hopmap.location.AdaptiveInterval.next(appContext, state, SecureStore.loadIntervalTargets(appContext)).let { WatchMode.capInterval(appContext, it) }
-                    SecureStore.saveLastIntervalMs(appContext, interval)
-                    SecureStore.saveNextFixDueTs(appContext, now + interval)
-                    CycleNotes.noteQuiet(appContext, state)
                 } else {
-                    runDaemonCycle(appContext)
-                    val state =io.github.vipemee.hopmap.location.MovementState.fromLabel(SecureStore.loadMovementClass(appContext))
-                    SecureStore.saveNextFixDueTs(
-                        appContext,
-                        now + io.github.vipemee.hopmap.location.AdaptiveInterval.next(appContext, state, SecureStore.loadIntervalTargets(appContext)).let { WatchMode.capInterval(appContext, it) },
-                    )
+                    runCycle(appContext, trigger, alarmLateMs)
                 }
                 // F6: while a watch lease is active, answer with the fresh fix (and look for a renewal).
                 StatusPublisher.answerIfWatched(appContext)
@@ -182,263 +171,32 @@ class SyncReceiver : BroadcastReceiver() {
     }
 
     /**
-     * One daemon cycle: refresh the movement state, then sync (offline queue, solo purge, groups)
-     * and — when sharing is active — record a fresh position.
+     * The recording cycle of the app, run by this alarm: the app closed, or its service late. The same cycle as in the service
+     * ([RecordingCycle]); only what [CycleCaller] says differs. Then the uploads and the time of the next check.
      */
-    private suspend fun runDaemonCycle(appContext: Context) {
-        SecureStore.saveLastCycleTs(appContext, System.currentTimeMillis())
-        // Refresh the movement state first, so the next alarm uses the interval matching
-        // the detected movement — the same rule as the foreground loop (app open or closed).
-        try {
-            val moving = io.github.vipemee.hopmap.location.MovementDetector.sampleMotion(appContext)
-            SecureStore.saveMovementState(appContext, moving, SecureStore.loadLastSpeedMps(appContext))
-        } catch (e: Exception) {
-            LogFile.log(TAG, "SyncReceiver movement sample error: ${LogFile.brief(e)}")
+    private suspend fun runCycle(context: Context, trigger: GapReason.Trigger, alarmLateMs: Long) {
+        val upload = CycleUpload(TAG)
+        if (!SecureStore.loadSharingActive(context)) {
+            if (!UploadPacer.enabled(context)) upload.upkeep(context)
+            return
         }
-        val account = SecureStore.loadAccount(appContext) ?: return
-        try {
-            val base = WebDavClient().findAccountBase(account.server, DavCredentials.Account(account.login, account.appPassword))
-            val solo = SoloSync.prepare(appContext, WebDavClient(), account, base, SecureStore.getOrCreateMemberId(appContext))
-            // Flushed raw points go to the history only — never overwrite the displayed position.
-            PositionOutbox.flushBatched(appContext, SecureStore.loadFixedUploadBatchMax(appContext)) { pts -> solo.publishSlot(appContext, pts, null) } // MV5
-            solo.purgeRetention(SecureStore.loadUserRetentionDays(appContext))
-            io.github.vipemee.hopmap.pairing.Pairing.resealViewerIfDue(appContext, solo)
-            // Daemon mode: if sharing is active, the wake-up also
-            // grabs a GPS position and publishes it (the app doesn't need to be open).
-            publishCurrentIfSharing(appContext, solo)
-        } catch (e: Exception) {
-            LogFile.log(TAG, "SyncReceiver solo error: ${LogFile.brief(e)}")
-        }
-        GroupSync.round(appContext)?.let { LogFile.log(TAG, "SyncReceiver group error: ${LogFile.brief(it)}") }
-    }
-
-    /**
-     * Daemon mode: if location sharing is active, grabs a fresh position and
-     * publishes it in the account's private folder ([solo], always) and to the groups the user
-     * shares with (latest position only). Called on each alarm wake-up:
-     * the app keeps recording even when closed (the foreground service remains the main
-     * mechanism while the app is open).
-     */
-    private fun publishCurrentIfSharing(
-        context: android.content.Context,
-        solo: SoloSync?,
-        defer: Boolean = false,
-    ) {
-        if (!SecureStore.loadSharingActive(context)) return
-        try {
-            val retention = SecureStore.loadUserRetentionDays(context)
-            val loc = io.github.vipemee.hopmap.location.LocationProvider.getFreshLocation(context) { provisional ->
-                // Coarse provisional fixes go to the RAW trace verbatim, flagged provisional
-                // (never the filtered one).
-                try {
-                    SecureStore.saveOwnTracePointRaw(
-                        context,
-                        io.github.vipemee.hopmap.location.LocationProvider.stampGeoJson(
-                            io.github.vipemee.hopmap.location.LocationProvider.buildGeoJson(provisional),
-                            SecureStore.loadLastIntervalMs(context),
-                            provisional = true,
-                            movement = SecureStore.loadMovementClass(context),
-                        ),
-                        retention,
-                    )
-                } catch (e: Exception) {
-                    LogFile.log(TAG, "daemon raw provisional point: ${LogFile.brief(e)}")
-                }
-            }
-            val oldFix = io.github.vipemee.hopmap.location.FixAge.noteCheck(context, loc) // ST2 + R3
-            val stillFixes = mutableListOf(io.github.vipemee.hopmap.location.StillSince.fixOf(context, loc)) // R2
-            if (loc.hasSpeed() && !oldFix) {
-                SecureStore.saveMovementState(context, SecureStore.loadLastMoving(context), loc.speed)
-            }
-            // Hardware step counter (free non-wakeup read): delta since the last cycle.
-            val stepSample = io.github.vipemee.hopmap.location.StepCounter.sample(context)
-            val stepsDelta = stepSample.delta
-            // Feed the shared movement state machine (same rule as the foreground loop):
-            // fast upgrade on sustained higher speed, slow downgrade (traffic jam).
-            val machine = SecureStore.restoreMovementMachine(context)
-            // Age of the fix carrying the speed (a last-known fallback can be minutes old).
-            val speedAgeMs = if (loc.hasSpeed()) (System.currentTimeMillis() - loc.time).coerceAtLeast(0L) else Long.MAX_VALUE
-            // F11: speed between successive good fixes + average speed over a gap.
-            val dispD = io.github.vipemee.hopmap.location.MovementEvidence.displacement(context, io.github.vipemee.hopmap.location.LocationProvider.buildGeoJson(loc)) // F6: before observe advances anything
-            val evidence = io.github.vipemee.hopmap.location.MovementEvidence.observe(
-                context, io.github.vipemee.hopmap.location.LocationProvider.buildGeoJson(loc),
-            )
-            val prevState = machine.state
-            machine.evaluate(
-                moving = SecureStore.loadLastMoving(context),
-                speedMps = if (loc.hasSpeed() && !oldFix) loc.speed else null,
-                speedAgeMs = speedAgeMs,
-                nowMs = System.currentTimeMillis(),
-                vehicleSpeedMps = SecureStore.loadVehicleSpeedMps(context),
-                walkingSpeedMps = SecureStore.loadWalkingSpeedMps(context),
-                speedMaxAgeMs = SecureStore.loadSpeedMaxAgeMs(context),
-                upgradeConfirmMs = SecureStore.loadMovementUpgradeConfirmMs(context),
-                downgradeAfterMs = SecureStore.loadMovementDowngradeAfterMs(context),
-                stepsDelta = stepsDelta,
-                vehicleHoldMs = SecureStore.loadVehicleHoldMs(context),
-                impliedSpeedMps = evidence.speedMps,
-                impliedPairs = evidence.pairs,
-                gapSpeedMps = evidence.gapSpeedMps,
-                impliedMinPairs = SecureStore.loadImpliedMinPairs(context),
-                speedAccM = if (loc.hasAccuracy()) loc.accuracy else null,
-                speedProvider = loc.provider,
-                impliedSpanMs = evidence.spanMs,
-                gate = SecureStore.loadVehicleGate(context),
-                satsUsed = io.github.vipemee.hopmap.location.LocationProvider.satsUsedRecent(),
-                displacementM = dispD?.distM, displacementAccSumM = dispD?.accSumM, displacementDtMs = dispD?.dtMs ?: 0L,
-                stepsDtMs = stepSample.dtMs,
-                stepAgeMs = stepSample.ageMs,
-            )
-            // AT1: during the after-trip watch the daemon also takes the ONE extra fix a probation asks for (as the foreground
-            // loop does), so a ride seen by one check is confirmed now and not at a later check.
-            // DS1: and one more when that fix is the first one at a vehicle speed.
-            // R2: outside that watch too (setting): the drive of 2026-12-29 was seen by one GPS reading and never confirmed.
-            val probationHere = io.github.vipemee.hopmap.location.AfterTripWatch.active(context) || io.github.vipemee.hopmap.auth.MvSettings.flag(context, io.github.vipemee.hopmap.auth.MvSettings.DAEMON_PROBATION)
-            var extraFixes = 0
-            var lastFixTime = loc.time
-            var lastFixGeo = io.github.vipemee.hopmap.location.LocationProvider.buildGeoJson(loc)
-            while (machine.probationWanted && extraFixes < SecureStore.loadVehicleGate(context).probationMax && probationHere) {
-                extraFixes++
-                var gotOne = false
-                try {
-                    val gateP = SecureStore.loadVehicleGate(context)
-                    Thread.sleep(gateP.probationDelayMs)
-                    val loc2 = io.github.vipemee.hopmap.location.LocationProvider.getFreshLocation(context)
-                    if (loc2.time > lastFixTime) {
-                        gotOne = true
-                        lastFixTime = loc2.time
-                        val g2 = io.github.vipemee.hopmap.location.LocationProvider.buildGeoJson(loc2)
-                        val d2 = io.github.vipemee.hopmap.location.MovementEvidence.displacement(context, g2)
-                        val ev2 = io.github.vipemee.hopmap.location.MovementEvidence.observe(context, g2)
-                        val stepSample2 = io.github.vipemee.hopmap.location.StepCounter.sample(context)
-                        val steps2 = stepSample2.delta
-                        val old2 = io.github.vipemee.hopmap.location.FixAge.noteCheck(context, loc2)
-                        stillFixes.add(io.github.vipemee.hopmap.location.StillSince.fixOf(context, loc2))
-                        val step2 = io.github.vipemee.hopmap.location.MovementEvidence.between(lastFixGeo, g2)
-                        lastFixGeo = g2
-                        machine.evaluate(
-                            moving = SecureStore.loadLastMoving(context),
-                            speedMps = if (loc2.hasSpeed() && !old2) loc2.speed else null,
-                            speedAgeMs = if (loc2.hasSpeed()) (System.currentTimeMillis() - loc2.time).coerceAtLeast(0L) else Long.MAX_VALUE,
-                            nowMs = System.currentTimeMillis(),
-                            vehicleSpeedMps = SecureStore.loadVehicleSpeedMps(context),
-                            walkingSpeedMps = SecureStore.loadWalkingSpeedMps(context),
-                            speedMaxAgeMs = SecureStore.loadSpeedMaxAgeMs(context),
-                            upgradeConfirmMs = SecureStore.loadMovementUpgradeConfirmMs(context),
-                            downgradeAfterMs = SecureStore.loadMovementDowngradeAfterMs(context),
-                            stepsDelta = steps2,
-                            vehicleHoldMs = SecureStore.loadVehicleHoldMs(context),
-                            impliedSpeedMps = ev2.speedMps, impliedPairs = ev2.pairs, gapSpeedMps = ev2.gapSpeedMps,
-                            impliedMinPairs = SecureStore.loadImpliedMinPairs(context),
-                            speedAccM = if (loc2.hasAccuracy()) loc2.accuracy else null,
-                            speedProvider = loc2.provider,
-                            impliedSpanMs = ev2.spanMs,
-                            gate = gateP,
-                            stepsPerS = steps2?.let { it * 1000f / gateP.probationDelayMs.coerceAtLeast(1_000L) },
-                            displacementM = d2?.distM, displacementAccSumM = d2?.accSumM, displacementDtMs = d2?.dtMs ?: 0L,
-                            fromHitM = step2?.distM, fromHitAccSumM = step2?.accSumM, fromHitDtMs = step2?.dtMs ?: 0L,
-                            probation = true,
-                            satsUsed = io.github.vipemee.hopmap.location.LocationProvider.satsUsedRecent(),
-                            stepsDtMs = stepSample2.dtMs,
-                            stepAgeMs = stepSample2.ageMs,
-                        )
-                        LogFile.log(TAG, "daemon probation: result ${machine.lastDecision?.describe()}")
-                    }
-                } catch (e: Exception) {
-                    LogFile.log(TAG, "daemon probation: no extra fix (${LogFile.brief(e)})")
-                }
-                if (!gotOne) break
-            }
-            // MV8: a still phone with no good GPS fix leaves the vehicle state now (same rule as the foreground loop).
-            val gateD = SecureStore.loadVehicleGate(context)
-            val goodGpsD = io.github.vipemee.hopmap.location.StillStop.goodGps(loc.provider, if (loc.hasAccuracy()) loc.accuracy else null, gateD.maxAccM) ||
-                io.github.vipemee.hopmap.location.ContinuousGnss.latestGpsSpeed(SecureStore.loadSpeedMaxAgeMs(context))?.let { io.github.vipemee.hopmap.location.StillStop.goodGps(it.provider, if (it.hasAccuracy()) it.accuracy else null, gateD.maxAccM) } == true
-            if (io.github.vipemee.hopmap.location.StillStop.shouldStop(machine.state, !SecureStore.loadLastMoving(context), goodGpsD, SecureStore.loadStillStopParams(context))) {
-                LogFile.log(TAG, "daemon: still phone, no good GPS fix: vehicle -> stopped")
-                machine.forceStopped(System.currentTimeMillis())
-            }
-            if (prevState == io.github.vipemee.hopmap.location.MovementState.VEHICLE) machine.vehicleWalk?.let { SecureStore.addVehicleWalk(context, it, retention) } // VE3
-            SecureStore.saveMovementAux(context, machine)
-            SecureStore.saveMovementClass(context, machine.state.label, machine.candidate?.label, machine.candidateSinceMs, stillFixes.filterNotNull())
-            SecureStore.saveLastVehicleSpeedAtMs(context, machine.lastVehicleSpeedAtMs)
-            io.github.vipemee.hopmap.location.NextCycle.note(context, oldFix || !(loc.hasAccuracy() && loc.accuracy <= SecureStore.loadMaxAccuracyM(context)), machine.displacementSeen && machine.state == io.github.vipemee.hopmap.location.MovementState.STOPPED)
-            io.github.vipemee.hopmap.location.EvalLog.note(context, TAG, "daemon", prevState, machine, System.currentTimeMillis()) // F8
-            if (machine.state != prevState) {
-                val detail = "${prevState.label}->${machine.state.label} | ${machine.lastDecision?.describe() ?: ""}"
-                LogFile.log(TAG, "daemon movement state change: $detail")
-                SecureStore.logEvent(context, "movement_state", detail)
-                SecureStore.saveOwnTraceEvent(context, "movement_state", detail, retention)
-            }
-            val geojson = io.github.vipemee.hopmap.location.LocationProvider.stampGeoJson(
-                io.github.vipemee.hopmap.location.LocationProvider.buildGeoJson(loc),
-                SecureStore.loadLastIntervalMs(context),
-                movement = machine.state.label,
-                steps = stepsDelta,
-                gapMovement = io.github.vipemee.hopmap.location.MovementEvidence.gapClass(context, evidence),
-                gapReason = SecureStore.peekGapReason(context),
-            )
-            // F2 + F8: shared acceptance rule. A rejected fix stays in the RAW trace only (with
-            // the reason): no displayed position, no filtered point, no upload, no queue.
-            val verdict = io.github.vipemee.hopmap.location.PositionGate.check(context, geojson)
-            // RAW trace always gets the fresh fix.
-            SecureStore.saveOwnTracePointRaw(context, io.github.vipemee.hopmap.location.PositionGate.markRaw(geojson, verdict), retention)
-            if (!verdict.accepted) {
-                LogFile.log(TAG, "daemon: fix not accepted (${verdict.name}), raw trace only")
-                return
-            }
-            SecureStore.clearGapReason(context) // CR-B14: consumed by the accepted point
-            // Same display policy as the foreground service: the displayed current position is
-            // the fresh fix only if it passes PositionPolicy, else the previous point is kept
-            // (re-stamped with the replaced fix's datetime).
-            var thinnedUpload: List<String>? = null // F4-3: points to queue instead of the fresh fix (vehicle state)
-            val previous = SecureStore.loadOwnLastPosition(context)
-            val current = if (verdict == io.github.vipemee.hopmap.location.PositionAcceptance.Verdict.ACCEPT) {
-                io.github.vipemee.hopmap.location.PositionPolicy.displayedCurrent(
-                    context, previous, geojson,
-                    moving = io.github.vipemee.hopmap.location.PositionPolicy.movingForJump(SecureStore.loadLastMoving(context), machine.state == io.github.vipemee.hopmap.location.MovementState.VEHICLE, if (loc.hasSpeed()) loc.speed else null, io.github.vipemee.hopmap.auth.MvSettings.flag(context, io.github.vipemee.hopmap.auth.MvSettings.STATIONARY_JUMP_VEHICLE), SecureStore.loadVehicleGate(context).bikeSpeedMps),
-                )
-            } else {
-                previous ?: geojson
-            }
-            if (verdict == io.github.vipemee.hopmap.location.PositionAcceptance.Verdict.ACCEPT) {
-                SecureStore.saveOwnLastPosition(context, current)
-                val vehicleNow = machine.state == io.github.vipemee.hopmap.location.MovementState.VEHICLE
-                if (io.github.vipemee.hopmap.trace.TraceRecorder.thinningActive(context, vehicleNow)) thinnedUpload = emptyList()
-                if (current != previous) {
-                    // F4-3: thinned in vehicle state (the current position above stays current).
-                    val finals = io.github.vipemee.hopmap.trace.TraceRecorder.offer(context, current, vehicleNow)
-                    for (t in finals) SecureStore.saveOwnTracePoint(context, t, retention)
-                    if (thinnedUpload != null) thinnedUpload = finals
-                }
-            } else {
-                SecureStore.saveOwnTracePoint(context, geojson, retention) // older GPS fix: trace only
-            }
-            io.github.vipemee.hopmap.days.ParkingRecorder.onPosition(context, geojson) // DS5: did the parked car leave?
-            // D5: the movement just became walking (the walking point is stored above): was it a parking?
-            if (machine.state == io.github.vipemee.hopmap.location.MovementState.WALKING && prevState != io.github.vipemee.hopmap.location.MovementState.WALKING) io.github.vipemee.hopmap.days.ParkingRecorder.onWalking(context)
-            if (defer || (SecureStore.loadAccount(context) != null && NetBackoff.waiting(context))) {
-                val tu = thinnedUpload
-                if (tu != null) {
-                    for (t in tu) UploadPacer.defer(context, t)
-                } else {
-                    UploadPacer.defer(context, geojson)
-                }
-                LogFile.log(TAG, "daemon: position recorded (uploaded at the next fixed slot)")
-                return
-            }
-            try {
-                solo?.publishPosition(context, geojson, currentGeojson = current)
-            } catch (e: Exception) {
-                PositionOutbox.enqueue(context, geojson)
-                LogFile.log(TAG, "daemon solo queued: ${LogFile.brief(e)}")
-                NetBackoff.noteFailure(context, e)
-            }
-            GroupSync.publish(context, current)
-            LogFile.log(TAG, "daemon: position published (app closed)")
-        } catch (e: Exception) {
-            LogFile.log(TAG, "daemon: no position available: ${LogFile.brief(e)}")
-            CycleNotes.skipped(context, CycleNotes.reasonOf(e))
-        }
+        val moving = try { SampledMotion.look(context) } catch (e: Exception) { LogFile.log(TAG, "motion sample: ${LogFile.brief(e)}"); true }
+        // Known before the fix is asked for: a moving phone waits for a GPS fix with a speed.
+        SecureStore.saveMovementState(context, moving, SecureStore.loadLastSpeedMps(context))
+        val result = RecordingCycle.record(
+            context,
+            CycleCaller(
+                who = "daemon", tag = TAG, moving = { moving }, continuousGps = LocationForegroundService.running,
+                extraFixes = AfterTripWatch.active(context) || MvSettings.flag(context, MvSettings.DAEMON_PROBATION), // R2
+                trigger = trigger, alarmLateMs = alarmLateMs,
+            ),
+        )
+        upload.send(context, result)
+        if (!result.accepted && !UploadPacer.enabled(context)) upload.upkeep(context) // without its own upload schedule this is the only moment for it
+        val interval = RecordingCycle.plannedMs(context, result)
+        SecureStore.saveLastIntervalMs(context, interval)
+        SecureStore.saveNextFixDueTs(context, System.currentTimeMillis() + interval)
+        CycleNotes.noteQuiet(context, result.state)
     }
 
     companion object {
@@ -452,21 +210,6 @@ object SyncScheduler {
 
     private const val REQUEST_CODE = 4242
     private const val REQUEST_CODE_FALLBACK = 4243
-
-    /**
-     * Logs a recording_gap event when the last recorded point is older than
-     * [factor] × the expected interval — events survive log rotation, unlike hopmap.log.
-     */
-    fun checkRecordingGap(
-        context: Context,
-        nowMs: Long = System.currentTimeMillis(),
-        trigger: io.github.vipemee.hopmap.location.GapReason.Trigger = io.github.vipemee.hopmap.location.GapReason.Trigger.SERVICE_LOOP,
-        alarmLateMs: Long = 0L,
-    ) {
-        // F5-2: measured against the previous CYCLE (not the last stored point: a still phone keeps its
-        // point and only re-stamps it), with a reason code. Must run before the cycle time is updated.
-        CycleNotes.beginCycle(context, nowMs, trigger, alarmLateMs)
-    }
 
     /** [slotRunning] = the caller is about to run the due upload slot itself (CR-B9: no extra alarm 1 s later for it). */
     fun enqueue(context: Context, slotRunning: Boolean = false) {
