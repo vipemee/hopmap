@@ -200,6 +200,9 @@ class MovementStateMachine(
     var vehicleWalk: VehicleWalk? = null
         private set
 
+    /** A3: the steps of this cycle so far, its extra fixes included; null = unknown. Not persisted: the machine lives as long as the cycle. */
+    private var cycleSteps: Long? = null
+
     private fun resetStepHits() { stepHits = 0; stepHitSteps = 0L; lastStepHitAtMs = 0L }
 
     /** A vehicle again: the steps before it say nothing about the end of this ride. */
@@ -321,6 +324,7 @@ class MovementStateMachine(
         stepAgeMs: Long? = null,
     ): MovementState {
         if (!probation) vehicleWalk = null
+        cycleSteps = if (!probation) stepsDelta else if (stepsDelta != null && stepsDelta > 0L) (cycleSteps ?: 0L) + stepsDelta else cycleSteps
         probationWanted = false
         displacementSeen = false
         lastEvalAtMs = nowMs
@@ -518,7 +522,8 @@ class MovementStateMachine(
                 val zeroDisp = dispOk && avg >= gate.zeroDispMinMps && avg < gate.zeroDispMaxMps && (fresh == null || fresh < walkingSpeedMps) &&
                     speedAccM != null && speedAccM > 0f && speedAccM <= gate.probationMaxAccM
                 if (speedBand || zeroDisp) {
-                    if (probation) { walkConfirmed = true; probationNote = "walk_agreed" }
+                    // A3: only a good GPS fix confirms a walk, and never when the step counter saw no step in the whole cycle (a car that pulls out).
+                    if (probation) { if (goodGps && cycleSteps != 0L) { walkConfirmed = true; probationNote = "walk_agreed" } else probationNote = "walk_refused" }
                     else if (!probationWanted) { probationWanted = true; probationNote = "walk" }
                 }
             }
