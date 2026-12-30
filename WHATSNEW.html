@@ -18,6 +18,36 @@
 <p>Per-release novelties, by category. Newest first.</p>
 
 
+<h2>0.1.0-beta52 <span class="version">(vs 0.1.0-beta51), pre-release</span></h2>
+
+<div class="fix">
+<h3>Fixes</h3>
+<ul>
+  <li>Groups: on the Murena account of someone who was invited, the folder of the group is now in <code>HopMap/</code>, no longer at the top of their files under a name like <code>1c90173f…</code>. Folders already there are moved at the next sync. If it is moved by hand, the app finds it again.</li>
+  <li>Leaving a group takes its folder out of your files at once.</li>
+  <li>Someone who leaves a group no longer stays among its members. The others first see &quot;has left the group&quot; next to the name; the name goes, and the access with it, once the phone of the group's creator has synced. Someone who left with an earlier version is removed by the creator with &quot;Exclude&quot;.</li>
+</ul>
+</div>
+
+<div class="improvement">
+<h3>Improvements</h3>
+<ul>
+  <li>After you accept an invitation, the app no longer says that the group's creator has to approve you: nobody has anything to approve. While someone is invited, the creator's phone looks for their answer by itself, every minute or so at first (Android may delay this on a phone at rest), so the new member comes in sooner. The creator's phone still has to be on and connected.</li>
+  <li>Someone invited appears in the group at once, with what became of it: being sent, waiting for their answer, or why the server refused. &quot;Cancel&quot; takes the invitation back. An invitation no longer waits for a sync to end, and is not lost when the app is closed.</li>
+  <li>The sign-in text and the guided tour say it plainly: the members of a group only reach the folder shared with that group, never the rest of your Murena account.</li>
+</ul>
+</div>
+
+<div class="improvement">
+<h3>Good to know</h3>
+<ul>
+  <li><strong>Update every phone of your groups.</strong> Two phones on the same Murena account: one left on an earlier version no longer finds the folder of the group and forgets the group.</li>
+  <li>Leaving a group needs a network now, so that the others are told.</li>
+  <li>HopMap now uses the same version of the shared account and groups code (pond-kit 0.7.0) as FrogTick and LilyPad Notes.</li>
+  <li>Not tried on a phone before this release: checked with automatic tests and a server in memory only, never on a real Murena account.</li>
+</ul>
+</div>
+
 <h2>0.1.0-beta51 <span class="version">(vs 0.1.0-beta50), pre-release</span></h2>
 
 <div class="fix">

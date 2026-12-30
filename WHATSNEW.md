@@ -2,6 +2,24 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## 0.1.0-beta52 (vs 0.1.0-beta51), pre-release
+
+### Fixes
+- Groups: on the Murena account of someone who was invited, the folder of the group is now in `HopMap/`, no longer at the top of their files under a name like `1c90173f…`. Folders already there are moved at the next sync. If it is moved by hand, the app finds it again.
+- Leaving a group takes its folder out of your files at once.
+- Someone who leaves a group no longer stays among its members. The others first see "has left the group" next to the name; the name goes, and the access with it, once the phone of the group's creator has synced. Someone who left with an earlier version is removed by the creator with "Exclude".
+
+### Improvements
+- After you accept an invitation, the app no longer says that the group's creator has to approve you: nobody has anything to approve. While someone is invited, the creator's phone looks for their answer by itself, every minute or so at first (Android may delay this on a phone at rest), so the new member comes in sooner. The creator's phone still has to be on and connected.
+- Someone invited appears in the group at once, with what became of it: being sent, waiting for their answer, or why the server refused. "Cancel" takes the invitation back. An invitation no longer waits for a sync to end, and is not lost when the app is closed.
+- The sign-in text and the guided tour say it plainly: the members of a group only reach the folder shared with that group, never the rest of your Murena account.
+
+### Good to know
+- **Update every phone of your groups.** Two phones on the same Murena account: one left on an earlier version no longer finds the folder of the group and forgets the group.
+- Leaving a group needs a network now, so that the others are told.
+- HopMap now uses the same version of the shared account and groups code (pond-kit 0.7.0) as FrogTick and LilyPad Notes.
+- Not tried on a phone before this release: checked with automatic tests and a server in memory only, never on a real Murena account.
+
 ## 0.1.0-beta51 (vs 0.1.0-beta50), pre-release
 
 ### Fixes
