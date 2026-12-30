@@ -52,6 +52,7 @@ The map refresh is a third copy: no old-fix check (R3), no thinning, and it cons
 
 - **D1 (test). A bike ride within 5 minutes of a car trip becomes a vehicle** (`nextToVehicle`, R4). Its proof is "the phone saw a vehicle for half of the time",
   but the live state calls every bike above 2.5 m/s `vehicle`; `ActivityGuess.guess` itself says that this proves nothing there. An owner's correction is respected.
+  **Decided by the owner on 2026-12-30: this is the intended rule, not a fault.** A bike ride within 5 minutes of a car trip becomes a vehicle; a manual correction wins.
 - **D2 (test). Two rules for "parking".** After the owner corrects a car trip to bike, the day says `rest`, the point labels still say `parking`.
   `DayPhases` also looks past a gap-only trip and past an earlier stay; `PhaseLabeler` does not (code).
 - Otherwise coherent: the raw labels are never rewritten, the days and the phases share one segmentation, corrections survive a rebuild.
@@ -68,4 +69,4 @@ The map refresh is a third copy: no old-fix check (R3), no thinning, and it cons
 1. **Small fixes, each with a test:** A1, A2, A3, D2, with GW1/GW2 already in this branch.
 2. **One recording cycle** shared by the service and the alarm (then the map refresh), under one lock: section B, C1, C2, A4. Before the switch, replay the backups
    through the old and the new code and compare the state changes.
-3. **Clean-up:** dead code, one planner for the next delay, fewer visible settings, the event list. D1 needs an owner decision.
+3. **Clean-up:** dead code, one planner for the next delay, fewer visible settings, the event list. D1 is decided (kept as it is).

@@ -24,7 +24,8 @@ From the audit `docs/AUDIT-RECORDING.md`: the recording cycle exists three times
 - [ ] OC4. Faults of the audit, one commit each: A1 (check soon after a movement), A2 (parked phone back to "vehicle"), A3 (a walk confirmed by a non-GPS position or without steps), A4 (a non-GPS position just after a GPS one counted as usable), D2 (parking and segments after a correction by the owner).
 - [ ] OC5. Dead code of the audit, section E.
 - [ ] OC6. Owner tests (checklist.md section 0, oc1 and following), after the published beta.
-- [ ] OC7. Open, not started: D1 (bike next to a vehicle ride, owner's decision), the number of settings, one planner for the next delay (retry, quick check, watch), the list of events.
+- [x] D1 of the audit: DECIDED by the owner (2026-12-30). A bike ride within 5 minutes of a car trip becomes "vehicle" (`nextToVehicle`, unchanged, unit test added); the owner's correction of a trip wins.
+- [ ] OC7. Open, not started: the number of settings, one planner for the next delay (retry, quick check, watch), the list of events.
 
 ---
 
