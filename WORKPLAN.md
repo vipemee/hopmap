@@ -1673,3 +1673,6 @@ State on 2026-12-26 (released as 0.1.0-beta38): the code of every item is writte
 Released in 0.1.0-beta49, with pond-kit 0.5.0, up from 0.2.1.
 - [ ] The shared screen of pond-kit: account (sign in/out) first, then groups; the sharing switch and "show on the map" stay in each group's card; texts name the screen "Account and groups" (0.1.0-beta49; owner device test ag1)
 - [x] Tag pond-kit v0.5.0 before the release (after merging)
+
+## SEC. Folder confinement (owner, 2026-12-26: one Murena account per user)
+- [ ] SEC-3. Folder guard: accept only the recorded paths of joined groups, not any 32-hex folder name (with tests). Goes into the shared library with FrogTick.
