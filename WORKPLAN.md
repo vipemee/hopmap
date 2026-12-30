@@ -1620,3 +1620,10 @@ Released in 0.1.0-beta49, with pond-kit 0.5.0, up from 0.2.1.
 
 ## Who reaches what (owner, 2026-12-29)
 - [x] Sign-in text (pond-kit 0.5.1) and guided tour: the members of a group only reach the folder shared with the group (branch `group-access-text`)
+
+## FJ. Joining a group without waiting (owner, 2026-12-30)
+Branch `fast-join`, on top of `group-access-text`, with pond-kit 0.6.1. For the next beta; not published.
+The owner chose to keep the way keys are passed on (by the creator's phone, never through the server) and to make it faster.
+- [x] FJ1. After an accepted invitation: "Joining the group…", no more "approval". While someone is expected, both phones look for each other, also with the app closed (pond-kit's own job, apart from the recording cycle).
+- [ ] FJ2. Tag pond-kit v0.6.1 before the release (after merging).
+- [ ] FJ3. Owner device test: accept an invitation while HopMap is closed on the creator's phone; the member comes in within a few minutes.

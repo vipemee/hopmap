@@ -6,6 +6,7 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 
 ### Improvements
 - The sign-in text and the guided tour say it plainly: the members of a group only reach the folder shared with that group, never the rest of your Murena account.
+- After you accept an invitation, the app no longer says that the group's creator has to approve you: nobody has anything to approve. While someone is invited, the creator's phone looks for their answer by itself, every minute or so at first (Android may delay this on a phone at rest), so the new member comes in sooner. The creator's phone still has to be on and connected.
 
 ## 0.1.0-beta49 (vs 0.1.0-beta48), pre-release
 

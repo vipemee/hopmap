@@ -28,7 +28,7 @@ import kotlin.concurrent.thread
 import kotlin.concurrent.withLock
 
 /** HopMap's part of the shared account and groups (library pond-kit). */
-open class HopMapHost(private val context: Context) : PondHost() {
+open class HopMapHost(final override val context: Context) : PondHost() {
     override val rootFolder get() = SoloSync.ROOT_FOLDER
     override val linkScheme get() = "hopmap"
     /** Also the name of the app password in Murena's security settings. */
