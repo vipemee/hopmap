@@ -91,4 +91,13 @@ class Mv4Test {
         assertFalse(GapReason.NO_GPS_FIX in GapReason.SOFT)
         assertEquals("reason unknown", DayText.gapReason("something_new")) // a reader still shows an unknown reason as unknown
     }
+
+    /** A4 of docs/AUDIT-RECORDING.md: nothing is recorded in either case, so both count for "no GPS signal". */
+    @Test
+    fun `a non-GPS position refused because the GPS spoke recently is no usable check either`() {
+        org.junit.Assert.assertFalse(NoGpsFix.usable(PositionAcceptance.Verdict.REJECT_NON_GPS_AFTER_GPS))
+        org.junit.Assert.assertFalse(NoGpsFix.usable(PositionAcceptance.Verdict.REJECT_NON_GPS_MOVING))
+        org.junit.Assert.assertTrue(NoGpsFix.usable(PositionAcceptance.Verdict.REJECT_DUPLICATE)) // a still phone, seen again at its place
+        org.junit.Assert.assertTrue(NoGpsFix.usable(PositionAcceptance.Verdict.REJECT_STALE_REPEAT))
+    }
 }

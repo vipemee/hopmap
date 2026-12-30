@@ -181,8 +181,7 @@ class CycleSceneTest {
         1x stopped ok stopped gps=off
         6x vehicle ok vehicle gps=off
         2x vehicle non_gps_moving vehicle gps=off
-        1x stopped non_gps_moving unknown gps=off
-        3x stopped non_gps_after_gps stopped gps=off
+        4x stopped non_gps_moving unknown gps=off
         stored {stopped=1, vehicle=7, walking=1}
         """.trimIndent(),
         run(CycleRig.By.ALARM, parkedWithoutGps()),
