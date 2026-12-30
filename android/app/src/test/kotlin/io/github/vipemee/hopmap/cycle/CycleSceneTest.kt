@@ -10,6 +10,7 @@ import io.github.vipemee.hopmap.sync.CheckSource
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -234,5 +235,24 @@ class CycleSceneTest {
         runBlocking { LocationForegroundService.cycles.idle(30_000L) }
         assertEquals(1, Sensors.mostWaiting.get())
         assertEquals(asked + 1, Sensors.fixesAsked)
+    }
+
+    /** A1: during a drive the motion sensor fires again and again; the loop used to go deaf until 60 s after the last check. */
+    @Test fun `a movement noticed in a vehicle does not delay the check that is due`() {
+        val r = CycleRig(CycleRig.By.SERVICE).also { rig = it }
+        val beats = Scene().go(1, 300, 0f, moving = false).go(4, 60, 12f).beats
+        for (b in beats.dropLast(1)) r.beat(b)
+        assertEquals("vehicle", SecureStore.loadMovementClass(r.app))
+        r.motion()
+        Thread.sleep(500L) // the loop takes the trigger
+        val cycles = LocationForegroundService.cycles
+        val ticket = cycles.ticket()
+        val b = beats.last()
+        Sensors.set(b)
+        SecureStore.saveNextFixDueTs(r.app, b.t)
+        CycleRig.clock(b.t)
+        cycles.poke()
+        assertTrue(runBlocking { cycles.answered(ticket, 5_000L) })
+        runBlocking { cycles.idle(20_000L) }
     }
 }

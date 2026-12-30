@@ -245,31 +245,29 @@ class LocationForegroundService : Service() {
     }
 
     /**
-     * Sleeps until the next cycle OR until the significant-motion trigger fires (returned): when movement starts, the next point is taken
-     * soon instead of waiting for the full (possibly "stopped") interval.
+     * Sleeps until the next cycle OR until a motion sensor of a stopped phone fires (returned): when movement starts, the next point is taken
+     * soon instead of waiting for the full interval ([MotionTrigger]).
      * F5-3: the wait is a coroutine timeout on the UPTIME clock, which stops while the CPU is in deep sleep, so it can last far longer than
      * asked. The sync alarm (wall clock, wakes the phone) wakes this loop, or runs the cycle when it is overdue, and stores the next due time:
      * the wait goes in slices against the STORED time (the alarm or a watch lease may change it).
      */
     private suspend fun waitUntilDue(cycleStartTs: Long): MotionWakeGate.Source? {
-        var trigger: MotionWakeGate.Source? = null
-        while (trigger == null && coroutineContext.isActive) {
+        while (coroutineContext.isActive) {
             val remaining = SecureStore.loadNextFixDueTs(this) - System.currentTimeMillis()
-            if (remaining <= 1_000L) break
-            trigger = waitForWake(minOf(remaining, SecureStore.loadServiceSliceMs(this)))
+            if (remaining <= 1_000L) return null
+            val trigger = waitForWake(minOf(remaining, SecureStore.loadServiceSliceMs(this))) ?: continue
+            val state = MovementState.fromLabel(SecureStore.loadMovementClass(this))
+            if (!MotionTrigger.counts(state)) { motionWatcher?.releaseWake(); continue }
+            motionWatcher?.holdWake()
+            // The event keeps its name (the desktop viewer knows it); the detail says which sensor woke the app.
+            val detail = "state=${state.label} sensor=${trigger.id}"
+            SecureStore.logEvent(this, "significant_motion", detail)
+            SecureStore.saveOwnTraceEvent(this, "significant_motion", detail, SecureStore.loadUserRetentionDays(this))
+            // B3-1: a plain wait (it used to wait for the NEXT trigger, which ended the wait at once in a storm).
+            kotlinx.coroutines.delay(MotionTrigger.waitMs(System.currentTimeMillis(), cycleStartTs, SecureStore.loadMotionCycleMinIntervalMs(this), SecureStore.loadNextFixDueTs(this)))
+            return trigger
         }
-        if (trigger == null) return null
-        motionWatcher?.holdWake()
-        // The event keeps its name (the desktop viewer knows it); the detail says which sensor woke the app.
-        val detail = "state=${SecureStore.loadMovementClass(this)} sensor=${trigger.id}"
-        SecureStore.logEvent(this, "significant_motion", detail)
-        SecureStore.saveOwnTraceEvent(this, "significant_motion", detail, SecureStore.loadUserRetentionDays(this))
-        // Debounce: the one-shot sensor can fire repeatedly; a trigger right after a cycle must not start another one immediately.
-        val minMotion = SecureStore.loadMotionCycleMinIntervalMs(this)
-        val elapsed = System.currentTimeMillis() - cycleStartTs
-        // B3-1: a plain wait (it used to wait for the NEXT trigger, which ended the wait at once in a storm).
-        if (elapsed < minMotion) kotlinx.coroutines.delay(minMotion - elapsed)
-        return trigger
+        return null
     }
 
     /** Waits [ms], or less when a wake-up sensor fires (returned) or the sync alarm wakes the loop (null: the caller looks at the due time again). */

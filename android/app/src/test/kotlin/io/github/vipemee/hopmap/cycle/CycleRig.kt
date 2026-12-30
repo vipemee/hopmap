@@ -13,10 +13,13 @@ import io.github.vipemee.hopmap.group.HopMapOnMemory
 import io.github.vipemee.hopmap.location.ContinuousGnss
 import io.github.vipemee.hopmap.location.LocationForegroundService
 import io.github.vipemee.hopmap.location.LocationProvider
+import io.github.vipemee.hopmap.location.MotionWakeGate
 import io.github.vipemee.hopmap.location.MovementDetector
+import io.github.vipemee.hopmap.location.SignificantMotionWatcher
 import io.github.vipemee.hopmap.location.StepCounter
 import io.github.vipemee.hopmap.store.TraceStore
 import io.github.vipemee.hopmap.sync.SyncReceiver
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.robolectric.Robolectric
@@ -165,6 +168,14 @@ class CycleRig(private val by: By) {
         val shadow = Shadow.extract<Any>(result)
         val done = pending.getDeclaredMethod("getFuture").apply { isAccessible = true }.invoke(shadow) as java.util.concurrent.Future<*>
         done.get(60, TimeUnit.SECONDS)
+    }
+
+    /** The motion sensor of the running service fires. */
+    fun motion() {
+        val watcher = LocationForegroundService::class.java.getDeclaredField("motionWatcher").apply { isAccessible = true }.get(service!!.get()) as SignificantMotionWatcher
+        @Suppress("UNCHECKED_CAST")
+        val channel = SignificantMotionWatcher::class.java.getDeclaredField("triggerChannel").apply { isAccessible = true }.get(watcher) as Channel<MotionWakeGate.Source>
+        channel.trySend(MotionWakeGate.Source.SIGNIFICANT_MOTION)
     }
 
     private fun line(b: Beat): String {
