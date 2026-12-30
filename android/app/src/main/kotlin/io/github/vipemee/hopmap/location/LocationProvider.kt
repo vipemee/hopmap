@@ -66,6 +66,7 @@ object LocationProvider {
     /**
      * Keeps the most accurate fix seen; returns true when the wait can stop: either the fix
      * is qualified, or the max-wait ceiling elapsed since the first fix received.
+     * GW1: a [held] fix (non-GPS, refused by the acceptance rule anyway) never ends the wait before the ceiling.
      */
     private fun keepBest(
         box: Array<Location?>,
@@ -74,12 +75,12 @@ object LocationProvider {
         requireSpeed: Boolean,
         maxWaitMs: Long,
         firstFixAtMs: Long,
+        maxAccuracyM: Float,
+        held: (Location) -> Boolean,
     ): Boolean {
-        val cur = box[0]
-        if (cur == null || !loc.hasAccuracy() || !cur.hasAccuracy() || loc.accuracy <= cur.accuracy) {
-            box[0] = loc
-        }
-        if (isQualified(loc, goodAccuracyM, requireSpeed)) return true
+        fun candidate(l: Location) = GpsFirst.Candidate(l.provider == LocationManager.GPS_PROVIDER, if (l.hasAccuracy()) l.accuracy else null, held(l))
+        if (GpsFirst.replaces(box[0]?.let { candidate(it) }, candidate(loc), maxAccuracyM)) box[0] = loc
+        if (!held(loc) && isQualified(loc, goodAccuracyM, requireSpeed)) return true
         return firstFixAtMs > 0 && System.currentTimeMillis() - firstFixAtMs >= maxWaitMs
     }
 
@@ -187,6 +188,15 @@ object LocationProvider {
         val latch = CountDownLatch(1)
         val oldFix = java.util.concurrent.atomic.AtomicReference<Location?>(null)
         val maxAgeMs = io.github.vipemee.hopmap.auth.MvSettings.ms(context, io.github.vipemee.hopmap.auth.MvSettings.FIX_MAX_AGE_S)
+        // GW1: a precise fused fix that the acceptance rule refuses anyway must not take the GPS its time to answer.
+        val providers = activeProviders(lm)
+        val maxAccM = SecureStore.loadMaxAccuracyM(context)
+        val gpsFirst = io.github.vipemee.hopmap.auth.MvSettings.flag(context, io.github.vipemee.hopmap.auth.MvSettings.GPS_FIRST)
+        val stateNow = MovementState.fromLabel(SecureStore.loadMovementClass(context))
+        val lastGpsMs = PositionGate.lastGpsMs(context)
+        val gpsGuardMs = SecureStore.loadGpsGuardMs(context)
+        val heldSeen = java.util.concurrent.atomic.AtomicBoolean(false)
+        val held = { l: Location -> GpsFirst.holds(gpsFirst, LocationManager.GPS_PROVIDER in providers, l.provider == LocationManager.GPS_PROVIDER, stateNow, lastGpsMs, l.time, gpsGuardMs) }
         val listener = LocationListener { loc ->
             // R3: a cached fix: neither an answer nor a provisional position. The wait goes on for a newer one.
             if (FixAge.isOld(FixAge.ageMs(loc), maxAgeMs)) {
@@ -205,9 +215,9 @@ object LocationProvider {
                     }
                 }
             }
-            if (keepBest(box, loc, goodAccuracyM, requireSpeed, waitNow(), firstFixAt.get())) latch.countDown()
+            if (held(loc)) heldSeen.set(true)
+            if (keepBest(box, loc, goodAccuracyM, requireSpeed, waitNow(), firstFixAt.get(), maxAccM, held)) latch.countDown()
         }
-        val providers = activeProviders(lm)
         if (providers.isEmpty()) {
             throw Exception("No active location provider (location off?)")
         }
@@ -228,7 +238,6 @@ object LocationProvider {
         try {
             // B3-3: the cap is enforced by the clock, not only when another fix happens to arrive (a lone coarse fix used
             // to leave the wait open until the 15 s timeout).
-            val maxAccM = SecureStore.loadMaxAccuracyM(context)
             while (true) {
                 val left = FixWait.remainingMs(System.currentTimeMillis(), t0, firstFixAt.get(), box[0]?.takeIf { it.hasAccuracy() }?.accuracy, waitNow(), timeoutS * 1000L, maxAccM)
                 if (left <= 0L || latch.await(minOf(left, 250L), TimeUnit.MILLISECONDS)) break
@@ -246,7 +255,7 @@ object LocationProvider {
             }
         }
         box[0]?.let {
-            LogFile.log(TAG, "fix wait: ${System.currentTimeMillis() - t0} ms (base $maxWaitMs ms, extended=${extended.get()}, satellites used=${satsUsed}), outcome=${if (it.provider == LocationManager.GPS_PROVIDER) "GPS" else "coarse"}")
+            LogFile.log(TAG, "fix wait: ${System.currentTimeMillis() - t0} ms (base $maxWaitMs ms, extended=${extended.get()}, satellites used=${satsUsed}, waited past non-GPS=${heldSeen.get()}), outcome=${if (it.provider == LocationManager.GPS_PROVIDER) "GPS" else "coarse"}")
             LogFile.log(TAG, "position: fresh fix in ${System.currentTimeMillis() - t0} ms, provider=${it.provider}, accuracy=${if (it.hasAccuracy()) it.accuracy else -1f} m (providers=${providers.joinToString()})")
             SecureStore.saveLastFixSensorMs(context, it.time)
             return tag(it, PointSource.OWN_FRESH)

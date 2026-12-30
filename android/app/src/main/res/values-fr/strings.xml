@@ -169,6 +169,10 @@
     <string name="set_still_stop_seen">...une position au moins ce délai après une position en mouvement est nécessaire pour dire que le déplacement est terminé (secondes)</string>
     <string name="set_mv_confirm_distance">Début d’un trajet en véhicule : après une seule mesure GPS rapide, la distance parcourue la confirme à partir de ce multiple des précisions (0 = désactivé)</string>
     <string name="set_mv_daemon_probation">...application fermée aussi, prendre la position supplémentaire que demande un trajet possible (1 = oui, 0 = non)</string>
+    <string name="set_mv_gps_first">En mouvement, attendre le GPS même si une autre position précise arrive avant (1 = oui, 0 = non)</string>
+    <string name="set_mv_nongps_ride_legs">Sans GPS : nombre de tronçons à vitesse de voiture entre d’autres positions précises avant de laisser le GPS allumé (0 = désactivé)</string>
+    <string name="set_mv_nongps_ride_gap">Sans GPS : temps maximal entre deux de ces positions (secondes)</string>
+    <string name="set_mv_nongps_ride_interval">Sans GPS mais en voiture : temps entre deux vérifications (secondes)</string>
     <string name="set_mv_fix_max_age">Une position mesurée il y a plus longtemps que cela n’est pas nouvelle (secondes, 0 = sans limite)</string>
     <string name="set_mv_park_walk_steps">Parking : ce nombre de pas sur une position à vitesse de marche signifie que la voiture était déjà garée (0 = désactivé)</string>
     <string name="set_mv_disp_dt">Un déplacement vu par une source quelconque compte quand les deux positions sont espacées d’au moins (s ; 0 = désactivé)</string>

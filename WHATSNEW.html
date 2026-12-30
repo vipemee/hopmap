@@ -18,6 +18,30 @@
 <p>Per-release novelties, by category. Newest first.</p>
 
 
+<h2>0.1.0-beta50-dev1 <span class="version">(vs 0.1.0-beta50), branch gps-wait, not published</span></h2>
+
+<div class="fix">
+<h3>Fixes</h3>
+<ul>
+  <li>Drives are no longer lost while the phone is awake. When another precise position came before the GPS, HopMap stopped waiting for the GPS, then refused that other position: on one drive nothing was recorded for 15 minutes. It now goes on waiting for the GPS as long as planned. This also helps at the start of a drive.</li>
+</ul>
+</div>
+
+<div class="improvement">
+<h3>Improvements</h3>
+<ul>
+  <li>When the GPS stays silent but other precise positions show a drive, the GPS stays on and HopMap checks every 30 seconds instead of every 3 minutes. Those positions are not recorded, shown or sent.</li>
+</ul>
+</div>
+
+<div class="improvement">
+<h3>Good to know</h3>
+<ul>
+  <li>Battery: while the phone moves, or up to 10 minutes after a GPS position, a check can keep the GPS on for some seconds more (usually 5 at most, 12 with a good signal, 30 for a retry after a movement). No change for a phone that has been still for longer.</li>
+  <li>Four new values in Settings, Advanced. Not tried on a phone: checked with automatic tests and recorded days only.</li>
+</ul>
+</div>
+
 <h2>0.1.0-beta50 <span class="version">(vs 0.1.0-beta49), pre-release</span></h2>
 
 <div class="fix">

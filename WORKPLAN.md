@@ -14,6 +14,19 @@ How findings were verified:
 
 ---
 
+# A drive lost although the phone was awake: the wait for the GPS was cut short (owner, 2026-12-30 on 0.1.0-beta50, branch gps-wait)
+
+Seen on the owner's phone (Fairphone, Android 16): no point in the trace for about 15 minutes of a drive, and the start of the drive before it seen about 5 minutes late. Diagnostic backup of the same day. New values are Advanced settings with Reset.
+
+Cause: the app was awake and checked 15 times. Each time a precise "fused" position arrived about 20 ms after the start and ended the wait; the acceptance rule then refused it, because only a GPS position counts while the phone moves (or just after a GPS position). So the GPS never got its 5 seconds, nor the 30 seconds of a retry. After three such checks the app said "no GPS signal" and checked every 3 minutes only. In the same drive, a GPS request that stayed open got its first position after 2 seconds.
+
+- [x] GW1. (0.1.0-beta50-dev1; build and unit tests, not seen on a phone) A non-GPS position that the acceptance rule would refuse anyway no longer ends the wait: it is kept aside and the wait for the GPS goes on, up to the existing limits. A usable GPS position wins over it, whatever the two accuracies (`mv_gps_first`). Same function for the service, the alarm and the map refresh.
+- [x] GW2. (0.1.0-beta50-dev1; build, unit tests and local replay of four exports, not seen on a phone) Safety net when the GPS still gives nothing: successive precise non-GPS positions that agree on a drive (distance, time and speed) open the continuous GPS and keep the checks close together (`mv_nongps_ride_legs`, `mv_nongps_ride_gap_s`, `mv_nongps_ride_interval_s`). These positions are never stored in the clean trace, shown or sent, and change neither the movement state nor "still since" (R2a: a false place with "3 m" accuracy exists).
+- [ ] GW3. Owner tests (checklist.md section 0, gw1 to gw3), after the published beta.
+- [ ] GW4. Open, not started: GW2 works in the recording service only, not when the alarm records alone (no continuous GPS there). Why Android had a fused position but no recent GPS position to borrow is not known.
+
+---
+
 # Recording not restarted, wrong "still since", old positions, car taken for a bike (owner, 2026-12-29 on 0.1.0-beta49, branch recording-restart)
 
 Seen on two phones on 2026-12-29: the other phone (a Samsung, Android 17) and the owner's phone (Fairphone, Android 16). New values are Advanced settings with Reset.

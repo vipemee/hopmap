@@ -22,6 +22,13 @@ object NoGpsFix {
         else -> true
     }
 
+    /** The next check: at least [noFixMs] without a GPS signal; but during a drive that other positions show (GW2), at most [rideMs]. */
+    fun interval(plannedMs: Long, inNoFix: Boolean, noFixMs: Long, rideWithoutGps: Boolean, rideMs: Long): Long = when {
+        rideWithoutGps -> if (rideMs > 0L) minOf(plannedMs, rideMs) else plannedMs
+        inNoFix -> maxOf(plannedMs, noFixMs)
+        else -> plannedMs
+    }
+
     fun advance(st: State, usable: Boolean, nowMs: Long, minCycles: Int): Step {
         if (usable) {
             val was = st.active(minCycles)

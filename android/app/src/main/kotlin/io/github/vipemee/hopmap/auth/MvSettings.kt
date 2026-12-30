@@ -187,7 +187,15 @@ object MvSettings {
     // R3: a fix received now may have been measured minutes ago
     val FIX_MAX_AGE_S = S("mv_fix_max_age_s", 30f, R.string.set_mv_fix_max_age)
 
+    // GW1: a non-GPS fix that would be refused does not end the wait for the GPS
+    val GPS_FIRST = S("mv_gps_first", 1f, R.string.set_mv_gps_first)
+    // GW2: no GPS, but precise non-GPS fixes that follow each other like a drive
+    val NONGPS_RIDE_LEGS = S("mv_nongps_ride_legs", 2f, R.string.set_mv_nongps_ride_legs)
+    val NONGPS_RIDE_GAP_S = S("mv_nongps_ride_gap_s", 240f, R.string.set_mv_nongps_ride_gap)
+    val NONGPS_RIDE_INTERVAL_S = S("mv_nongps_ride_interval_s", 30f, R.string.set_mv_nongps_ride_interval)
+
     val ALL: List<S> = listOf(
+        GPS_FIRST, NONGPS_RIDE_LEGS, NONGPS_RIDE_GAP_S, NONGPS_RIDE_INTERVAL_S,
         RESTART_MAX, RESTART_WAIT_S, RESTART_WARN, STILL_MOVE_M, STILL_MOVE_NET_M, STILL_STOP_SEEN_S, CONFIRM_BY_DISTANCE, DAEMON_PROBATION, FIX_MAX_AGE_S,
         MAP_WAIT_S, MAP_FRESH_S, STILL_SINCE_MIN,
         AFTER_TRIP_MIN, AFTER_TRIP_S, AFTER_TRIP_COARSE_CHECKS, AFTER_TRIP_COARSE_S, MOTION_DETECT,

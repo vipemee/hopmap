@@ -260,6 +260,7 @@ class LocationForegroundService : Service() {
                 val stillNow = !(detector?.moving ?: true) // MV8: the accelerometer reports stillness (its own delay)
                 val stillP = SecureStore.loadStillStopParams(this)
                 noFixNow = noteFixOutcome(!oldFix && NoGpsFix.usable(preVerdict), StillStop.noFixCycles(SecureStore.loadNoFixCycles(this), MovementState.fromLabel(SecureStore.loadMovementClass(this)), stillNow, stillP)).inNoFix
+                noteNonGpsRide(loc, !oldFix && NoGpsFix.usable(preVerdict) && loc.provider == android.location.LocationManager.GPS_PROVIDER, oldFix) // GW2
                 var evidence = ImpliedSpeed.Evidence()
                 val prevState = machine.state
                 val gateNow = SecureStore.loadVehicleGate(this)
@@ -365,7 +366,8 @@ class LocationForegroundService : Service() {
                 NextCycle.note(this, oldFix || !(loc.hasAccuracy() && loc.accuracy <= SecureStore.loadMaxAccuracyM(this)), !noFixNow && machine.displacementSeen && machine.state == MovementState.STOPPED)
                 // A2-3: continuous GNSS while in a vehicle (setting), off otherwise.
                 // F3-2: duty-cycled (relaxed when speed and heading are steady, closed after a still minute).
-                if (machine.state == MovementState.VEHICLE && SecureStore.loadVehicleContinuousGps(this)) {
+                // GW2: also while other precise positions show a drive and the GPS says nothing.
+                if ((machine.state == MovementState.VEHICLE || rideWithoutGps) && SecureStore.loadVehicleContinuousGps(this)) {
                     ContinuousGnss.noteCycleFix(lastSpeed)
                     ContinuousGnss.ensure(
                         this, SecureStore.loadVehicleGpsIntervalMs(this), SecureStore.loadVehicleGpsMinDistanceM(this),
@@ -505,6 +507,8 @@ class LocationForegroundService : Service() {
                 LogFile.log(TAG, "cycle error (position queued): ${e.message}")
                 io.github.vipemee.hopmap.sync.NetBackoff.noteFailure(this, e)
                 if (geojson == null) {
+                    ride = NonGpsRide.State() // GW2: no fix, no series
+                    rideWithoutGps = false
                     val why = io.github.vipemee.hopmap.sync.CycleNotes.reasonOf(e)
                     io.github.vipemee.hopmap.sync.CycleNotes.skipped(this, why) // F5-2
                     io.github.vipemee.hopmap.util.CycleRing.record(this, io.github.vipemee.hopmap.util.CycleRing.format(System.currentTimeMillis(), null, null, why, machine.state.label), SecureStore.loadCycleRingLines(this)) // MV6
@@ -524,7 +528,7 @@ class LocationForegroundService : Service() {
             // the foreground loop keeps the daemon alive while the app process lives.
             // The alarm interval follows the same movement state as this loop.
             io.github.vipemee.hopmap.sync.StatusPublisher.answerIfWatched(this) // F6: the watch answer, then re-arm
-            val normalInterval = io.github.vipemee.hopmap.sync.WatchMode.capInterval(this, AdaptiveInterval.next(this, machine.state, SecureStore.loadIntervalTargets(this)).let { if (noFixNow) maxOf(it, SecureStore.loadNoFixIntervalMs(this)) else it })
+            val normalInterval = io.github.vipemee.hopmap.sync.WatchMode.capInterval(this, AdaptiveInterval.next(this, machine.state, SecureStore.loadIntervalTargets(this)).let { NoGpsFix.interval(it, noFixNow, SecureStore.loadNoFixIntervalMs(this), rideWithoutGps, io.github.vipemee.hopmap.auth.MvSettings.ms(this, io.github.vipemee.hopmap.auth.MvSettings.NONGPS_RIDE_INTERVAL_S)) })
             // BF2: a motion-triggered cycle (or its retry) with no acceptable fix is retried soon, up to a cap, instead of sleeping the stopped interval.
             val retryDecision = MotionRetryPolicy.decide(thisWokenMoved, thisRetry, accepted, retriesDone, SecureStore.loadMotionRetryMax(this), SecureStore.loadMotionRetryDelayMs(this), normalInterval)
             retryPending = retryDecision.retry
@@ -588,6 +592,20 @@ class LocationForegroundService : Service() {
             if (motion != null) motion.onReceive { it }
             cycles.wake.onReceive { null }
         }
+    }
+
+    private var ride = NonGpsRide.State()
+    private var rideWithoutGps = false
+
+    /** GW2: precise non-GPS fixes in a row that look like a drive: a reason to look harder for the GPS, never a position. */
+    private fun noteNonGpsRide(loc: android.location.Location, usableGps: Boolean, old: Boolean) {
+        val m = io.github.vipemee.hopmap.auth.MvSettings
+        val p = NonGpsRide.Params(m.get(this, m.NONGPS_RIDE_LEGS).toInt(), SecureStore.loadGoodAccuracyM(this), SecureStore.loadVehicleSpeedMps(this), SecureStore.loadMaxSpeedMps(this), m.ms(this, m.NONGPS_RIDE_GAP_S))
+        val nonGps = !usableGps && !old && loc.provider != android.location.LocationManager.GPS_PROVIDER && loc.hasAccuracy() && loc.hasSpeed()
+        ride = NonGpsRide.advance(ride, if (nonGps) NonGpsRide.Fix(loc.latitude, loc.longitude, loc.time, loc.accuracy, loc.speed) else null, p)
+        val now = ride.active(p)
+        if (now != rideWithoutGps) LogFile.log(TAG, if (now) "no GPS fix, but other precise positions agree on a drive (${ride.legs} legs): continuous GPS, close checks" else "drive without GPS: over (${if (usableGps) "GPS fix" else "the positions no longer agree"})")
+        rideWithoutGps = now
     }
 
     /** MV4: feeds the no-GPS tracker with this cycle's outcome, persists it, writes the events, and stamps the recovery gap reason. */
