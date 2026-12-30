@@ -94,7 +94,7 @@ dependencies {
 
     // Murena account, groups and MLS (RFC 9420, mls-kmp), the same code as FrogTick (see settings.gradle.kts). It brings
     // OkHttp, also used for the private trace (WebDAV methods refused by HttpURLConnection; TLS = system authorities).
-    implementation("io.github.vipemee:pond-kit:0.5.1")
+    implementation("io.github.vipemee:pond-kit:0.6.0")
 
     // Carte FOSS : MapLibre Native + tuiles OSM (assets/osm-style.json, URL configurable, cache local).
     implementation("org.maplibre.gl:android-sdk:11.13.5")
