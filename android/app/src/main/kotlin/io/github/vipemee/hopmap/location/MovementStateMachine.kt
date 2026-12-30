@@ -205,6 +205,9 @@ class MovementStateMachine(
     /** A vehicle again: the steps before it say nothing about the end of this ride. */
     private fun forgetWalk() { walkSinceMs = 0L; walkLastMs = 0L; partialAtMs = 0L; resetStepHits() }
 
+    /** A2: the ride is over. Neither its hold nor its readings may bring the state back at the next fix without a speed. */
+    private fun forgetRide() { lastVehicleSpeedAtMs = 0L; vehicleHits = 0; fastHits = 0; lastGpsHitAtMs = 0L }
+
     private fun noteVehicleWalk(nowMs: Long) {
         if (walkSinceMs <= 0L) return
         vehicleWalk = VehicleWalk(walkSinceMs, if (state == MovementState.WALKING) nowMs else walkLastMs, nowMs)
@@ -246,12 +249,9 @@ class MovementStateMachine(
         state = MovementState.STOPPED
         candidate = null
         candidateSinceMs = 0L
-        lastVehicleSpeedAtMs = 0L
-        vehicleHits = 0
-        lastGpsHitAtMs = 0L
+        forgetRide()
         walkEvidenceSinceMs = 0L
         slowHits = 0
-        fastHits = 0
         lowSatSinceMs = 0L
         lastEvalAtMs = nowMs
         offVehicleSinceMs = 0L
@@ -461,10 +461,7 @@ class MovementStateMachine(
                 candidate = null
                 candidateSinceMs = 0L
                 offVehicleSinceMs = 0L
-                // The ride is over: neither its hold nor its hits may bring the state back at the next fix without a speed.
-                lastVehicleSpeedAtMs = 0L
-                vehicleHits = 0
-                fastHits = 0
+                forgetRide()
                 slowHits = 0
                 noteVehicleWalk(nowMs)
                 note("walking(steps)", null)
@@ -607,7 +604,7 @@ class MovementStateMachine(
             candidate = null
             candidateSinceMs = 0L
             offVehicleSinceMs = 0L
-            if (wasVehicle) noteVehicleWalk(nowMs)
+            if (wasVehicle) { noteVehicleWalk(nowMs); forgetRide() }
             if (state == MovementState.VEHICLE) forgetWalk()
         }
         return state
