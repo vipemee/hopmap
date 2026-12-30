@@ -81,7 +81,10 @@ object FakeKeys {
 
 /** The files and shares of a few accounts, each request checked by the app's guard. */
 class MemoryServer {
-    private class Share(val id: Long, val owner: String, val path: String, val with: String, val note: String)
+    private class Share(val id: Long, val owner: String, val path: String, val with: String, val note: String) {
+        /** Where the recipient has it: at the top of their files, until they move it. */
+        @Volatile var mount = path.substringAfterLast('/')
+    }
     val files = ConcurrentSkipListMap<String, ByteArray>()
     private val shares = CopyOnWriteArrayList<Share>()
     private var version = 0L
@@ -95,9 +98,8 @@ class MemoryServer {
             guard.check(path)
             if (offline) throw ConnectException("no network")
             if (broken?.let { path.startsWith(it) } == true) throw Cloud.Refused("HTTP 500", "")
-            val first = path.substringBefore('/')
-            val share = shares.firstOrNull { it.with == user && it.path.endsWith(first) } ?: return "$user:$path"
-            return "${share.owner}:${share.path}${path.removePrefix(first)}"
+            val share = shares.firstOrNull { it.with == user && (path == it.mount || path.startsWith(it.mount + "/")) } ?: return "$user:$path"
+            return "${share.owner}:${share.path}${path.removePrefix(share.mount)}"
         }
         override fun list(path: String) = real(path).let { dir ->
             files.keys.toList().filter { it.startsWith("$dir/") }.groupBy { it.removePrefix("$dir/").substringBefore('/') }
@@ -109,6 +111,12 @@ class MemoryServer {
             files[real(path)] = data
         }
         override fun mkdir(path: String) = guard.check(path)
+        /** Only a received folder, as a whole. */
+        override fun move(from: String, to: String) {
+            real(from)
+            real(to)
+            (shares.firstOrNull { it.with == user && it.mount == from } ?: throw Cloud.NotFound(from)).mount = to
+        }
         override fun delete(path: String) {
             val p = real(path)
             files.keys.removeAll { it == p || it.startsWith("$p/") }
@@ -120,8 +128,8 @@ class MemoryServer {
             return version
         }
         override fun unshare(shareId: Long) { shares.removeAll { it.id == shareId } }
-        override fun received() = shares.filter { it.with == user }.map { it.path.substringAfterLast('/') to it }
-            .map { (name, share) -> Cloud.Received("/$name", name, share.owner, share.note) }
+        override fun received() = shares.filter { it.with == user }
+            .map { Cloud.Received("/${it.mount}", it.mount, it.owner, it.note, it.id) }
     }
 }
 

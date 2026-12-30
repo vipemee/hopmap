@@ -1687,3 +1687,11 @@ The owner chose to keep the way keys are passed on (by the creator's phone, neve
 - [x] FJ1. After an accepted invitation: "Joining the group…", no more "approval". While someone is expected, both phones look for each other, also with the app closed (pond-kit's own job, apart from the recording cycle).
 - [ ] FJ2. Tag pond-kit v0.6.1 before the release (after merging).
 - [ ] FJ3. Owner device test: accept an invitation while HopMap is closed on the creator's phone; the member comes in within a few minutes.
+
+
+## TG. Group folders out of the top of the files (owner, 2026-12-30)
+Branch `tidy-group-folders`, with pond-kit 0.7.0 (on top of 0.6.0). Not published; the version number is chosen at the release.
+- [x] A member's group folder is moved into the app's folder, groups already joined included; found again when it was moved
+- [x] Leaving a group gives the share back; the files of the group are never deleted by it
+- [ ] Tag pond-kit v0.7.0 before the release (after merging)
+- [ ] Owner device test

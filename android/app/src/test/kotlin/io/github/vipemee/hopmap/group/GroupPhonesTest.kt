@@ -50,6 +50,7 @@ class GroupPhonesTest {
         bob.now { join(invitations().single()) }
         assertNull(alice.syncNow())
         assertNull(bob.syncNow())
+        assertEquals("the received folder is in the app's own", "HopMap/$id", bob.views.single().folder)
         SecureStore.saveSharingActive(app, true)
         return id
     }
