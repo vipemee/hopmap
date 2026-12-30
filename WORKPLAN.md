@@ -14,6 +14,20 @@ How findings were verified:
 
 ---
 
+# One recording cycle for the service, the alarm and the map (owner, 2026-12-30, "Restructure first", branch one-cycle)
+
+From the audit `docs/AUDIT-RECORDING.md`: the recording cycle exists three times and the copies disagree. Nothing is published before the service and the alarm share one cycle, checked by replaying the owner's backups (local only, never in the repo). One commit per step. The service's behaviour is the reference.
+
+- [x] OC1. (built and run) Safety net: the real service and the real alarm run on a simulated phone with recorded or invented fixes; each check gives one line (state, candidate, verdict). The same tests run before and after the change.
+- [ ] OC2. One class, `RecordingCycle`, for the service and the alarm, with the decisions in `CycleRules` (no Android). What differs between callers is an explicit input (`CycleCaller`). The map refresh shares the part that judges and stores a position, not the movement state.
+- [ ] OC3. One lock for a whole cycle, every wait bounded, the map stays quick. A late service that the alarm takes over is no longer refused as a duplicate (audit C2).
+- [ ] OC4. Faults of the audit, one commit each: A1 (check soon after a movement), A2 (parked phone back to "vehicle"), A3 (a walk confirmed by a non-GPS position or without steps), A4 (a non-GPS position just after a GPS one counted as usable), D2 (parking and segments after a correction by the owner).
+- [ ] OC5. Dead code of the audit, section E.
+- [ ] OC6. Owner tests (checklist.md section 0, oc1 and following), after the published beta.
+- [ ] OC7. Open, not started: D1 (bike next to a vehicle ride, owner's decision), the number of settings, one planner for the next delay (retry, quick check, watch), the list of events.
+
+---
+
 # A drive lost although the phone was awake: the wait for the GPS was cut short (owner, 2026-12-30 on 0.1.0-beta50, branch gps-wait)
 
 Seen on the owner's phone (Fairphone, Android 16): no point in the trace for about 15 minutes of a drive, and the start of the drive before it seen about 5 minutes late. Diagnostic backup of the same day. New values are Advanced settings with Reset.
