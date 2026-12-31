@@ -50,7 +50,7 @@ object GroupSync {
         null
     }
 
-    private fun joined(context: Context): List<GroupView> = pond(context)?.views.orEmpty().filter { it.joined }
+    fun joined(context: Context): List<GroupView> = pond(context)?.views.orEmpty().filter { it.joined }
 
     /** The group shown on the map: the one the user chose, else the first one. */
     fun active(context: Context): GroupView? {
@@ -96,16 +96,35 @@ object GroupSync {
         private val shown = active(context)?.id
 
         override fun exchange(session: Pond.Session, group: GroupState) {
-            if (group.groupId != shown) return
+            val messages = context.pond.messages(group.groupId) ?: return
+            // One must not stop the other; the first failure is reported.
+            val results = listOf(
+                runCatching { if (group.groupId == shown) readPositions(session, group, messages) },
+                runCatching { MeetingSync.exchange(context, session.cloud, messages, group) },
+            )
+            results.forEach { it.getOrThrow() }
+        }
+
+        private fun readPositions(session: Pond.Session, group: GroupState, messages: GroupMessages) {
             val pond = context.pond
-            val messages = pond.messages(group.groupId) ?: return
             val known = GroupPositions.fromJson(pond.data(group.groupId)?.optJSONObject(POSITIONS))
             try {
                 GroupPositions.read(session.cloud, messages, group.folder, group.memberId, known)
             } finally {
-                pond.setData(group.groupId, JSONObject().put(POSITIONS, GroupPositions.toJson(known)))
+                changeData(context, group.groupId) { it.put(POSITIONS, GroupPositions.toJson(known)) }
             }
         }
+    }
+
+    /** What HopMap remembers about a group. */
+    fun data(context: Context, groupId: String): JSONObject? = pond(context)?.data(groupId)
+
+    private val dataLock = Any()
+
+    /** The only way to change it: a round and the user may do it at the same time. */
+    fun changeData(context: Context, groupId: String, what: (JSONObject) -> Unit) = synchronized(dataLock) {
+        val pond = context.pond
+        pond.setData(groupId, JSONObject(pond.data(groupId)?.toString() ?: "{}").also(what))
     }
 
     /** What the map shows of a group: the last positions read, and this phone's own. */

@@ -42,18 +42,7 @@ class GroupPhonesTest {
     private fun mine(id: String) = GroupPositions.file("alice:HopMap/$id", alice.views.first { it.id == id }.memberId)
     private fun theirs(id: String) = GroupPositions.file("alice:HopMap/$id", bob.id)
 
-    private fun together(): String {
-        alice.signedIn(account("alice"))
-        bob.signedIn(account("bob"))
-        val id = alice.now { create("Family") }
-        alice.now { invite(id, "bob") }
-        bob.now { join(invitations().single()) }
-        assertNull(alice.syncNow())
-        assertNull(bob.syncNow())
-        assertEquals("the received folder is in the app's own", "HopMap/$id", bob.views.single().folder)
-        SecureStore.saveSharingActive(app, true)
-        return id
-    }
+    private fun together() = app.together(bob)
 
     private fun reads(phone: Pond, id: String): Map<String, GroupPositions.Read> = LinkedHashMap<String, GroupPositions.Read>().also {
         GroupPositions.read(phone.cloud!!, phone.messages(id)!!, phone.views.single().folder, phone.id, it)

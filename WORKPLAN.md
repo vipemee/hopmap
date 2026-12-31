@@ -14,6 +14,20 @@ How findings were verified:
 
 ---
 
+# Direction to a place, a member or a meeting point (owner, 2026-12-31 branch go-to, in 0.1.0-beta53)
+
+Asked by the owner: a direction to the parking that ignores the recorded walk; and members of a group who find each other, by a point of the map or by a member, on the screen with the compass and the metres. Also alone, to go to a point of the map.
+
+- [x] GT1. (build and unit tests, not seen on a phone) (P1) Parking card: two choices, back along the recorded steps (as before) and a straight line to the parking (the trace is never read).
+- [x] GT2. (build and unit tests, not seen on a phone) (P1) Long press on the map: "Go to this point" or "Mark parking here" (same confirmation as before). No group and no account needed.
+- [x] GT3. (build and unit tests, not seen on a phone) (P1) A member's bubble (another person, or another phone of the owner) opens the direction to them. The target follows their newest known position, asked for with the existing watch request and its limits; its age is always shown; arrival is not final; a member who stops sharing takes the arrow away.
+- [x] GT4. (build and unit tests, not seen on a phone) (P1) One screen for both: the direction modes show one distance, no path, no GPX; landscape, largest font, TalkBack (direction and distance spoken, paced by a setting).
+- [x] GT5. (build, unit tests with several phones on a server in memory, not seen on a phone nor on a real account) (P1) Meeting point: "Meet here" on a point of the map, sent sealed to one group. The others see it on their map, with who and when, and get one notification that opens the direction. One per group (the newest wins), cancelled by its author for everybody, hidden by anyone on their own phone, gone by itself after a duration (setting, 3 hours). It neither needs nor starts the sharing of a position, and adds no wake-up.
+- [ ] GT7. Open, for the owner: while recording is off on a phone, it learns of a meeting point only when HopMap is opened (no wake-up is scheduled then).
+- [ ] GT6. Owner tests (checklist.md section 0, gt1 and following), after the published beta.
+
+---
+
 # One recording cycle for the service, the alarm and the map (owner, 2026-12-30, "Restructure first", branch one-cycle)
 
 From the audit `docs/AUDIT-RECORDING.md`: the recording cycle exists three times and the copies disagree. Nothing is published before the service and the alarm share one cycle, checked by replaying the owner's backups (local only, never in the repo). One commit per step. The service's behaviour is the reference.

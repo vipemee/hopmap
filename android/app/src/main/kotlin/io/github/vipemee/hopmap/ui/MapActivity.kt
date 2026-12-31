@@ -33,6 +33,7 @@ import io.github.vipemee.hopmap.auth.MvSettings
 import io.github.vipemee.hopmap.auth.SecureStore
 import io.github.vipemee.hopmap.group.GroupPositions
 import io.github.vipemee.hopmap.group.GroupSync
+import io.github.vipemee.hopmap.group.MeetingSync
 import io.github.vipemee.hopmap.group.HopMapHost
 import io.github.vipemee.pond.ui.AnimalStyles
 import io.github.vipemee.pond.ui.GroupsActivity
@@ -138,6 +139,7 @@ class MapActivity : AppCompatActivity() {
 
     /** FW: the bubble of a tapped group member; the members on the map by marker id; true once the groups were read since the screen came back. */
     private var bubble: MemberBubble? = null
+    private val words by lazy { MemberWords(this) }
     private val members = LinkedHashMap<Long, MemberBubble.Member>()
     @Volatile private var groupsRead = false
 
@@ -149,7 +151,8 @@ class MapActivity : AppCompatActivity() {
                 override fun onFinish() = done()
             })
         },
-        { formatLocalMs(it) },
+        { words.formatLocalMs(it) },
+        { m -> GroupSync.active(this)?.let { startActivity(DirectionTarget.Member(it.id, m.key, m.name).intent(this)) } },
     ).also { bubble = it }
 
     /** FW: a tap on a group member (its icon, or its line in the list): the bubble, and the request for fresh positions if none is running. */
@@ -178,6 +181,13 @@ class MapActivity : AppCompatActivity() {
         if (deviceRows.isEmpty()) {
             box.addView(TextView(this).apply { setText(R.string.phones_none) })
         }
+        // GT5: markers cannot be reached with TalkBack.
+        for (s in MeetingSync.shown(this)) box.addView(TextView(this).apply {
+            text = getString(R.string.meet_title) + "\n" + words.meetingLine(s)
+            setPadding(pad / 2, pad / 2, pad / 2, pad / 2)
+            minHeight = dp(48)
+            setOnClickListener { dialog.dismiss(); showMeeting(s) }
+        })
         for (row in deviceRows) {
             val line = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
             line.addView(ImageView(this).apply {
@@ -186,7 +196,7 @@ class MapActivity : AppCompatActivity() {
             })
             val label = TextView(this).apply {
                 // SB: a member whose phone still reports is not shown with the age of its position.
-                text = row.label + (row.presence()?.let { "\n" + it } ?: lastSeenLabel(row.ts)?.let { " · $it" } ?: "") + "\n" + row.account
+                text = row.label + (row.presence()?.let { "\n" + it } ?: words.lastSeenLabel(row.ts)?.let { " · $it" } ?: "") + "\n" + row.account
                 setPadding(pad / 2, pad / 2, pad / 2, pad / 2)
                 setOnClickListener {
                     moveMap(TraceCamera.Move.USER_ASKED, "phone tapped", 16.0, CameraUpdateFactory.newLatLngZoom(row.ll, 16.0), animate = true)
@@ -803,7 +813,7 @@ class MapActivity : AppCompatActivity() {
                     val fresh = if (traceMode) JSONArray() else syncOnce()
                     if (!traceMode && fresh.length() > 0) {
                         withContext(Dispatchers.Main) { if (!traceMode) drawPoints(fresh) }
-                    }
+                    } else if (!traceMode) withContext(Dispatchers.Main) { drawMeetings() }
                     if (!openedForTrace && GroupSync.active(this@MapActivity) != null) withContext(Dispatchers.Main) { GroupCard.askToShare(this@MapActivity) }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e // F3: a cancelled job (screen closed, mode switched) is no error
@@ -837,7 +847,7 @@ class MapActivity : AppCompatActivity() {
             val sentence = io.github.vipemee.hopmap.sync.StatusSentence.compose(
                 st, now, own = true, nextCheckMs = SecureStore.loadNextFixDueTs(this), checkedMs = SecureStore.loadLastCheckTs(this).takeIf { it > 0L } ?: SecureStore.loadLastCycleTs(this),
             )
-            val text = renderSentence(sentence)
+            val text = words.renderSentence(sentence)
             // F2: a warning the owner dismissed stays hidden until the reason (or its start) changes.
             val warns = io.github.vipemee.hopmap.sync.StatusSentence.needsBadge(sentence)
             val dismissed = io.github.vipemee.hopmap.sync.GaspPolicy.dismissed(SecureStore.loadWarningDismissed(this), st.reason, st.reasonSince)
@@ -845,7 +855,7 @@ class MapActivity : AppCompatActivity() {
             val key = if (warns) io.github.vipemee.hopmap.sync.GaspPolicy.dismissKey(st.reason, st.reasonSince) else null
             val ws = io.github.vipemee.hopmap.sync.WatchMode.state(this)
             val banner = if (io.github.vipemee.hopmap.sync.WatchMode.active(this, now)) {
-                getString(R.string.watch_banner, (SecureStore.loadWatchFixIntervalMs(this) / 1000).toInt(), formatClock(ws.leaseUntil))
+                getString(R.string.watch_banner, (SecureStore.loadWatchFixIntervalMs(this) / 1000).toInt(), words.formatClock(ws.leaseUntil))
             } else null
             withContext(Dispatchers.Main) {
                 val badgeChanged = badge != ownStatusBadge
@@ -865,77 +875,6 @@ class MapActivity : AppCompatActivity() {
         } catch (e: Exception) {
             LogFile.log(TAG, "status line: ${LogFile.brief(e)}")
         }
-    }
-
-    /** ST1: the sentence of a group member from the `hopmap_status` of its position (the same rule as the viewer), or null when it has none. */
-    private fun memberSentence(p: org.json.JSONObject?): io.github.vipemee.hopmap.sync.StatusSentence.Sentence? {
-        val o = p?.optJSONObject("hopmap_status") ?: return null
-        val st = io.github.vipemee.hopmap.sync.StatusReport.fromJson(o.toString()) ?: return null
-        return io.github.vipemee.hopmap.sync.StatusSentence.compose(st, System.currentTimeMillis(), providerHint = p.optString("provider", "").ifEmpty { null })
-    }
-
-    /** SB: "Here, still for 35 min · checked 2 min ago" for a member at this moment, or null (see [MemberPresence]). */
-    private fun presenceLine(f: JSONObject): Pair<MemberPresence.Kind, String>? {
-        val p = f.optJSONObject("properties") ?: return null
-        val st = p.optJSONObject("hopmap_status")?.let { io.github.vipemee.hopmap.sync.StatusReport.fromJson(it.toString()) } ?: return null
-        val sentence = memberSentence(p) ?: return null
-        val presence = MemberPresence.of(st, sentence) ?: return null
-        val now = System.currentTimeMillis()
-        val news = lastSeenLabel(RefreshWait.snapshot(f).stamp)
-        val line = when (presence.kind) {
-            MemberPresence.Kind.MOVING -> getString(R.string.presence_moving, lastSeenLabel(RefreshWait.snapshot(f).placeAt) ?: return null) // FB2: when it was measured, not when it was sent
-            MemberPresence.Kind.PROBABLY_STILL -> getString(R.string.presence_probably_still, news ?: return null)
-            MemberPresence.Kind.STILL -> {
-                val since = presence.stillSinceMs
-                val longest = (io.github.vipemee.hopmap.auth.MvSettings.get(this, io.github.vipemee.hopmap.auth.MvSettings.STILL_SINCE_MIN) * 60_000f).toLong()
-                val asTime = MemberPresence.asStartTime(since, now, longest)
-                val still = if (!asTime) {
-                    val ms = (now - since).coerceAtLeast(0L)
-                    if (ms >= 60_000L) getString(R.string.dur_min, ms / 60_000L) else getString(R.string.dur_sec, ms / 1000L)
-                } else {
-                    val zone = java.time.ZoneId.systemDefault()
-                    fun day(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
-                    if (day(since) == day(now)) formatClock(since) else formatLocalMs(since)
-                }
-                val checked = lastSeenLabel(presence.checkedMs)
-                if (checked != null) getString(if (asTime) R.string.presence_still_since else R.string.presence_still_for, still, checked)
-                else getString(if (asTime) R.string.presence_still_since_news else R.string.presence_still_for_news, still, news ?: return null)
-            }
-        }
-        // A check that did not get a GPS position is never passed off as one.
-        return presence.kind to line + when (presence.checkSrc) {
-            io.github.vipemee.hopmap.sync.CheckSource.COARSE -> " " + getString(R.string.presence_check_coarse)
-            io.github.vipemee.hopmap.sync.CheckSource.NONE -> " " + getString(R.string.presence_check_none)
-            else -> ""
-        }
-    }
-
-    /** The word values of a status sentence are contract values: translated only here, for display. */
-    private fun statusWord(v: String): String = when (v) {
-        "network" -> getString(R.string.src_network)
-        "fused" -> getString(R.string.src_fused)
-        "approximate" -> getString(R.string.src_approximate)
-        "still" -> getString(R.string.state_still)
-        "moving" -> getString(R.string.state_moving)
-        else -> v
-    }
-
-    private fun formatClock(ms: Long): String =
-        java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(ms))
-
-    private fun renderSentence(s: io.github.vipemee.hopmap.sync.StatusSentence.Sentence): String {
-        val id = resources.getIdentifier(s.key, "string", packageName)
-        if (id == 0) return ""
-        val args = s.args.map {
-            when (it) {
-                is io.github.vipemee.hopmap.sync.StatusSentence.Arg.Time -> formatClock(it.ms)
-                is io.github.vipemee.hopmap.sync.StatusSentence.Arg.Duration ->
-                    if (it.ms >= 60_000L) getString(R.string.dur_min, it.ms / 60_000L) else getString(R.string.dur_sec, it.ms / 1000L)
-                is io.github.vipemee.hopmap.sync.StatusSentence.Arg.Num -> it.n.toInt()
-                is io.github.vipemee.hopmap.sync.StatusSentence.Arg.Text -> statusWord(it.s)
-            }
-        }
-        return getString(id, *args.toTypedArray())
     }
 
     override fun onPause() {
@@ -1111,6 +1050,8 @@ class MapActivity : AppCompatActivity() {
         }
         // D8: the arrow screen to the car (the reversed walk since the parking, else a straight arrow).
         binding.btnCarWalk.setOnClickListener { startActivity(Intent(this, ReturnActivity::class.java).putExtra(ReturnActivity.EXTRA_CAR, true)) }
+        // GT1: the parking alone, whatever was walked since.
+        binding.btnCarStraight.setOnClickListener { startActivity(DirectionTarget.Parking.intent(this)) }
         binding.btnCarOpen.setOnClickListener {
             val r = carRecord ?: return@setOnClickListener
             // A plain geo: link to the parking point, opened by the app the owner picks (user-triggered hand-off).
@@ -1167,7 +1108,103 @@ class MapActivity : AppCompatActivity() {
         binding.carCard.layoutParams = lp
     }
 
-    /** Long press on the map: "Mark parking here?" then the place pressed becomes the parking. */
+    /** GT2: long press on the map: what to do with the place pressed. */
+    private fun askPoint(ll: LatLng) {
+        val choices = listOf<Pair<Int, () -> Unit>>(
+            R.string.point_go to { startActivity(DirectionTarget.Point(ll.latitude, ll.longitude).intent(this)) },
+            R.string.point_parking to { askMarkParking(ll) },
+        ) + if (GroupSync.joined(this).isEmpty()) emptyList() else listOf(R.string.meet_here to { askMeeting(ll) })
+        androidx.appcompat.app.AlertDialog.Builder(this).setTitle(R.string.point_title)
+            .setItems(choices.map { getString(it.first) }.toTypedArray()) { _, i -> choices[i].second() }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    // ------------------------------------------------------------------ GT5: meeting points
+
+    /** By marker id. */
+    private val meetings = LinkedHashMap<Long, Pair<Marker, MeetingSync.Shown>>()
+
+    private fun askMeeting(ll: LatLng) {
+        val groups = GroupSync.joined(this)
+        if (groups.size == 1) return confirmMeeting(groups.single(), ll)
+        androidx.appcompat.app.AlertDialog.Builder(this).setTitle(R.string.meet_which_group)
+            .setItems(groups.map { it.name }.toTypedArray()) { _, i -> confirmMeeting(groups[i], ll) }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    /** Who will see it, before anything is sent. */
+    private fun confirmMeeting(group: io.github.vipemee.pond.GroupView, ll: LatLng) {
+        val people = MemberPoints.People.of(group) { SecureStore.loadAccount(this)?.login }
+        val names = group.members.filter { it.id != group.memberId && it.id !in group.left }.map { people.accountOf(it.id) ?: "" }
+            .filter { it.isNotEmpty() && it != people.ownAccount }.distinct()
+        val lasts = io.github.vipemee.hopmap.days.DayText.duration((MvSettings.get(this, MvSettings.MEET_HOURS) * 3600f).toLong())
+        val text = listOfNotNull(
+            if (names.isEmpty()) getString(R.string.meet_ask_nobody, group.name) else getString(R.string.meet_ask, group.name, names.joinToString(", ")),
+            getString(R.string.meet_ask_more, lasts),
+            if (MeetingSync.shown(this, group) != null) getString(R.string.meet_ask_replaces) else null,
+        ).joinToString("\n\n")
+        androidx.appcompat.app.AlertDialog.Builder(this).setTitle(R.string.meet_ask_title).setMessage(text)
+            .setPositiveButton(R.string.meet_send) { _, _ ->
+                changeMeeting(R.string.meet_sent) { MeetingSync.propose(applicationContext, group, ll.latitude, ll.longitude, ::meetingsChanged) }
+            }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    private fun meetingsChanged() = runOnUiThread { if (!isDestroyed) drawMeetings() }
+
+    /** [change] blocks, and says whether the server has it. */
+    private fun changeMeeting(done: Int, change: () -> Boolean) {
+        uiScope.launch(Dispatchers.IO) {
+            val sent = change()
+            withContext(Dispatchers.Main) {
+                Toast.makeText(this@MapActivity, if (sent) done else R.string.meet_later, Toast.LENGTH_LONG).show()
+                drawMeetings()
+            }
+        }
+    }
+
+    private fun drawMeetings() {
+        val m = map ?: return
+        meetings.values.forEach { m.removeMarker(it.first) }
+        meetings.clear()
+        if (traceMode) return
+        for (s in MeetingSync.shown(this)) {
+            val icon = org.maplibre.android.annotations.IconFactory.getInstance(this).fromBitmap(meetingIcon)
+            val marker = m.addMarker(MarkerOptions().position(LatLng(s.meeting.lat, s.meeting.lon)).title(getString(R.string.meet_title)).icon(icon))
+            meetings[marker.id] = marker to s
+        }
+    }
+
+    private val meetingIcon by lazy {
+        val size = dp(36)
+        android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888).also { b ->
+            val c = android.graphics.Canvas(b)
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            paint.color = android.graphics.Color.WHITE
+            c.drawCircle(size / 2f, size / 2f, size / 2f, paint)
+            paint.color = 0xFF6A1B9A.toInt()
+            c.drawCircle(size / 2f, size / 2f, size / 2f - dp(2), paint)
+            ContextCompat.getDrawable(this, R.drawable.ic_meet)!!.mutate().apply {
+                setTint(android.graphics.Color.WHITE)
+                setBounds(dp(8), dp(8), size - dp(8), size - dp(8))
+                draw(c)
+            }
+        }
+    }
+
+    /** Who proposed it and when; the way there; taken back for everyone by its author, hidden here by the others. */
+    private fun showMeeting(s: MeetingSync.Shown) {
+        val text = words.meetingLine(s) + if (s.sent) "" else "\n\n" + getString(R.string.meet_later)
+        androidx.appcompat.app.AlertDialog.Builder(this).setTitle(R.string.meet_title).setMessage(text)
+            .setPositiveButton(R.string.meet_go) { _, _ -> startActivity(DirectionTarget.Meeting(s.group.id, s.meeting.id).intent(this)) }
+            .setNeutralButton(if (s.own) R.string.meet_cancel else R.string.meet_hide) { _, _ ->
+                if (s.own) changeMeeting(R.string.meet_cancelled) { MeetingSync.cancel(applicationContext, s.group, ::meetingsChanged) }
+                else uiScope.launch(Dispatchers.IO) { MeetingSync.hide(applicationContext, s.group, s.meeting.id, ::meetingsChanged) }
+            }
+            .setNegativeButton(R.string.meet_close, null).show()
+    }
+
+    /** "Mark parking here?" then the place pressed becomes the parking. */
     private fun askMarkParking(ll: LatLng) {
         androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle(R.string.car_mark_title).setMessage(R.string.car_mark_msg)
@@ -1202,6 +1239,8 @@ class MapActivity : AppCompatActivity() {
         ownMarker = null
         polygons.clear()
         lines.clear()
+        meetings.values.forEach { m.removeMarker(it.first) }
+        meetings.clear()
         clearHeatmapLayers()
     }
 
@@ -1232,6 +1271,7 @@ class MapActivity : AppCompatActivity() {
         hopAnimator?.cancel(); hopAnimator = null
         traceSig = null; traceGeom = null; curPad = -1
         camera.openTrace() // UI-A3b-11: a new opening shows the whole trace once
+        drawMeetings() // away with them: they belong to the live view
         binding.tvEmpty.visibility = android.view.View.GONE
         LogFile.log(TAG, "camera: trace asked (${if (rangeFromMs > 0L) "period of ${(rangeToMs - rangeFromMs) / 60_000L} min" else "all"}${if (placeBox != null) ", a place" else ""})")
         updateFabUi()
@@ -1897,18 +1937,6 @@ class MapActivity : AppCompatActivity() {
         }
     }
 
-    /** Human-readable age of a point ("5 min ago") from its displayed-datetime epoch ms; null when unknown. */
-    private fun lastSeenLabel(tsMs: Long): String? {
-        if (tsMs <= 0) return null
-        val ageS = ((System.currentTimeMillis() - tsMs) / 1000).coerceAtLeast(0)
-        return when {
-            ageS < 60 -> getString(R.string.last_seen_seconds_ago, ageS)
-            ageS < 3600 -> getString(R.string.last_seen_min_ago, ageS / 60)
-            ageS < 86400 -> getString(R.string.last_seen_hour_ago, ageS / 3600)
-            else -> getString(R.string.last_seen_day_ago, ageS / 86400)
-        }
-    }
-
     /**
      * Local display: timestamps are stored in UTC (ISO-8601 'Z') and shown
      * in the device's time zone (local delta).
@@ -1926,10 +1954,6 @@ class MapActivity : AppCompatActivity() {
         }
     }
 
-    /** UI-A3b: an epoch-ms time in the same local format as [formatLocalTs]. */
-    private fun formatLocalMs(ms: Long): String =
-        java.text.SimpleDateFormat(getString(R.string.fmt_date_time), Locale.getDefault()).apply { timeZone = java.util.TimeZone.getDefault() }.format(java.util.Date(ms))
-
     private fun drawPoints(points: JSONArray) {
         lastPoints = points
         refreshCarButton() // DS5: the car may have left, or been parked, while the map stayed open
@@ -1945,28 +1969,9 @@ class MapActivity : AppCompatActivity() {
             // EXCEPT for MY OWN account: my other device is shown as its own dot (this device
             // is "self"), otherwise two phones of one account could never be told apart.
             val group = GroupSync.active(this)
-            val accounts = group?.members.orEmpty().filter { it.account.isNotEmpty() }.associate { it.id.lowercase() to it.account }
-            // As the group lists it: the sign-in name can be an e-mail address, unlike the account of the other members.
-            val memberIds = group?.members.orEmpty().map { it.id.lowercase() }.toSet()
-            val ownAccount = group?.let { accounts[it.memberId.lowercase()] } ?: SecureStore.loadAccount(this)?.login
-            val newestByUser = linkedMapOf<String, Int>()
-            for (i in 0 until points.length()) {
-                val f = points.optJSONObject(i) ?: continue
-                val p = f.optJSONObject("properties")
-                val sender = p?.optString(GroupPositions.SENDER, "")?.ifEmpty { null }
-                if (group != null && !StyleKeys.belongs(sender, memberIds + group.memberId.lowercase())) continue // someone who left, or another group
-                val account = when {
-                    group == null || sender == null -> null
-                    sender.equals(group.memberId, ignoreCase = true) -> ownAccount
-                    else -> accounts[sender.lowercase()] ?: sender
-                }
-                val key = StyleKeys.keyOf(account, sender, ownAccount, group?.memberId)
-                val ts = io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(f.toString())
-                val prev = newestByUser[key]
-                if (prev == null || ts >= io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(points.optJSONObject(prev).toString())) {
-                    newestByUser[key] = i
-                }
-            }
+            val people = MemberPoints.People.of(group) { SecureStore.loadAccount(this)?.login }
+            val accounts = people.accounts
+            val newestByUser = MemberPoints.newest(points, people)
             // Stable animal per device (persisted): this phone = 0, then first free style.
             val gid = group?.id ?: ""
             val styles = SecureStore.loadMemberStyles(this, gid).toMutableMap()
@@ -2004,7 +2009,7 @@ class MapActivity : AppCompatActivity() {
                     DeviceRow(
                         styleKey, styleIdx, ll, placeMs,
                         nameOf(styleKey, f.optJSONObject("properties"), accounts.values), accountLine(styleKey, accounts.values),
-                        { if (styleKey == StyleKeys.SELF || group == null) null else presenceLine(f)?.second },
+                        { if (styleKey == StyleKeys.SELF || group == null) null else words.presenceLine(f)?.second },
                     )
                 )
                 if (styleKey in hiddenDevices) continue
@@ -2017,13 +2022,13 @@ class MapActivity : AppCompatActivity() {
                 val account = accountLine(styleKey, accounts.values)
                 // Called again by the open bubble: every age, and "late", is that of the moment.
                 fun describe(): MemberBubble.Text {
-                    val presence = if (isOwn || group == null) null else presenceLine(f)
+                    val presence = if (isOwn || group == null) null else words.presenceLine(f)
                     val still = presence != null && presence.first != MemberPresence.Kind.MOVING
                     // Kept (reused) points of this account show the replaced fix's datetime instead of their own.
                     // The motion-type icon identifies how the device was moving at that point.
                     // SB: a still member is not headed by the date of an old position.
                     val title = if (still) (name + " · " + motionIcon(p)).trim().removeSuffix(" ·")
-                    else name + " · " + motionIcon(p) + (if (group != null && !isOwn && placeMs > 0L) formatLocalMs(placeMs)
+                    else name + " · " + motionIcon(p) + (if (group != null && !isOwn && placeMs > 0L) words.formatLocalMs(placeMs)
                     else formatLocalTs(io.github.vipemee.hopmap.location.PositionPolicy.displayTimestamp(p).ifEmpty { "?" }))
                     val snippet = StringBuilder()
                     if (presence != null) snippet.append(presence.second).append("\n")
@@ -2035,13 +2040,13 @@ class MapActivity : AppCompatActivity() {
                         // "Last seen" age from the point's displayed datetime: a stale point
                         // (offline, no GPS) is distinguishable from a live one.
                         if (presence == null) {
-                            lastSeenLabel(placeMs)
+                            words.lastSeenLabel(placeMs)
                                 ?.let { snippet.append(" · ").append(it) }
                         }
                     }
                     snippet.append("\n").append(account)
-                    val memberSentence = if (isOwn) null else memberSentence(p)
-                    val statusText = if (isOwn) ownStatusText else memberSentence?.let { renderSentence(it) }
+                    val memberSentence = if (isOwn) null else words.memberSentence(p)
+                    val statusText = if (isOwn) ownStatusText else memberSentence?.let { words.renderSentence(it) }
                     val warn = if (isOwn) ownStatusBadge else presence == null && memberSentence?.let { io.github.vipemee.hopmap.sync.StatusSentence.needsBadge(it) } == true
                     if (isOwn) ownSnippetBase = snippet.toString()
                     if (warn && statusText != null) snippet.append("\n").append(getString(R.string.map_warning_prefix)).append(" ").append(statusText)
@@ -2049,14 +2054,14 @@ class MapActivity : AppCompatActivity() {
                     return MemberBubble.Text(title, snippet.toString().trim(), presence?.first)
                 }
                 val text = describe()
-                val badge = if (isOwn) ownStatusBadge else memberSentence(p)?.let { io.github.vipemee.hopmap.sync.StatusSentence.needsBadge(it) } == true
+                val badge = if (isOwn) ownStatusBadge else words.memberSentence(p)?.let { io.github.vipemee.hopmap.sync.StatusSentence.needsBadge(it) } == true
                 val icon = org.maplibre.android.annotations.IconFactory.getInstance(this)
                     .fromBitmap(AnimalStyles.bitmap(styleIdx, density * 1.4f, badge = badge))
                 val marker = m.addMarker(MarkerOptions().position(ll).title(text.title).snippet(text.snippet).icon(icon))
                 markers.add(marker)
                 if (isOwn) ownMarker = marker
                 else if (group != null) {
-                    members[marker.id] = MemberBubble.Member(styleKey, marker, RefreshWait.snapshot(f), ::describe)
+                    members[marker.id] = MemberBubble.Member(styleKey, name, marker, RefreshWait.snapshot(f), ::describe)
                 }
 
                 // Heading arrow: when the fix carries a bearing, a small triangle is drawn
@@ -2096,6 +2101,7 @@ class MapActivity : AppCompatActivity() {
             LogFile.log(TAG, "point display error: ${e.message}")
         }
 
+        drawMeetings()
         bubble?.onDrawn(members.values.toList(), groupsRead)
 
         // Auto-follow: on each new position, recenter, unless the user moved the map (the focus button re-enables it).
@@ -2156,12 +2162,13 @@ class MapActivity : AppCompatActivity() {
         mapView.getMapAsync { m ->
             map = m
             // A manual pan (finger) or zoom cuts auto-follow.
-            m.addOnMapLongClickListener { ll -> askMarkParking(ll); true } // D5-2: manual mark
+            m.addOnMapLongClickListener { ll -> askPoint(ll); true }
             // UI-A3 / UI-A3b: in My trace a tap on a pad hops the animal there; elsewhere a tap on the left side hops back one pad,
             // on the right side forward (the side width is a setting, half the map by default). MapLibre calls this only for a
             // single tap that is not on a marker (the animal, a popup): pans, zooms and double taps never come here. A tap that only
             // closes an open popup does not hop.
             m.setOnMarkerClickListener { marker ->
+                meetings[marker.id]?.let { bubble?.close(); showMeeting(it.second); return@setOnMarkerClickListener true }
                 val member = if (traceMode) null else members[marker.id]
                 if (member != null) openBubble(member) else { bubble?.close(); popupOpen = true }
                 member != null

@@ -403,6 +403,8 @@ Written while building D8 (the way back), branch `d8-return`, 2026-12-12:
     `return_fix_interval_ms` (default 5 s); every fix is judged by the F2 rule (PositionGate, not committed, so the
     shared state of the recorder is not touched); nothing is recorded by this screen; the lease, the sensors and the
     screen-on flag exist only while the screen is open and resumed. The lease ends at arrival.
+    GT (2026-12-31): the same screen can point straight at one target (parking, place of the map, member of the group):
+    the trace is then never read, the lease goes on after the arrival (still only while the screen is resumed).
 23. GPX of the way back (D8-3): `ReturnGpx`, the D4 segments (a flagged gap or a silence over `day_hard_gap_s` starts a
     new segment) in reverse order, each reversed, lightly simplified, WITHOUT `<time>` (times would run backwards),
     `<ele>` only when present, track name "Back to <the start of the trip | the parking>". Shared through the share sheet.

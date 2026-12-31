@@ -29,12 +29,13 @@ HopMap/<groupId>/
 ├── keypackages/             requests to join (MLS KeyPackage), checked against the secret of the invitation
 ├── mls/<time>-<rand>-c.bin  MLS commits, applied in the order of their names; -w.bin: the welcomes
 ├── pos/<memberId>.bin       last position of a member (one MLS message, rewritten at each send)
-└── watch/<memberId>.bin     request for fast updates (WATCH-REQUEST.md)
+├── watch/<memberId>.bin     request for fast updates (WATCH-REQUEST.md)
+└── meet/<memberId>.bin      meeting point proposed, or cancelled, by a member (one MLS message)
 ```
 
 - `HopMap/invites/<groupId>.txt` invites the creator's own other phones, which need no share.
 - `<groupId>` and `<memberId>`: random (128 bits, hex): names reveal nothing.
-- Any member can write any file of the folder. A position or a request counts only when the MLS sender is the
+- Any member can write any file of the folder. A position, a request or a meeting point counts only when the MLS sender is the
   member the file is named after. Positions are padded (size buckets, a setting).
 - Never the trace: only the latest position is shared (ADR 15).
 
@@ -77,16 +78,37 @@ the recording, switching sharing off, leaving the group or signing out deletes t
 it, it is tried again at the next rounds; after a sign-out, once the same account has signed in again.
 
 ### Sign out
-Recording stops, this phone's files are deleted from the groups, the app password is revoked. The groups are
+Recording stops, this phone's files are deleted from the groups (a meeting point still valid is written again after the next sign-in), the app password is revoked. The groups are
 paused, not left: their keys, the group shown on the map and the answer about sharing stay on the phone and
 return when the same account signs in again (recognised by the server and its user id, not only by the name
 typed). Recording does not start again by itself. To give a group up: leave it, or delete it, before signing out.
 
 ### Read
-A round of the groups (invitations accepted, members, keys, then the positions of the group shown on the map)
+A round of the groups (invitations accepted, members, keys, the positions of the group shown on the map, the meeting points)
 goes with each upload slot and with each refresh of the open map. It has no timer of its own: while recording is
 off, it happens only when HopMap is open. The tag of each file (ETag) says what is new. An MLS message can be
 decrypted once: the position read is kept, encrypted, on the phone.
+
+### Propose a meeting point
+Not a position of the user, and independent of the sharing switch and of the recording: "Meet here" on the map writes one
+message to `meet/<memberId>.bin`, after a dialog that names who will see it. Plaintext, padded like a position:
+
+```json
+{"v":1,"kind":"meet","id":"<32 hex>","at":1798700000000,"until":1798710800000,"lat":48.85,"lon":2.35,"hopmap_username":"Alix"}
+```
+
+- The meeting point of a group is the file with the latest `at`, whoever wrote it, if it is not cancelled and `until` (default 3
+  hours after `at`, setting `meeting_lasts_h`) is not past. A phone takes its first reading as the latest possible `at`, so a
+  clock ahead keeps nothing for ever; the length `until - at` stays.
+- Cancelled by its author: the same `id`, a later `at`, `"cancelled":true`, no `lat`, no `lon`. The file stays as long as an older
+  point of someone else could show up again, then its author's phone deletes it, as it does with a point that is over or replaced.
+- The author's phone writes it again when the group has a new key (someone came in) or when the file is missing.
+- Read at every round, for every group of the phone, not only the one on the map. One notification for each `id` from another
+  account. No other schedule: with HopMap closed it is the upload slot (5 minutes by default, more in Android's sleep mode);
+  while recording is off there is no round until HopMap is opened.
+- An earlier version (0.1.0-beta52 and before) does not look into `meet/`. If the creator's phone has one, excluding a member
+  leaves their file there: the other phones ignore it, because its author is no longer a member.
+- "Hide on this phone" stays on the phone. "Delete all my trace" does not touch meeting points: they are not the trace.
 
 ### Exclude or leave
 The creator excludes a member: MLS removal (new keys), share revoked, their files deleted. A member who leaves

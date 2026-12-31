@@ -92,6 +92,8 @@ class MemoryServer {
     /** Nothing under this path can be read or written. */
     @Volatile var broken: String? = null
     private val tags = ConcurrentHashMap<String, Long>()
+    /** Folders made. */
+    val made: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     fun cloud(user: String, guard: Confinement) = object : Cloud {
         private fun real(path: String): String {
@@ -107,10 +109,15 @@ class MemoryServer {
         }
         override fun get(path: String) = files[real(path)] ?: throw Cloud.NotFound(path)
         override fun put(path: String, data: ByteArray) {
+            // As the real server: no file without its folder. Checked where a group can be older than the folder.
+            val folder = real(path).substringBeforeLast('/')
+            if (folder.endsWith("/${MeetingPoints.FOLDER}") && folder !in made) throw Cloud.NotFound(folder)
             tags[real(path)] = ++version
             files[real(path)] = data
         }
-        override fun mkdir(path: String) = guard.check(path)
+        override fun mkdir(path: String) {
+            made.add(real(path))
+        }
         /** Only a received folder, as a whole. */
         override fun move(from: String, to: String) {
             real(from)
@@ -171,6 +178,19 @@ class HopMapOnMemory : HopMapApp() {
         startSecrets(this)
         super.onCreate()
     }
+}
+
+/** Alice's HopMap and [bob]'s phone signed in, in one group, with the recording on. Returns the id of the group. */
+fun HopMapOnMemory.together(bob: Pond): String {
+    pond.signedIn(account("alice"))
+    bob.signedIn(account("bob"))
+    val id = pond.now { create("Family") }
+    pond.now { invite(id, "bob") }
+    bob.now { join(invitations().single()) }
+    check(pond.syncNow() == null && bob.syncNow() == null)
+    check(bob.views.single().folder == "HopMap/$id") { "the received folder is in the app's own" }
+    SecureStore.saveSharingActive(this, true)
+    return id
 }
 
 /** The phone of another member: the library alone. */

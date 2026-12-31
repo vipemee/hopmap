@@ -2,6 +2,22 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## 0.1.0-beta53 (vs 0.1.0-beta52), pre-release
+
+### New features
+- Parking: the card has a new choice, "Straight line to the parking". The arrow and one distance lead to the parking alone, whatever you walked since. The way back along your recorded steps is still there, now called "Back along my steps".
+- Go to any place: touch and hold the map, then "Go to this point". The arrow points straight to it, with the distance. It works without a group and without an account. "Mark parking here" is in the same list.
+- Go to a member of your group, or to your own other phone: "Direction" in their bubble. The arrow follows their newest known position, and the screen always says how old it is. If they stop sharing, the arrow stops too.
+- Meeting point: touch and hold the map, then "Meet here", and choose the group. Before anything is sent, HopMap says who will see it. The members find a flag on their map, with who proposed it and until when, and get one notification that opens the direction. A group has one meeting point: a new one takes its place. Whoever proposed it can cancel it for everyone; the others can hide it on their phone. It goes away after 3 hours (Settings, Advanced). Your own position is not sent.
+
+### Good to know
+- The straight direction does not know streets, water or walls: it points as the crow flies.
+- With TalkBack the direction and the distance are read aloud, at most every 10 seconds (Settings, Advanced). The direction screen also works in landscape.
+- Meeting point: **every phone of the group needs this version.** An earlier one shows nothing of it, and goes on as before.
+- Meeting point: with HopMap closed, the notification comes at the next upload slot, within about 5 minutes, later when Android holds a phone at rest. While recording is off on a phone, nothing comes until HopMap is opened there.
+- Three new values in Settings, Advanced.
+- Not tried on a phone: checked with automatic tests only.
+
 ## 0.1.0-beta52 (vs 0.1.0-beta51), pre-release
 
 ### Fixes
