@@ -170,9 +170,17 @@
             android:layout_height="wrap_content"
             android:textSize="15sp" />
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnCarWalk"
+            android:id="@+id/btnCarStraight"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/dir_to_car" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnCarWalk"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
             android:text="@string/ret_walk_to_car" />
         <LinearLayout
             android:layout_width="wrap_content"

@@ -700,7 +700,7 @@
     <string name="phones_show">Show on the map</string>
     <!-- D8: come back on my steps -->
     <string name="ret_go_back">Go back this way</string>
-    <string name="ret_walk_to_car">Walk back to the parking</string>
+    <string name="ret_walk_to_car">Back along my steps</string>
     <string name="ret_title">Way back</string>
     <string name="ret_title_car">Back to the parking</string>
     <string name="ret_to_next">next point %1$s</string>
@@ -867,4 +867,35 @@
     <string name="old_groups_text">This version uses new, simpler groups. The groups of the earlier version no longer work and were removed from this phone: one member creates the group again and invites the others, and everyone needs this version of HopMap.\n\nYour account, your trace, your settings and your associated device are kept. The encrypted folders of the old groups stay in the HopMap folder of their creator’s Murena files, where they can be deleted.</string>
     <string name="old_link_title">Invitation of an earlier version</string>
     <string name="old_link_text">Invitation links are no longer used. Ask for a new invitation: it appears by itself under Account and groups, once you are signed in to your Murena account.</string>
+    <!-- GT: the straight direction to the parking, a point or a member. -->
+    <string name="dir_to_car">Straight line to the parking</string>
+    <string name="dir_title_car">Direction to the parking</string>
+    <string name="dir_title_point">Direction to the point</string>
+    <string name="dir_title_member">Direction to %1$s</string>
+    <string name="dir_straight">The arrow points straight to it, as the crow flies.</string>
+    <string name="dir_arrived_point">You are at the point.</string>
+    <string name="dir_arrived_member">You are at the place shown for %1$s.</string>
+    <string name="dir_member_age">Position from %1$s</string>
+    <string name="dir_member_waiting">Looking for their position...</string>
+    <string name="dir_member_gone">%1$s no longer shares a position with this group. The arrow comes back if it is shared again.</string>
+    <string name="dir_no_answer">No answer to the request yet. The arrow follows if their phone answers later.</string>
+    <string name="dir_no_car">No parking is known any more.</string>
+    <string name="dir_open_warning">That app computes its own route. The coordinates of the place are handed to the app you choose.</string>
+    <string name="dir_open_warning_member">That app goes to the last known position of %1$s and does not follow any later move. The coordinates are handed to the app you choose.</string>
+    <string name="dir_spoken">%1$s, %2$s</string>
+    <string name="dir_ahead">Straight ahead</string>
+    <string name="dir_ahead_right">Ahead to the right</string>
+    <string name="dir_right">To the right</string>
+    <string name="dir_behind_right">Behind to the right</string>
+    <string name="dir_behind">Behind you</string>
+    <string name="dir_behind_left">Behind to the left</string>
+    <string name="dir_left">To the left</string>
+    <string name="dir_ahead_left">Ahead to the left</string>
+    <string name="point_title">This place</string>
+    <string name="point_go">Go to this point</string>
+    <string name="point_parking">Mark parking here</string>
+    <string name="bubble_direction">Direction</string>
+    <string name="bubble_direction_to">Direction to %1$s</string>
+    <string name="set_direction_leave">Direction: after arriving, the arrow comes back beyond (m)</string>
+    <string name="set_direction_speak">Direction: spoken at most every (seconds), with a screen reader</string>
 </resources>

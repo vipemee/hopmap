@@ -2,6 +2,19 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## Unreleased (after 0.1.0-beta52)
+
+### New features
+- Parking: the card has a new choice, "Straight line to the parking". The arrow and one distance lead to the parking alone, whatever you walked since. The way back along your recorded steps is still there, now called "Back along my steps".
+- Go to any place: touch and hold the map, then "Go to this point". The arrow points straight to it, with the distance. It works without a group and without an account. "Mark parking here" is in the same list.
+- Go to a member of your group, or to your own other phone: "Direction" in their bubble. The arrow follows their newest known position, and the screen always says how old it is. If they stop sharing, the arrow stops too.
+
+### Good to know
+- The straight direction does not know streets, water or walls: it points as the crow flies.
+- With TalkBack the direction and the distance are read aloud, at most every 10 seconds (Settings, Advanced). The direction screen also works in landscape.
+- Two new values in Settings, Advanced.
+- Not tried on a phone: checked with automatic tests only.
+
 ## 0.1.0-beta52 (vs 0.1.0-beta51), pre-release
 
 ### Fixes

@@ -1,13 +1,18 @@
 package io.github.vipemee.hopmap.ui
 
+import io.github.vipemee.hopmap.R
 import io.github.vipemee.hopmap.ui.MemberPresence.Kind
 
 /**
  * SB + FB2: the last line of a member's bubble: what became of the request for news. The text above it always gives the time of the
  * place shown, or says "still" with the last check, so this line never repeats a time or contradicts it. Pure, unit-tested.
  */
-enum class BubbleLine {
-    NONE, WAITING, JUST_SENT, NO_NEWER_PLACE, NEWS_AT, ANSWERED, REFUSED, BUSY, NOT_ASKED, NO_ANSWER, NO_ANSWER_YET;
+enum class BubbleLine(val text: Int?) {
+    NONE(null), WAITING(R.string.bubble_waiting), JUST_SENT(R.string.bubble_fresh), NO_NEWER_PLACE(R.string.bubble_no_newer_place),
+    /** Its text takes the time. */
+    NEWS_AT(R.string.bubble_arrived),
+    ANSWERED(R.string.bubble_answered), REFUSED(R.string.bubble_refused), BUSY(R.string.bubble_busy), NOT_ASKED(R.string.bubble_not_asked),
+    NO_ANSWER(R.string.bubble_no_answer), NO_ANSWER_YET(R.string.bubble_no_answer_present);
 
     companion object {
         /** [kind]: what the text above says of their phone (see [MemberPresence]), null = only the age of the position and the warnings. */

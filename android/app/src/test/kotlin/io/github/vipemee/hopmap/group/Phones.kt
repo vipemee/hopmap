@@ -173,6 +173,19 @@ class HopMapOnMemory : HopMapApp() {
     }
 }
 
+/** Alice's HopMap and [bob]'s phone signed in, in one group, with the recording on. Returns the id of the group. */
+fun HopMapOnMemory.together(bob: Pond): String {
+    pond.signedIn(account("alice"))
+    bob.signedIn(account("bob"))
+    val id = pond.now { create("Family") }
+    pond.now { invite(id, "bob") }
+    bob.now { join(invitations().single()) }
+    check(pond.syncNow() == null && bob.syncNow() == null)
+    check(bob.views.single().folder == "HopMap/$id") { "the received folder is in the app's own" }
+    SecureStore.saveSharingActive(this, true)
+    return id
+}
+
 /** The phone of another member: the library alone. */
 class OtherPhone(private val server: MemoryServer) : PondHost(), PondStorage {
     private var account: LoginFlow.Account? = null

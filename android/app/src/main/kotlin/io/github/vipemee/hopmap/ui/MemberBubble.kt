@@ -37,9 +37,11 @@ class MemberBubble(
     private val map: () -> MapLibreMap?,
     private val moveCamera: (org.maplibre.android.camera.CameraUpdate, Double, () -> Unit) -> Unit,
     private val timeText: (Long) -> String,
+    /** GT3: the user wants the direction to that member. */
+    private val go: (Member) -> Unit,
 ) {
     /** A member as last drawn. */
-    class Member(val key: String, val marker: Marker, val at: RefreshWait.Snapshot, val describe: () -> Text)
+    class Member(val key: String, val name: String, val marker: Marker, val at: RefreshWait.Snapshot, val describe: () -> Text)
 
     /** What the bubble says of a member now. [kind]: what it already tells of their phone, null = only the age of the position. */
     data class Text(val title: String, val snippet: String, val kind: MemberPresence.Kind?)
@@ -176,10 +178,15 @@ class MemberBubble(
         snippet = TextView(context).apply { textSize = 13f }
         frogs = FrogWaitView(context).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
         status = TextView(context).apply { textSize = 13f; accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        val direction = com.google.android.material.button.MaterialButton(context).apply {
+            setText(R.string.bubble_direction)
+            contentDescription = context.getString(R.string.bubble_direction_to, member?.name)
+            setOnClickListener { member?.let(go) }
+        }
         val text = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(8), 0, dp(10))
-            addView(title); addView(snippet); addView(frogs); addView(status)
+            addView(title); addView(snippet); addView(frogs); addView(status); addView(direction)
         }
         // Large fonts and landscape: the text scrolls inside the bubble.
         val scroll = object : ScrollView(context) {
@@ -220,19 +227,9 @@ class MemberBubble(
         val waiting = w.state == RefreshWait.State.WAITING
         frogs.visibility = if (waiting) View.VISIBLE else View.GONE
         if (waiting) frogs.start() else frogs.stop()
-        val line = when (BubbleLine.of(w, text.kind, System.currentTimeMillis())) {
-            BubbleLine.NONE -> ""
-            BubbleLine.WAITING -> context.getString(R.string.bubble_waiting)
-            BubbleLine.JUST_SENT -> context.getString(R.string.bubble_fresh)
-            BubbleLine.NO_NEWER_PLACE -> context.getString(R.string.bubble_no_newer_place)
-            BubbleLine.NEWS_AT -> context.getString(R.string.bubble_arrived, timeText(w.answeredMs))
-            BubbleLine.ANSWERED -> context.getString(R.string.bubble_answered)
-            BubbleLine.REFUSED -> context.getString(R.string.bubble_refused)
-            BubbleLine.BUSY -> context.getString(R.string.bubble_busy)
-            BubbleLine.NOT_ASKED -> context.getString(R.string.bubble_not_asked)
-            BubbleLine.NO_ANSWER -> context.getString(R.string.bubble_no_answer)
-            BubbleLine.NO_ANSWER_YET -> context.getString(R.string.bubble_no_answer_present)
-        }
+        val request = BubbleLine.of(w, text.kind, System.currentTimeMillis())
+        val line = if (request == BubbleLine.NEWS_AT) context.getString(R.string.bubble_arrived, timeText(w.answeredMs))
+        else request.text?.let { context.getString(it) } ?: ""
         if (status.text.toString() != line) status.text = line // said once by TalkBack
         status.visibility = if (line.isEmpty()) View.GONE else View.VISIBLE
         place()

@@ -31,7 +31,8 @@ Data contract: `DAYS.md`. Language: English, plain words, no jargon.
 
 Parking button: an ICON ONLY (a parking sign "P" on a white round button, content description "Parking", no text, no car glyph; small (40 dp, touch target 48 dp); bottom right, left of the share button (FB3, 2026-12-28: above it, it covered the trace timeline); hidden when there is no parking record). Owner decision 2026-12-12.
 Tap: centres the map on the parking position and shows ONE line card: "Parked at 08:42 - 350 m from you" with two
-buttons: "Walk back" (arrow screen) and "Open in another app". Long press on the map: "Mark parking here".
+choices to get there, "Straight line to the parking" and "Back along my steps" (both the arrow screen, see "The straight direction" below), and "Open in another
+app" and "Forget". Long press on the map: a list, "Go to this point" and "Mark parking here".
 
 ## Screen 1: Days (list)
 
@@ -182,8 +183,8 @@ Vehicle, Train, Bus, Tram, Other, Week, Month, All, Typical, Fast, Slow, Mean sp
 
 ## As built (D8, the arrow screen; the wording is still a proposal)
 
-- Entries: the trip card has "Go back this way" (not for a trip that is only a gap); the Parking card has "Walk back to the parking".
-  The screen is portrait only (the compass reading assumes it).
+- Entries: the trip card has "Go back this way" (not for a trip that is only a gap); the Parking card has "Back along my steps".
+  The way back is portrait only.
 - Layout, top to bottom: the big arrow (turns with the compass; a pale disc and "Walk a few steps so I can find the
   direction." when there is no heading; a ring with a tick on arrival), two numbers side by side ("next point 120 m",
   "1.4 km left"), ONE message line (off the path, no heading, straight arrow to the parking, or arrival), then the plain map with the
@@ -194,6 +195,21 @@ Vehicle, Train, Bus, Tram, Other, Week, Month, All, Typical, Fast, Slow, Mean sp
 - Settings (Advanced, "Way back: ..."): advance radius, simplification tolerance, seconds between positions, off-path
   distance, waypoints in a directions link, points the target may jump over.
 - Not built: a day range (only one trip at a time); the screen does not close by itself after arrival (the back arrow does).
+
+## The straight direction (GT, 2026-12-31; not seen on a phone)
+
+- The same screen with one target and no recorded point: the arrow, ONE distance (straight line), what there is to say, the map
+  with this phone, the target and a line between them. No "next point / left", no "away from the path", no GPX in the menu;
+  "Open in another navigation app" gives the destination only.
+- Entries: "Straight line to the parking" (Parking card), "Go to this point" (long press on the map), "Direction" (bubble of a
+  member or of the owner's other phone; also reached from the phones list, for TalkBack).
+- A member moves: their position is read at the pace of the open map and asked for with the same watch request (its limits and
+  refusals apply; nothing is asked when this phone does not share). The words of the bubble give its age; what became of the
+  request is below it. When they stop sharing or leave, the arrow and the distance go, and come back if they share again.
+- Arrival is not the end: beyond `direction_leave_m` (30 m, never less than the accuracy) the arrow is back.
+- Landscape: arrow and words on the left, map on the right. The words scroll with a large font.
+- TalkBack: the arrow says "Ahead to the right, 350 m" in eight directions and round distances, only when that changes and at
+  most every `direction_speak_s` (10 s); arrival and a lost target are said at once.
 
 ## As built (D6-5, trips merged after a correction)
 

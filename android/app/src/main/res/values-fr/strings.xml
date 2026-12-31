@@ -667,7 +667,7 @@
     <string name="phones_member">Membre %1$s</string>
     <string name="phones_show">Afficher sur la carte</string>
     <string name="ret_go_back">Revenir par ce chemin</string>
-    <string name="ret_walk_to_car">Retourner à pied au parking</string>
+    <string name="ret_walk_to_car">Revenir sur mes pas</string>
     <string name="ret_title">Chemin du retour</string>
     <string name="ret_title_car">Retour au parking</string>
     <string name="ret_to_next">prochain point à %1$s</string>
@@ -835,4 +835,35 @@
     <string name="old_groups_text">Cette version utilise de nouveaux groupes, plus simples. Les groupes de la version précédente ne fonctionnent plus et ont été retirés de ce téléphone : un membre recrée le groupe et invite les autres, et chacun doit avoir cette version de HopMap.\n\nVotre compte, votre trace, vos réglages et votre appareil associé sont conservés. Les dossiers chiffrés des anciens groupes restent dans le dossier HopMap des fichiers Murena de leur créateur, où ils peuvent être supprimés.</string>
     <string name="old_link_title">Invitation d’une version précédente</string>
     <string name="old_link_text">Les liens d’invitation ne sont plus utilisés. Demandez une nouvelle invitation : elle apparaît d’elle-même sous Compte et groupes, une fois connecté(e) à votre compte Murena.</string>
+    <!-- GT: the straight direction to the parking, a point or a member. -->
+    <string name="dir_to_car">En ligne droite vers le parking</string>
+    <string name="dir_title_car">Direction du parking</string>
+    <string name="dir_title_point">Direction du point choisi</string>
+    <string name="dir_title_member">Vers %1$s</string>
+    <string name="dir_straight">La flèche pointe droit vers l’endroit, à vol d’oiseau.</string>
+    <string name="dir_arrived_point">Vous êtes arrivé au point choisi.</string>
+    <string name="dir_arrived_member">Vous êtes à l’endroit indiqué pour %1$s.</string>
+    <string name="dir_member_age">Position %1$s</string>
+    <string name="dir_member_waiting">Recherche de sa position...</string>
+    <string name="dir_member_gone">%1$s ne partage plus de position avec ce groupe. La flèche reviendra en cas de nouveau partage.</string>
+    <string name="dir_no_answer">Pas encore de réponse à la demande. La flèche suivra si son téléphone répond plus tard.</string>
+    <string name="dir_no_car">Aucun stationnement n’est connu.</string>
+    <string name="dir_open_warning">Cette application calculera son propre itinéraire. Les coordonnées de l’endroit sont transmises à l’application que vous choisissez.</string>
+    <string name="dir_open_warning_member">Cette application ira à la dernière position connue de %1$s, sans suivre ses déplacements. Les coordonnées sont transmises à l’application que vous choisissez.</string>
+    <string name="dir_spoken">%1$s, %2$s</string>
+    <string name="dir_ahead">Tout droit</string>
+    <string name="dir_ahead_right">Devant à droite</string>
+    <string name="dir_right">À droite</string>
+    <string name="dir_behind_right">Derrière à droite</string>
+    <string name="dir_behind">Derrière vous</string>
+    <string name="dir_behind_left">Derrière à gauche</string>
+    <string name="dir_left">À gauche</string>
+    <string name="dir_ahead_left">Devant à gauche</string>
+    <string name="point_title">Cet endroit</string>
+    <string name="point_go">Aller à ce point</string>
+    <string name="point_parking">Marquer le stationnement ici</string>
+    <string name="bubble_direction">Direction</string>
+    <string name="bubble_direction_to">Direction vers %1$s</string>
+    <string name="set_direction_leave">Direction : après l’arrivée, la flèche revient au-delà de (m)</string>
+    <string name="set_direction_speak">Direction : annoncée au plus toutes les (secondes), avec un lecteur d’écran</string>
 </resources>
