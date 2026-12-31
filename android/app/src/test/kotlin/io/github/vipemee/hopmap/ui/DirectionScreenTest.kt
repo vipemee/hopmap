@@ -9,6 +9,7 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.vipemee.hopmap.auth.SecureStore
 import io.github.vipemee.hopmap.group.GroupPositions
 import io.github.vipemee.hopmap.group.HopMapOnMemory
+import io.github.vipemee.hopmap.group.MeetingPoints
 import io.github.vipemee.hopmap.group.OtherPhone
 import io.github.vipemee.hopmap.group.position
 import io.github.vipemee.hopmap.group.together
@@ -114,5 +115,24 @@ class DirectionScreenTest {
         assertFalse(texts(a).any { it.endsWith(" km") })
         sends(2.01)
         waitFor("back") { "732 m" in texts(a) }
+    }
+
+    @Test fun aMeetingPointThatIsCancelledMeanwhile() {
+        val bob = Pond(OtherPhone(app.server))
+        val id = app.together(bob)
+        SecureStore.saveMapPollMs(app, 50L)
+        val by = bob.views.single().memberId
+        val now = System.currentTimeMillis()
+        fun sends(cancelled: Boolean, at: Long) = bob.cloud!!.put(
+            MeetingPoints.file(bob.views.single().folder, by),
+            MeetingPoints.seal(bob.messages(id)!!, MeetingPoints.Meeting("m", at, now + 3_600_000L, 48.85, 2.01, "Bob", cancelled, by), 512),
+        )
+        sends(false, now)
+        val a = open(DirectionTarget.Meeting(id, "m"))
+        waitFor("distance") { "732 m" in texts(a) }
+        assertTrue("${texts(a)}", texts(a).any { it.startsWith("Proposed by Bob at ") && it.endsWith("Family") })
+        sends(true, now + 1)
+        waitFor("over") { texts(a).any { it.startsWith("This meeting point is over") } }
+        assertFalse("732 m" in texts(a))
     }
 }

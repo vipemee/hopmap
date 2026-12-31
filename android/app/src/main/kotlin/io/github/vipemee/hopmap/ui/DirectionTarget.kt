@@ -18,11 +18,15 @@ sealed class DirectionTarget {
     /** Someone of the group [groupId], or another phone of the user: [key] as in [StyleKeys]. Their place is read again and again. */
     class Member(val groupId: String, val key: String, val name: String) : DirectionTarget()
 
+    /** The meeting point [id] of a group: read again and again, it can be cancelled or replaced. */
+    class Meeting(val groupId: String, val id: String) : DirectionTarget()
+
     fun intent(context: Context): Intent = Intent(context, ReturnActivity::class.java).also { i ->
         when (this) {
             Parking -> i.putExtra(KIND, "parking")
             is Point -> i.putExtra(KIND, "point").putExtra(LAT, lat).putExtra(LON, lon)
             is Member -> i.putExtra(KIND, "member").putExtra(GROUP, groupId).putExtra(KEY, key).putExtra(NAME, name)
+            is Meeting -> i.putExtra(KIND, "meeting").putExtra(GROUP, groupId).putExtra(KEY, id)
         }
     }
 
@@ -39,6 +43,7 @@ sealed class DirectionTarget {
             "parking" -> Parking
             "point" -> Point(i.getDoubleExtra(LAT, 0.0), i.getDoubleExtra(LON, 0.0))
             "member" -> Member(i.getStringExtra(GROUP).orEmpty(), i.getStringExtra(KEY).orEmpty(), i.getStringExtra(NAME).orEmpty())
+            "meeting" -> Meeting(i.getStringExtra(GROUP).orEmpty(), i.getStringExtra(KEY).orEmpty())
             else -> null
         }
     }

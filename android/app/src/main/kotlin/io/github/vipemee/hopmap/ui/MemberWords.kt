@@ -3,6 +3,7 @@ package io.github.vipemee.hopmap.ui
 import android.content.Context
 import io.github.vipemee.hopmap.R
 import io.github.vipemee.hopmap.auth.MvSettings
+import io.github.vipemee.hopmap.group.MeetingSync
 import io.github.vipemee.hopmap.sync.CheckSource
 import io.github.vipemee.hopmap.sync.StatusReport
 import io.github.vipemee.hopmap.sync.StatusSentence
@@ -81,6 +82,13 @@ class MemberWords(private val context: Context) {
             }
         }
         return context.getString(id, *args.toTypedArray())
+    }
+
+    /** GT5: "Proposed by Bob at 14:05, until 17:05 · Family". */
+    fun meetingLine(s: MeetingSync.Shown): String {
+        val from = formatClock(s.meeting.at)
+        val until = formatClock(s.meeting.until)
+        return if (s.own) context.getString(R.string.meet_by_you, from, until, s.group.name) else context.getString(R.string.meet_by, s.name, from, until, s.group.name)
     }
 
     /** Human-readable age of a point ("5 min ago") from its displayed-datetime epoch ms; null when unknown. */

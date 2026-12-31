@@ -32,7 +32,7 @@ Data contract: `DAYS.md`. Language: English, plain words, no jargon.
 Parking button: an ICON ONLY (a parking sign "P" on a white round button, content description "Parking", no text, no car glyph; small (40 dp, touch target 48 dp); bottom right, left of the share button (FB3, 2026-12-28: above it, it covered the trace timeline); hidden when there is no parking record). Owner decision 2026-12-12.
 Tap: centres the map on the parking position and shows ONE line card: "Parked at 08:42 - 350 m from you" with two
 choices to get there, "Straight line to the parking" and "Back along my steps" (both the arrow screen, see "The straight direction" below), and "Open in another
-app" and "Forget". Long press on the map: a list, "Go to this point" and "Mark parking here".
+app" and "Forget". Long press on the map: a list, "Go to this point", "Mark parking here" and, in a group, "Meet here".
 
 ## Screen 1: Days (list)
 
@@ -206,6 +206,8 @@ Vehicle, Train, Bus, Tram, Other, Week, Month, All, Typical, Fast, Slow, Mean sp
 - A member moves: their position is read at the pace of the open map and asked for with the same watch request (its limits and
   refusals apply; nothing is asked when this phone does not share). The words of the bubble give its age; what became of the
   request is below it. When they stop sharing or leave, the arrow and the distance go, and come back if they share again.
+- Meeting point (GT5): the target of a notification or of "Go there" on its flag. Below the distance: who proposed it, when, until
+  when, which group. Cancelled, replaced, hidden or past its time while the screen is open: the arrow goes and the screen says so.
 - Arrival is not the end: beyond `direction_leave_m` (30 m, never less than the accuracy) the arrow is back.
 - Landscape: arrow and words on the left, map on the right. The words scroll with a large font.
 - TalkBack: the arrow says "Ahead to the right, 350 m" in eight directions and round distances, only when that changes and at

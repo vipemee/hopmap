@@ -22,15 +22,14 @@ object GroupPositions {
     fun seal(messages: GroupMessages, position: String, bucket: Int): ByteArray =
         messages.encryptApplicationMessage(Padding.padJson(position, bucket).toByteArray())
 
-    /** Any member can write any file of the folder: a position counts only when [member] signed it. */
-    private fun open(messages: GroupMessages, member: String, data: ByteArray): String {
+    /** Any member can write any file of the folder: it counts only when [member] signed it. [take] throws when it is not what it should be. */
+    private fun open(messages: GroupMessages, member: String, data: ByteArray, take: (String, JSONObject) -> Unit): String {
         val message = messages.decryptWithSender(data)
-        if (!member.equals(message.senderId, ignoreCase = true)) throw SecurityException("position written by another member")
-        val position = JSONObject(String(message.content))
-        position.getJSONObject("geometry").getJSONArray("coordinates").run { getDouble(0); getDouble(1) }
-        position.getJSONObject("properties").put(SENDER, member)
-        position.remove(Padding.FIELD)
-        return position.toString()
+        if (!member.equals(message.senderId, ignoreCase = true)) throw SecurityException("written by another member")
+        val content = JSONObject(String(message.content))
+        take(member, content)
+        content.remove(Padding.FIELD)
+        return content.toString()
     }
 
     /**
@@ -41,24 +40,35 @@ object GroupPositions {
 
     /** Brings [known] up to date with the files of the other phones. What was read stays in it when the network fails. */
     fun read(cloud: Cloud, messages: GroupMessages, folder: String, ownId: String, known: MutableMap<String, Read>) {
-        val files = cloud.list("$folder/$FOLDER").filter { !it.isFolder && it.name.endsWith(".bin") }.associateBy { it.name.removeSuffix(".bin") }
+        readFolder(cloud, messages, "$folder/$FOLDER", ownId, known) { member, position ->
+            position.getJSONObject("geometry").getJSONArray("coordinates").run { getDouble(0); getDouble(1) }
+            position.getJSONObject("properties").put(SENDER, member)
+        }
+    }
+
+    /** The same for any folder with one file per member. Returns the member ids of all files, this phone's included. */
+    fun readFolder(
+        cloud: Cloud, messages: GroupMessages, path: String, ownId: String, known: MutableMap<String, Read>, take: (String, JSONObject) -> Unit,
+    ): Set<String> {
+        val files = cloud.list(path).filter { !it.isFolder && it.name.endsWith(".bin") }.associateBy { it.name.removeSuffix(".bin") }
         known.keys.retainAll(files.keys)
         for ((member, file) in files - ownId) {
             // Unreadable now, it may become readable with the next key, not before.
             val unreadable = "${file.tag} ${messages.epoch}"
             if (file.tag.isNotEmpty() && known[member]?.seen in listOf(file.tag, unreadable)) continue
             val data = try {
-                cloud.get(file(folder, member))
+                cloud.get("$path/$member.bin")
             } catch (e: Cloud.NotFound) {
                 continue // taken away meanwhile
             }
             known[member] = try {
-                Read(file.tag, open(messages, member, data))
+                Read(file.tag, open(messages, member, data, take))
             } catch (e: Exception) {
-                LogFile.log(TAG, "position of ${member.take(8)} refused: ${LogFile.brief(e)}")
+                LogFile.log(TAG, "${path.substringAfterLast('/')} file of ${member.take(8)} refused: ${LogFile.brief(e)}")
                 Read(unreadable, known[member]?.position)
             }
         }
+        return files.keys
     }
 
     fun toJson(known: Map<String, Read>) = JSONObject().also { o ->

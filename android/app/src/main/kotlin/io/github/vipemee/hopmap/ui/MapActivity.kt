@@ -33,6 +33,7 @@ import io.github.vipemee.hopmap.auth.MvSettings
 import io.github.vipemee.hopmap.auth.SecureStore
 import io.github.vipemee.hopmap.group.GroupPositions
 import io.github.vipemee.hopmap.group.GroupSync
+import io.github.vipemee.hopmap.group.MeetingSync
 import io.github.vipemee.hopmap.group.HopMapHost
 import io.github.vipemee.pond.ui.AnimalStyles
 import io.github.vipemee.pond.ui.GroupsActivity
@@ -180,6 +181,13 @@ class MapActivity : AppCompatActivity() {
         if (deviceRows.isEmpty()) {
             box.addView(TextView(this).apply { setText(R.string.phones_none) })
         }
+        // GT5: markers cannot be reached with TalkBack.
+        for (s in MeetingSync.shown(this)) box.addView(TextView(this).apply {
+            text = getString(R.string.meet_title) + "\n" + words.meetingLine(s)
+            setPadding(pad / 2, pad / 2, pad / 2, pad / 2)
+            minHeight = dp(48)
+            setOnClickListener { dialog.dismiss(); showMeeting(s) }
+        })
         for (row in deviceRows) {
             val line = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
             line.addView(ImageView(this).apply {
@@ -805,7 +813,7 @@ class MapActivity : AppCompatActivity() {
                     val fresh = if (traceMode) JSONArray() else syncOnce()
                     if (!traceMode && fresh.length() > 0) {
                         withContext(Dispatchers.Main) { if (!traceMode) drawPoints(fresh) }
-                    }
+                    } else if (!traceMode) withContext(Dispatchers.Main) { drawMeetings() }
                     if (!openedForTrace && GroupSync.active(this@MapActivity) != null) withContext(Dispatchers.Main) { GroupCard.askToShare(this@MapActivity) }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e // F3: a cancelled job (screen closed, mode switched) is no error
@@ -1105,10 +1113,95 @@ class MapActivity : AppCompatActivity() {
         val choices = listOf<Pair<Int, () -> Unit>>(
             R.string.point_go to { startActivity(DirectionTarget.Point(ll.latitude, ll.longitude).intent(this)) },
             R.string.point_parking to { askMarkParking(ll) },
-        )
+        ) + if (GroupSync.joined(this).isEmpty()) emptyList() else listOf(R.string.meet_here to { askMeeting(ll) })
         androidx.appcompat.app.AlertDialog.Builder(this).setTitle(R.string.point_title)
             .setItems(choices.map { getString(it.first) }.toTypedArray()) { _, i -> choices[i].second() }
             .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    // ------------------------------------------------------------------ GT5: meeting points
+
+    /** By marker id. */
+    private val meetings = LinkedHashMap<Long, Pair<Marker, MeetingSync.Shown>>()
+
+    private fun askMeeting(ll: LatLng) {
+        val groups = GroupSync.joined(this)
+        if (groups.size == 1) return confirmMeeting(groups.single(), ll)
+        androidx.appcompat.app.AlertDialog.Builder(this).setTitle(R.string.meet_which_group)
+            .setItems(groups.map { it.name }.toTypedArray()) { _, i -> confirmMeeting(groups[i], ll) }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    /** Who will see it, before anything is sent. */
+    private fun confirmMeeting(group: io.github.vipemee.pond.GroupView, ll: LatLng) {
+        val people = MemberPoints.People.of(group) { SecureStore.loadAccount(this)?.login }
+        val names = group.members.filter { it.id != group.memberId && it.id !in group.left }.map { people.accountOf(it.id) ?: "" }
+            .filter { it.isNotEmpty() && it != people.ownAccount }.distinct()
+        val lasts = io.github.vipemee.hopmap.days.DayText.duration((MvSettings.get(this, MvSettings.MEET_HOURS) * 3600f).toLong())
+        val text = listOfNotNull(
+            if (names.isEmpty()) getString(R.string.meet_ask_nobody, group.name) else getString(R.string.meet_ask, group.name, names.joinToString(", ")),
+            getString(R.string.meet_ask_more, lasts),
+            if (MeetingSync.shown(this, group) != null) getString(R.string.meet_ask_replaces) else null,
+        ).joinToString("\n\n")
+        androidx.appcompat.app.AlertDialog.Builder(this).setTitle(R.string.meet_ask_title).setMessage(text)
+            .setPositiveButton(R.string.meet_send) { _, _ ->
+                changeMeeting(R.string.meet_sent) { MeetingSync.propose(applicationContext, group, ll.latitude, ll.longitude, ::meetingsChanged) }
+            }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    private fun meetingsChanged() = runOnUiThread { if (!isDestroyed) drawMeetings() }
+
+    /** [change] blocks, and says whether the server has it. */
+    private fun changeMeeting(done: Int, change: () -> Boolean) {
+        uiScope.launch(Dispatchers.IO) {
+            val sent = change()
+            withContext(Dispatchers.Main) {
+                Toast.makeText(this@MapActivity, if (sent) done else R.string.meet_later, Toast.LENGTH_LONG).show()
+                drawMeetings()
+            }
+        }
+    }
+
+    private fun drawMeetings() {
+        val m = map ?: return
+        meetings.values.forEach { m.removeMarker(it.first) }
+        meetings.clear()
+        if (traceMode) return
+        for (s in MeetingSync.shown(this)) {
+            val icon = org.maplibre.android.annotations.IconFactory.getInstance(this).fromBitmap(meetingIcon)
+            val marker = m.addMarker(MarkerOptions().position(LatLng(s.meeting.lat, s.meeting.lon)).title(getString(R.string.meet_title)).icon(icon))
+            meetings[marker.id] = marker to s
+        }
+    }
+
+    private val meetingIcon by lazy {
+        val size = dp(36)
+        android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888).also { b ->
+            val c = android.graphics.Canvas(b)
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            paint.color = android.graphics.Color.WHITE
+            c.drawCircle(size / 2f, size / 2f, size / 2f, paint)
+            paint.color = 0xFF6A1B9A.toInt()
+            c.drawCircle(size / 2f, size / 2f, size / 2f - dp(2), paint)
+            ContextCompat.getDrawable(this, R.drawable.ic_meet)!!.mutate().apply {
+                setTint(android.graphics.Color.WHITE)
+                setBounds(dp(8), dp(8), size - dp(8), size - dp(8))
+                draw(c)
+            }
+        }
+    }
+
+    /** Who proposed it and when; the way there; taken back for everyone by its author, hidden here by the others. */
+    private fun showMeeting(s: MeetingSync.Shown) {
+        val text = words.meetingLine(s) + if (s.sent) "" else "\n\n" + getString(R.string.meet_later)
+        androidx.appcompat.app.AlertDialog.Builder(this).setTitle(R.string.meet_title).setMessage(text)
+            .setPositiveButton(R.string.meet_go) { _, _ -> startActivity(DirectionTarget.Meeting(s.group.id, s.meeting.id).intent(this)) }
+            .setNeutralButton(if (s.own) R.string.meet_cancel else R.string.meet_hide) { _, _ ->
+                if (s.own) changeMeeting(R.string.meet_cancelled) { MeetingSync.cancel(applicationContext, s.group, ::meetingsChanged) }
+                else uiScope.launch(Dispatchers.IO) { MeetingSync.hide(applicationContext, s.group, s.meeting.id, ::meetingsChanged) }
+            }
+            .setNegativeButton(R.string.meet_close, null).show()
     }
 
     /** "Mark parking here?" then the place pressed becomes the parking. */
@@ -1146,6 +1239,8 @@ class MapActivity : AppCompatActivity() {
         ownMarker = null
         polygons.clear()
         lines.clear()
+        meetings.values.forEach { m.removeMarker(it.first) }
+        meetings.clear()
         clearHeatmapLayers()
     }
 
@@ -1176,6 +1271,7 @@ class MapActivity : AppCompatActivity() {
         hopAnimator?.cancel(); hopAnimator = null
         traceSig = null; traceGeom = null; curPad = -1
         camera.openTrace() // UI-A3b-11: a new opening shows the whole trace once
+        drawMeetings() // away with them: they belong to the live view
         binding.tvEmpty.visibility = android.view.View.GONE
         LogFile.log(TAG, "camera: trace asked (${if (rangeFromMs > 0L) "period of ${(rangeToMs - rangeFromMs) / 60_000L} min" else "all"}${if (placeBox != null) ", a place" else ""})")
         updateFabUi()
@@ -2005,6 +2101,7 @@ class MapActivity : AppCompatActivity() {
             LogFile.log(TAG, "point display error: ${e.message}")
         }
 
+        drawMeetings()
         bubble?.onDrawn(members.values.toList(), groupsRead)
 
         // Auto-follow: on each new position, recenter, unless the user moved the map (the focus button re-enables it).
@@ -2071,6 +2168,7 @@ class MapActivity : AppCompatActivity() {
             // single tap that is not on a marker (the animal, a popup): pans, zooms and double taps never come here. A tap that only
             // closes an open popup does not hop.
             m.setOnMarkerClickListener { marker ->
+                meetings[marker.id]?.let { bubble?.close(); showMeeting(it.second); return@setOnMarkerClickListener true }
                 val member = if (traceMode) null else members[marker.id]
                 if (member != null) openBubble(member) else { bubble?.close(); popupOpen = true }
                 member != null

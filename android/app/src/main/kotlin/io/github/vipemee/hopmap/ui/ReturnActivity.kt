@@ -43,6 +43,7 @@ import io.github.vipemee.hopmap.days.ReturnParams
 import io.github.vipemee.hopmap.days.ReturnPath
 import io.github.vipemee.hopmap.days.SpokenPace
 import io.github.vipemee.hopmap.group.GroupSync
+import io.github.vipemee.hopmap.group.MeetingSync
 import io.github.vipemee.hopmap.location.LocationProvider
 import io.github.vipemee.hopmap.location.PositionGate
 import io.github.vipemee.hopmap.sync.StatusSentence
@@ -152,6 +153,7 @@ class ReturnActivity : AppCompatActivity(), SensorEventListener {
     /** The position of the member as last read, and what became of the request for a fresh one. */
     private var member: JSONObject? = null
     private var request: RefreshWait? = null
+    private var meeting: MeetingSync.Shown? = null
     /** The group was read since the screen came back: a member without a position has none on the server either. */
     private var groupRead = false
     private var followJob: Job? = null
@@ -167,6 +169,7 @@ class ReturnActivity : AppCompatActivity(), SensorEventListener {
             DirectionTarget.Parking -> getString(R.string.dir_title_car)
             is DirectionTarget.Point -> getString(R.string.dir_title_point)
             is DirectionTarget.Member -> getString(R.string.dir_title_member, g.name)
+            is DirectionTarget.Meeting -> getString(R.string.meet_title)
         }
         // Kept on only while this screen is open (the flag goes with the window).
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -177,11 +180,11 @@ class ReturnActivity : AppCompatActivity(), SensorEventListener {
         uiScope.launch {
             val first = withContext(Dispatchers.IO) {
                 load()
-                (goal as? DirectionTarget.Member)?.let(::readMember)
+                readPlace()
             }
             loaded = true
             if (goal != null) {
-                if (goal is DirectionTarget.Member) onMember(first)
+                onPlace(first)
                 aim()
             } else {
                 if (path.isEmpty()) { tvMsg.text = getString(R.string.ret_nothing); return@launch }
@@ -196,7 +199,10 @@ class ReturnActivity : AppCompatActivity(), SensorEventListener {
 
     /** There is something to guide to (a member may have a position again later). */
     private val ready: Boolean
-        get() = loaded && (if (goal != null) target != null || goal is DirectionTarget.Member else path.isNotEmpty())
+        get() = loaded && (if (goal != null) target != null || goal.isRead else path.isNotEmpty())
+
+    /** Where it is has to be read again and again. */
+    private val DirectionTarget?.isRead get() = this is DirectionTarget.Member || this is DirectionTarget.Meeting
 
     private fun buildWayBackScreen() {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -228,7 +234,7 @@ class ReturnActivity : AppCompatActivity(), SensorEventListener {
         tvNext = bigNumber().apply { textSize = 32f }
         tvMsg = message()
         val lines = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(tvMsg) }
-        if (goal is DirectionTarget.Member) tvMember = message().also { lines.addView(it) }
+        if (goal.isRead) tvMember = message().also { lines.addView(it) }
         val scroll = object : ScrollView(this) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
                 super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec((height * 0.3f).toInt(), MeasureSpec.AT_MOST))
@@ -267,7 +273,7 @@ class ReturnActivity : AppCompatActivity(), SensorEventListener {
             null -> loadWayBack()
             DirectionTarget.Parking -> target = ParkingRecorder.latest(this)?.let { ReturnPath.P(it.lat, it.lon) }
             is DirectionTarget.Point -> target = ReturnPath.P(g.lat, g.lon)
-            is DirectionTarget.Member -> {}
+            is DirectionTarget.Member, is DirectionTarget.Meeting -> {} // see readPlace
         }
     }
 
@@ -318,7 +324,7 @@ class ReturnActivity : AppCompatActivity(), SensorEventListener {
 
     private fun startGuidance() {
         if (arrived) return
-        (goal as? DirectionTarget.Member)?.let(::follow)
+        if (goal.isRead) follow()
         allowed = true
         if (androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             allowed = false
@@ -399,6 +405,7 @@ class ReturnActivity : AppCompatActivity(), SensorEventListener {
         say(tvNext, d?.let { DayText.distance(Math.round(it.distanceM)) } ?: "")
         val text = when {
             target == null -> when (g) {
+                is DirectionTarget.Meeting -> getString(R.string.meet_over)
                 is DirectionTarget.Member -> if (groupRead) getString(R.string.dir_member_gone, g.name) else getString(R.string.dir_member_waiting)
                 else -> getString(R.string.dir_no_car)
             }
@@ -407,6 +414,7 @@ class ReturnActivity : AppCompatActivity(), SensorEventListener {
             d.arrived -> when (g) {
                 DirectionTarget.Parking -> getString(R.string.ret_arrived_car)
                 is DirectionTarget.Point -> getString(R.string.dir_arrived_point)
+                is DirectionTarget.Meeting -> getString(R.string.meet_arrived)
                 is DirectionTarget.Member -> getString(R.string.dir_arrived_member, g.name)
             }
             turn == null -> getString(R.string.ret_no_heading)
@@ -441,28 +449,50 @@ class ReturnActivity : AppCompatActivity(), SensorEventListener {
 
     /**
      * GT3: while the screen is open, what the open map does for its group: asks for fresh positions (the request has its own limits, and
-     * goes out only if this phone shares) and reads them at the pace of the map.
+     * goes out only if this phone shares) and reads them at the pace of the map. A meeting point needs the second part only.
      */
-    private fun follow(m: DirectionTarget.Member) {
+    private fun follow() {
+        val m = goal
         if (followJob?.isActive == true) return
         followJob = uiScope.launch {
             launch { while (isActive) { showMember(); delay(1000L) } } // the ages
             while (isActive) {
                 try {
                     val (failure, position) = withContext(Dispatchers.IO) {
-                        if (GroupSync.active(this@ReturnActivity)?.id == m.groupId) GroupSync.requestWatch(this@ReturnActivity)
-                        GroupSync.round(this@ReturnActivity) to readMember(m)
+                        if (m is DirectionTarget.Member && GroupSync.active(this@ReturnActivity)?.id == m.groupId) GroupSync.requestWatch(this@ReturnActivity)
+                        GroupSync.round(this@ReturnActivity) to readPlace()
                     }
                     if (failure == null) groupRead = true
-                    onMember(position)
+                    onPlace(position)
                     aim()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    LogFile.log("Return", "following a member: ${LogFile.brief(e)}")
+                    LogFile.log("Return", "following the target: ${LogFile.brief(e)}")
                 }
                 delay(SecureStore.loadMapPollMs(this@ReturnActivity))
             }
+        }
+    }
+
+    /** What was last read of the target: the position of a member, or a meeting point. */
+    private class Place(val member: JSONObject? = null, val meeting: MeetingSync.Shown? = null)
+
+    private fun readPlace(): Place = when (val g = goal) {
+        is DirectionTarget.Member -> Place(member = readMember(g))
+        is DirectionTarget.Meeting -> Place(meeting = MeetingSync.shown(this).firstOrNull { it.group.id == g.groupId && it.meeting.id == g.id })
+        else -> Place()
+    }
+
+    private fun onPlace(p: Place) {
+        when (goal) {
+            is DirectionTarget.Member -> onMember(p.member)
+            is DirectionTarget.Meeting -> {
+                meeting = p.meeting
+                target = p.meeting?.meeting?.let { ReturnPath.P(it.lat, it.lon) }
+                showMember()
+            }
+            else -> {}
         }
     }
 
@@ -488,9 +518,10 @@ class ReturnActivity : AppCompatActivity(), SensorEventListener {
         showMember()
     }
 
-    /** How old the member's position is, in the words of their bubble, and what their phone does with the request. */
+    /** Who proposed the meeting point; or how old the member's position is, in the words of their bubble, and what their phone does with the request. */
     private fun showMember() {
         val v = tvMember ?: return
+        meeting?.let { return say(v, words.meetingLine(it)) }
         val f = member ?: return say(v, "")
         val p = f.optJSONObject("properties")
         val presence = words.presenceLine(f)

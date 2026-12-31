@@ -898,4 +898,29 @@
     <string name="bubble_direction_to">Direction to %1$s</string>
     <string name="set_direction_leave">Direction: after arriving, the arrow comes back beyond (m)</string>
     <string name="set_direction_speak">Direction: spoken at most every (seconds), with a screen reader</string>
+    <!-- GT5: the meeting point of a group. -->
+    <string name="meet_here">Meet here</string>
+    <string name="meet_which_group">Meet with which group?</string>
+    <string name="meet_ask_title">Meet here?</string>
+    <string name="meet_ask">The members of \"%1$s\" will see this point, your name and the time: %2$s.</string>
+    <string name="meet_ask_nobody">Nobody else is in \"%1$s\" yet. Who joins it will see this point, your name and the time.</string>
+    <string name="meet_ask_more">They get a notification, a few minutes later if HopMap is closed on their phone, and only once they open it if their recording is off. The point goes away after %1$s, or when you cancel it. Your own position is not sent.</string>
+    <string name="meet_ask_replaces">It takes the place of the current meeting point of this group.</string>
+    <string name="meet_send">Send</string>
+    <string name="meet_sent">Meeting point sent.</string>
+    <string name="meet_later">Not sent yet. HopMap tries again at the next sync.</string>
+    <string name="meet_title">Meeting point</string>
+    <string name="meet_by">Proposed by %1$s at %2$s, until %3$s · %4$s</string>
+    <string name="meet_by_you">Proposed by you at %1$s, until %2$s · %3$s</string>
+    <string name="meet_go">Go there</string>
+    <string name="meet_cancel">Cancel for everyone</string>
+    <string name="meet_cancelled">Meeting point cancelled.</string>
+    <string name="meet_hide">Hide on this phone</string>
+    <string name="meet_close">Close</string>
+    <string name="meet_over">This meeting point is over: cancelled, replaced by another one, hidden on this phone, or past its time.</string>
+    <string name="meet_arrived">You are at the meeting point.</string>
+    <string name="meet_channel">Meeting points of your groups</string>
+    <string name="meet_notif_title">%1$s proposes a meeting point</string>
+    <string name="meet_notif_text">%1$s, until %2$s. Tap for the direction.</string>
+    <string name="set_meet_hours">Meeting point: lasts (hours)</string>
 </resources>

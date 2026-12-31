@@ -47,7 +47,7 @@ open class HopMapHost(final override val context: Context) : PondHost() {
     override val loginAttempts get() = SecureStore.loadLoginPollMaxAttempts(context)
     override val loginExtraHosts get() = SecureStore.loadLoginExtraHosts(context)
 
-    override val groupFolders get() = listOf(GroupPositions.FOLDER, GroupSync.WATCH_FOLDER)
+    override val groupFolders get() = listOf(GroupPositions.FOLDER, GroupSync.WATCH_FOLDER, MeetingPoints.FOLDER)
     override fun memberFiles(memberId: String) = groupFolders.map { "$it/$memberId.bin" }
 
     override fun connect(account: LoginFlow.Account, guard: Confinement): Cloud = MurenaCloud(
@@ -93,6 +93,7 @@ open class HopMapHost(final override val context: Context) : PondHost() {
         left = groups.filter { it.joined }
         // Whatever happens next: what is not deleted now is deleted once this account is back.
         left.forEach { SecureStore.setPositionToRemove(context, it.id, true) }
+        left.forEach { MeetingSync.forget(context, it.id) }
         LocationForegroundService.stop(context)
         SyncScheduler.cancel(context)
     }
@@ -128,7 +129,10 @@ open class HopMapHost(final override val context: Context) : PondHost() {
         thread { GroupSync.publishLast(context, group.id) }
     }
 
-    override fun groupGone(group: GroupView, left: Boolean) = SecureStore.forgetGroup(context, group.id)
+    override fun groupGone(group: GroupView, left: Boolean) {
+        MeetingSync.forget(context, group.id)
+        SecureStore.forgetGroup(context, group.id)
+    }
 
     override fun syncWork(): SyncWork = GroupSync.Reading(context)
 

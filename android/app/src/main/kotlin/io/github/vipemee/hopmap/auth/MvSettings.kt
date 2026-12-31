@@ -199,9 +199,10 @@ object MvSettings {
     // GT: the straight direction: when it comes back after an arrival, and how often it is said aloud
     val DIR_LEAVE_M = S("direction_leave_m", 30f, R.string.set_direction_leave)
     val DIR_SPEAK_S = S("direction_speak_s", 10f, R.string.set_direction_speak)
+    val MEET_HOURS = S("meeting_lasts_h", 3f, R.string.set_meet_hours)
 
     val ALL: List<S> = listOf(
-        DIR_LEAVE_M, DIR_SPEAK_S,
+        DIR_LEAVE_M, DIR_SPEAK_S, MEET_HOURS,
         MAP_CYCLE_WAIT_S,
         GPS_FIRST, NONGPS_RIDE_LEGS, NONGPS_RIDE_GAP_S, NONGPS_RIDE_INTERVAL_S,
         RESTART_MAX, RESTART_WAIT_S, RESTART_WARN, STILL_MOVE_M, STILL_MOVE_NET_M, STILL_STOP_SEEN_S, CONFIRM_BY_DISTANCE, DAEMON_PROBATION, FIX_MAX_AGE_S,
