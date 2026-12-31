@@ -85,6 +85,7 @@ file  = "HMW1" (4 ASCII bytes) || kind (1 byte: 0x01 request, 0x02 status) || no
 | `issuedAt` | epoch milliseconds when the viewer wrote it, by its clock. MUST be strictly greater than the `issuedAt` of every request the same viewer wrote before (use `max(now, previous + 1)`). |
 | `expiresAt` | epoch milliseconds, the end of the lease asked for. The viewer SHOULD ask for 10 minutes: `expiresAt = issuedAt + 600000`. |
 | `from` | `"viewer"` (solo) or `"member"` (group). Informational. |
+| `seal` | optional integer: the highest version of the seal of the files that this viewer reads (`SEAL-V2.md`, section 4); absent = 1. Solo only. It counts for every request that opens and parses with the passphrase of the current pairing, also when the watch itself is refused. |
 | `_pad` | optional string of spaces: pad the JSON to a multiple of 256 bytes so the size does not leak anything (same trick as `Padding.padJson`). |
 
 ### 2.3 Viewer behaviour (MUST / SHOULD)

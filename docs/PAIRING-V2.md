@@ -24,11 +24,11 @@ authenticated and encrypted with a key derived from a secret the server never ha
 - **Server** (Murena/Nextcloud WebDAV): untrusted relay, it only stores files.
 
 Goal: the phone gives the viewer a fresh random **viewer passphrase `P`**, then publishes the trace
-sealed with `P` as `HopMap/solo/<deviceId>/keystore.sealed.viewer` (format unchanged, see
-`SealedKey`). Only the viewer that displayed the QR can learn `P`.
+sealed with `P` as `HopMap/solo/<deviceId>/keystore.sealed.viewer` (see `SealedKey`; which version of the seal: `SEAL-V2.md`). Only the viewer that displayed the QR can learn `P`.
 
 `P` is 32 random bytes. The `SealedKey` passphrase is the **base64url encoding of `P` without
-padding** (43 ASCII characters), used exactly like a typed passphrase.
+padding** (43 ASCII characters). Seal version 1 uses it exactly like a typed passphrase; version 2 (`SEAL-V2.md`) needs
+no slow key derivation. Every pairing starts at version 1; the phone moves to version 2 once the viewer says it reads it.
 
 ## 3. Primitives
 

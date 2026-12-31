@@ -16,6 +16,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import kotlin.concurrent.withLock
 
 /**
  * Solo mode (ADR 15): the user with a Murena account records their own trace
@@ -521,14 +522,15 @@ class SoloSync private constructor(
      */
     @Throws(Exception::class)
     fun publishSealedTrace(context: Context, passphrase: String) =
-        publishSealedTraceAs(context, passphrase, "keystore.sealed")
+        publishSealedTraceAs(context, "keystore.sealed") { io.github.vipemee.hopmap.mls.SealedKey.seal(it, passphrase) } // typed: never seal version 2
 
     /**
-     * Same sealed envelope, written to [fileName] instead of keystore.sealed — used by the
-     * desktop-pairing flow to publish a viewer copy (keystore.sealed.viewer) sealed with a
-     * fresh pairing passphrase, leaving the phone's original keystore.sealed untouched.
+     * The viewer copy (keystore.sealed.viewer) of the paired desktop app: the same envelope, sealed for that pairing.
      */
-    fun publishSealedTraceAs(context: Context, passphrase: String, fileName: String, baseId: String? = null): String {
+    fun publishViewerBase(context: Context, seal: ViewerSeal, baseId: String? = null): String =
+        io.github.vipemee.hopmap.pairing.Pairing.VIEWER_SEALED_NAME.let { name -> publishSealedTraceAs(context, name, baseId) { seal.seal(name, it) } }
+
+    private fun publishSealedTraceAs(context: Context, fileName: String, baseId: String? = null, seal: (ByteArray) -> ByteArray): String {
         // CR-B1: an unreadable store gives an empty trace that must never replace a copy.
         check(SecureStore.traceStoreAvailable(context)) { "trace storage unavailable: viewer copy not replaced" }
         // F9-3: ONLY the filtered trace leaves the phone (accepted points + the displayed current
@@ -541,7 +543,7 @@ class SoloSync private constructor(
         val phaseMeta = PhaseUpload.stampBase(context, filtered) // PH-2: activity labels, per file carry-forward, file fields
         val envelope = UploadEnvelope.base(filtered, isoNow(), baseId, io.github.vipemee.hopmap.util.DeviceName.current(context), phaseMeta)
         check(!UploadEnvelope.containsRaw(envelope)) { "a raw trace must never be uploaded" }
-        val sealed = io.github.vipemee.hopmap.mls.SealedKey.seal(io.github.vipemee.hopmap.util.Padding.padJson(envelope.toString(), SecureStore.loadPadBucketTrace(context)).toByteArray(Charsets.UTF_8), passphrase)
+        val sealed = seal(io.github.vipemee.hopmap.util.Padding.padJson(envelope.toString(), SecureStore.loadPadBucketTrace(context)).toByteArray(Charsets.UTF_8))
         dav.put("$root/$fileName", sealed, creds)
         LogFile.log(TAG, "$fileName published (${sealed.size} bytes, filtered=${filtered.length()}, no raw)")
         return newestTs(filtered)
@@ -563,7 +565,7 @@ class SoloSync private constructor(
      * newest timestamp now covered, or null when there is nothing new (no request is made).
      */
     @Throws(Exception::class)
-    fun publishViewerDelta(context: Context, passphrase: String, baseId: String, seq: Long, afterTs: String): Pair<String, Long>? {
+    fun publishViewerDelta(context: Context, seal: ViewerSeal, baseId: String, seq: Long, afterTs: String): Pair<String, Long>? {
         val window = SecureStore.loadOwnTraceWindow(context, TraceWindow.afterIso(afterTs, System.currentTimeMillis())) // CR-I3: only the days that can hold newer points
         val lastPosition = SecureStore.loadOwnLastPosition(context)?.let { runCatching { JSONObject(it) }.getOrNull() }
         val maxAccuracyM = SecureStore.loadMaxAccuracyM(context).toDouble()
@@ -577,7 +579,7 @@ class SoloSync private constructor(
         val used = putViewerDelta(dav, "$root/$VIEWER_DELTA_FOLDER", creds, baseId, seq, SecureStore.loadViewerDeltaMaxSkips(context)) { s ->
             val envelope = UploadEnvelope.delta(filtered, exportedAt, baseId, s, io.github.vipemee.hopmap.util.DeviceName.current(context), phaseMeta)
             check(!UploadEnvelope.containsRaw(envelope)) { "a raw trace must never be uploaded" }
-            io.github.vipemee.hopmap.mls.SealedKey.seal(io.github.vipemee.hopmap.util.Padding.padJson(envelope.toString(), SecureStore.loadPadBucketTrace(context)).toByteArray(Charsets.UTF_8), passphrase).also { size = it.size }
+            seal.seal("$VIEWER_DELTA_FOLDER/${viewerDeltaName(baseId, s)}", io.github.vipemee.hopmap.util.Padding.padJson(envelope.toString(), SecureStore.loadPadBucketTrace(context)).toByteArray(Charsets.UTF_8)).also { size = it.size }
         }
         LogFile.log(TAG, "viewer delta $used published (${size} bytes, ${filtered.length()} point(s))" + if (used != seq) " (numbers $seq..${used - 1} were taken)" else "")
         return Pair(newestTs(filtered), used)
@@ -625,18 +627,19 @@ class SoloSync private constructor(
     }
 
     /** 3A: after "Delete all my trace", the viewer copy is an EMPTY base (still paired), or deleted (not paired). */
-    private fun writeViewerBaseAfterWipe(context: Context) {
+    private fun writeViewerBaseAfterWipe(context: Context) = io.github.vipemee.hopmap.pairing.Pairing.copyLock.withLock {
         val viewerName = io.github.vipemee.hopmap.pairing.Pairing.VIEWER_SEALED_NAME
         val passphrase = SecureStore.loadViewerPassphrase(context)
         if (passphrase == null) {
             dav.delete("$root/$viewerName", creds)
-            return
+            return@withLock
         }
         val now = System.currentTimeMillis()
         val baseId = if (SecureStore.loadViewerDeltaEnabled(context)) now.toString() else null
         val envelope = UploadEnvelope.base(JSONArray(), isoNow(), baseId, io.github.vipemee.hopmap.util.DeviceName.current(context))
-        val sealed = io.github.vipemee.hopmap.mls.SealedKey.seal(io.github.vipemee.hopmap.util.Padding.padJson(envelope.toString(), SecureStore.loadPadBucketTrace(context)).toByteArray(Charsets.UTF_8), passphrase)
-        dav.put("$root/$viewerName", sealed, creds)
+        val seal = SecureStore.viewerSeal(context, passphrase)
+        dav.put("$root/$viewerName", seal.seal(viewerName, io.github.vipemee.hopmap.util.Padding.padJson(envelope.toString(), SecureStore.loadPadBucketTrace(context)).toByteArray(Charsets.UTF_8)), creds)
+        SecureStore.saveViewerBaseSealed(context, seal)
         io.github.vipemee.hopmap.pairing.Pairing.resetViewerCopyState(context, baseIdMs = baseId?.toLong() ?: 0L, baseWrittenAtMs = now)
         LogFile.log(TAG, "$viewerName replaced by an empty base (still paired)")
     }
@@ -645,7 +648,7 @@ class SoloSync private constructor(
     @Throws(Exception::class)
     fun publishUnpairMarker(context: Context, passphrase: String) {
         val json = ViewerUnpairMarker.envelope(isoNow()).toString()
-        val sealed = io.github.vipemee.hopmap.mls.SealedKey.seal(json.toByteArray(Charsets.UTF_8), passphrase)
+        val sealed = SecureStore.viewerSeal(context, passphrase).seal(ViewerUnpairMarker.FILE, json.toByteArray(Charsets.UTF_8))
         dav.put("$root/${ViewerUnpairMarker.FILE}", sealed, creds)
         LogFile.log(TAG, "${ViewerUnpairMarker.FILE} written (${sealed.size} bytes)")
     }

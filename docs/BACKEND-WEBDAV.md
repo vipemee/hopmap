@@ -51,6 +51,8 @@ HopMap/solo/
 ```
 
 `keystore.sealed`: `"FNDMKEY1" || salt(16) || iv(12) || AES-256-GCM(JSON {v,kind:"hopmap-trace",exportedAt,features})`.
+This file is sealed with a typed password and stays at this version; the files for the paired desktop viewer move to
+version 2 (`SEAL-V2.md`).
 Re-sealed at each location update if local remember-me is enabled. **Risk**: offline brute-force
 of the Murena password against this blob if the server is compromised (see ARCHITECTURE.md §7).
 - One file per member, overwritten at each upload: no write conflicts, no unbounded growth

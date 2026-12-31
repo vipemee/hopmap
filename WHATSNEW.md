@@ -2,6 +2,15 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
+## 0.1.0-beta54 (vs 0.1.0-beta53), in preparation
+
+### Improvements
+- Desktop app: the files HopMap writes for your paired desktop app have a new seal. The phone has less to compute for each of them, and the server can no longer pass off an older copy, or another file, as the current one without the desktop app noticing.
+
+### Good to know
+- Desktop app: the new seal starts by itself, once a desktop app that knows it has asked the phone to follow it. Until then nothing changes. From then on an **older desktop app** can no longer read the files ("unknown format"): update it.
+- Not tried on a phone: checked with automatic tests only.
+
 ## 0.1.0-beta53 (vs 0.1.0-beta52), pre-release
 
 ### New features

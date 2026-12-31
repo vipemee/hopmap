@@ -1323,9 +1323,51 @@ object SecureStore {
     fun loadViewerPassphrase(context: Context): String? =
         try { prefs(context).getString(KEY_VIEWER_PASSPHRASE, null) } catch (e: Exception) { null }
     fun clearViewerPassphrase(context: Context) {
-        try { prefs(context).edit().remove(KEY_VIEWER_PASSPHRASE).remove(KEY_VIEWER_RESEALED_AT).commit() }
+        try { prefs(context).edit().remove(KEY_VIEWER_PASSPHRASE).remove(KEY_VIEWER_SEAL).remove(KEY_VIEWER_RESEALED_AT).commit() }
         catch (e: Exception) { Log.e(TAG, "Failed to clear the viewer passphrase", e) }
     }
+
+    // --- CR-X3: the seal of the files for the paired viewer (docs/SEAL-V2.md) ---
+
+    private const val KEY_VIEWER_SEAL = "viewer_seal"
+
+    private fun viewerSealState(context: Context, passphrase: String) =
+        io.github.vipemee.hopmap.sync.ViewerSeal.stateFor(prefs(context).getString(KEY_VIEWER_SEAL, null), passphrase)
+
+    /** On disk when it returns; throws when it is not, or when [passphrase] is no longer that of the pairing. */
+    @Synchronized
+    private fun changeViewerSeal(
+        context: Context, passphrase: String, change: (io.github.vipemee.hopmap.sync.ViewerSeal.State) -> io.github.vipemee.hopmap.sync.ViewerSeal.State,
+    ): io.github.vipemee.hopmap.sync.ViewerSeal.State {
+        check(prefs(context).getString(KEY_VIEWER_PASSPHRASE, null) == passphrase) { "not the current pairing" }
+        val before = viewerSealState(context, passphrase)
+        val after = change(before)
+        if (after !== before) check(prefs(context).edit().putString(KEY_VIEWER_SEAL, after.toJson()).commit()) { "viewer seal not stored" }
+        return after
+    }
+
+    /** How to seal a file for the viewer that holds [passphrase], now. */
+    fun viewerSeal(context: Context, passphrase: String): io.github.vipemee.hopmap.sync.ViewerSeal = io.github.vipemee.hopmap.sync.ViewerSeal(
+        passphrase, getOrCreateMemberId(context), viewerSealState(context, passphrase).version,
+    ) { changeViewerSeal(context, passphrase) { it.with(gen = io.github.vipemee.hopmap.sync.ViewerSeal.nextGen(it.gen, System.currentTimeMillis())) }.gen }
+
+    /** The viewer of this pairing reads seal version [declared]. True when this switched the phone to version 2. */
+    fun noteViewerReadsSeal(context: Context, passphrase: String, declared: Int): Boolean {
+        var switched = false
+        changeViewerSeal(context, passphrase) { s -> io.github.vipemee.hopmap.sync.ViewerSeal.declared(s, declared, passphrase).also { switched = it !== s } }
+        return switched
+    }
+
+    fun saveViewerBaseSealed(context: Context, seal: io.github.vipemee.hopmap.sync.ViewerSeal) {
+        changeViewerSeal(context, seal.passphrase) { if (it.baseVersion == seal.version) it else it.with(baseVersion = seal.version) }
+    }
+
+    /** The base on the server is still of an older version than the one the phone writes now. */
+    fun viewerBaseSealOutdated(context: Context): Boolean {
+        val s = viewerSealState(context, loadViewerPassphrase(context) ?: return false)
+        return s.baseVersion < s.version
+    }
+
     fun saveViewerResealedAt(context: Context, ts: Long) = putLongPref(context, KEY_VIEWER_RESEALED_AT, ts)
     /** PH-2: send the activity labels to the owner's own desktop viewer (setting, default on); off = no label and no file field is written. */
     fun loadPhasesUploadEnabled(context: Context): Boolean = getBoolPref(context, "phases_upload_enabled", true)
@@ -1964,7 +2006,7 @@ object SecureStore {
         runCatching { store(context).clearPending() }
         val e = p.edit()
         for (key in listOf(
-            KEY_SOLO_MLS_STATE, KEY_PENDING_POSITIONS, KEY_VIEWER_PASSPHRASE, KEY_VIEWER_RESEALED_AT, KEY_LAST_PUBLISHED_TS,
+            KEY_SOLO_MLS_STATE, KEY_PENDING_POSITIONS, KEY_VIEWER_PASSPHRASE, KEY_VIEWER_SEAL, KEY_VIEWER_RESEALED_AT, KEY_LAST_PUBLISHED_TS,
             KEY_SIGN_OUT_PENDING,
         )) e.remove(key)
         // Those with an address are of an earlier version, and need this account's password.

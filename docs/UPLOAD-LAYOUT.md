@@ -124,6 +124,8 @@ Today `keystore.sealed.viewer` (sealed envelope of the whole 30-day trace) is re
 whole every hour (about 3.8 MB for 3 days, with raw). New design, no raw, no hourly full
 re-seal:
 
+- The seal of the base, the deltas, `days/`, `parking.sealed` and the unpair marker: `SEAL-V2.md` (version 1 until the viewer
+  says it reads version 2, then version 2 for good; at that moment a new base with a new `baseId`).
 - BASE: `keystore.sealed.viewer`, same name and seal (passphrase from pairing), envelope
   `{ "v": 2, "kind": "hopmap-trace", "exportedAt": "<ISO>", "baseId": "<exportedAt as epoch ms>", "filtered": [...] }`.
   Re-sealed at most once per day (setting `viewer_base_interval_ms`, default 24 h) and at
@@ -131,7 +133,7 @@ re-seal:
   and show the base: stale by up to one day).
 - DELTA: `viewer-delta/<baseId>-<seq 6 digits>.sealed` (folder created with MKCOL), one per
   upload slot that has new filtered points (at most one per `viewer_delta_min_interval_ms`,
-  default 15 minutes, because each file costs one 600,000-iteration key derivation), created with `If-None-Match: *`, never
+  default 15 minutes, because in seal version 1 each file costs one 600,000-iteration key derivation), created with `If-None-Match: *`, never
   rewritten. Sealed with the same passphrase. Envelope
   `{ "v": 3, "kind": "hopmap-trace-delta", "baseId": "<id>", "seq": n, "exportedAt": "<ISO>", "filtered": [new points since the previous delta] }`.
   `seq` starts at 0 for each base. Size: only the new points (a few KB).
@@ -180,8 +182,8 @@ for "Delete all my trace". Rationale:
   `filtered: []`; `src/unpair.mjs` looks only at `keystore.sealed.viewer`). A viewer without
   rule 1 below still forgets on the base 404 that follows the marker, as today.
 
-**Unpair marker**: `viewer-unpaired.sealed` in the device folder. Same seal as the base (FNDMKEY1,
-see `PAIRING-V2.md`), sealed with the `P` being forgotten. Content (JSON, may carry the padding
+**Unpair marker**: `viewer-unpaired.sealed` in the device folder. Same seal as the base (`FNDMKEY1`, or
+`FNDMKEY2` when this pairing uses it, see `SEAL-V2.md`), sealed with the `P` being forgotten. Content (JSON, may carry the padding
 field; readers ignore unknown fields):
 `{ "v": 1, "kind": "hopmap-viewer-unpaired", "unpairedAt": "<ISO>" }`.
 

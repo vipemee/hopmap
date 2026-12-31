@@ -19,7 +19,11 @@ object WatchChecker {
     private const val TAG = "WatchCheck"
     const val SOLO_FILE = "watch.req"
 
-    class Result(val state: WatchRequest.State, val outcome: String, val granted: Boolean)
+    class Result(
+        val state: WatchRequest.State, val outcome: String, val granted: Boolean,
+        /** CR-X3: what the request says about the seal, whether or not the watch itself was granted; 0 = no request read. */
+        val viewerSeal: Int = 0,
+    )
 
     /** Solo: one conditional GET of `<soloRoot>/watch.req`. outcome: none, unchanged, granted, or the ignore reason. */
     fun checkSolo(
@@ -34,7 +38,7 @@ object WatchChecker {
                 if (etag.isNotEmpty() && etag == s.etag) return Result(s, "unchanged", false)
                 val plain = WatchSeal.open(c.data, WatchSeal.KIND_REQUEST, passphrase, deviceId)
                 val req = plain?.let { WatchRequest.parse(String(it, Charsets.UTF_8)) }
-                apply(req, "viewer", etag, nowMs, p, s)
+                apply(req, "viewer", etag, nowMs, p, s).let { Result(it.state, it.outcome, it.granted, req?.seal ?: 0) }
             }
         }
     }
@@ -100,6 +104,12 @@ object WatchChecker {
     fun keepOnly(tags: Map<String, String>, folders: List<String>): Map<String, String> =
         tags.filterKeys { k -> folders.any { k.startsWith("$it/") } }
 
+    /** CR-X3: the paired viewer said which seal it reads. */
+    internal fun noteSeal(context: Context, passphrase: String, r: Result) {
+        if (r.viewerSeal >= ViewerSeal.V2 && SecureStore.noteViewerReadsSeal(context, passphrase, r.viewerSeal))
+            LogFile.log(TAG, "the desktop app reads seal version 2: used from now on, its files are written again")
+    }
+
     /** Runs the check for this phone (solo and/or group). Never throws. */
     fun run(context: Context, force: Boolean = false) {
         val now = System.currentTimeMillis()
@@ -120,6 +130,7 @@ object WatchChecker {
                 val base = dav.findAccountBase(account.server, creds)
                 val id = SecureStore.getOrCreateMemberId(context)
                 val r = checkSolo(dav, creds, SoloSync.soloBase(base, id), id, pass, now, p, st)
+                noteSeal(context, pass, r) // before the request is marked as read: a crash here must not lose what the viewer said
                 st = r.state; granted = granted || r.granted; requests++
                 LogFile.log(TAG, "solo check: ${r.outcome}")
             }

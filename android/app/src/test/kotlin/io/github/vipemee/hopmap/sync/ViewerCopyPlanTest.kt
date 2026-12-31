@@ -11,8 +11,14 @@ class ViewerCopyPlanTest {
 
     private fun step(
         paired: Boolean = true, delta: Boolean = true, lastBase: Long = now - 2 * h, lastUp: Long = now - 2 * h,
-        baseId: Long = 1L, newPoints: Boolean = true,
-    ) = ViewerCopyPlan.next(paired, delta, now, lastBase, lastUp, baseId, newPoints, h, 24 * h, 15 * 60_000L)
+        baseId: Long = 1L, newPoints: Boolean = true, sealOutdated: Boolean = false,
+    ) = ViewerCopyPlan.next(paired, delta, now, lastBase, lastUp, baseId, newPoints, h, 24 * h, 15 * 60_000L, sealOutdated)
+
+    @Test fun aNewSealAsksForANewBaseAtOnce() {
+        assertEquals(Step.BASE, step(lastBase = now, lastUp = now, newPoints = false, sealOutdated = true))
+        assertEquals(Step.BASE, step(delta = false, lastBase = now, sealOutdated = true))
+        assertEquals(Step.NONE, step(paired = false, sealOutdated = true))
+    }
 
     @Test fun notPairedNothing() = assertEquals(Step.NONE, step(paired = false))
 

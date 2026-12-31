@@ -49,6 +49,24 @@ class WatchRequestTest {
         assertEquals("3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865", okm.joinToString("") { "%02x".format(it) })
     }
 
+    // ---- the seal version the viewer reads (docs/SEAL-V2.md) ----
+
+    private fun withSeal(plain: String, seal: Any) = org.json.JSONObject(plain).put("seal", seal).toString()
+
+    @Test fun theDeclaredSealCountsAlsoWhenTheWatchIsRefused() {
+        val f = FakeDav()
+        put(f, req(t0))
+        assertEquals("an older viewer says nothing", 1, check(f, t0, WatchRequest.State()).viewerSeal)
+        put(f, withSeal(req(t0 - 60 * min), 2))
+        val expired = check(f, t0, WatchRequest.State())
+        assertEquals("expired" to 2, expired.outcome to expired.viewerSeal)
+        assertFalse(expired.granted)
+        put(f, withSeal(req(t0), 2), key = "B".repeat(43))
+        assertEquals("not written with the passphrase", 0, check(f, t0, WatchRequest.State()).viewerSeal)
+        assertEquals(0, check(FakeDav(), t0, WatchRequest.State()).viewerSeal)
+        for (odd in listOf<Any>("2", 0, -1, true)) assertEquals(1, WatchRequest.parse(withSeal(req(t0), odd))!!.seal)
+    }
+
     // ---- rules ---------------------------------------------------------------------------
 
     @Test fun aFreshRequestGetsALeaseCappedByTheSetting() {

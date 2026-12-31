@@ -202,6 +202,8 @@ trace. It lives inside the trace retention (section 8) and is deleted by "Delete
 HopMap/solo/<deviceId>/days/<yyyy-mm>.sealed
 ```
 
+The seal: `SEAL-V2.md`. When the phone moves to version 2 it writes these files and `parking.sealed` again, at once.
+
 `<yyyy-mm>` is the LOCAL month of the days it holds. One small file per month (at most about 31 days x 3 KB),
 written with a plain `PUT` (overwrite, one writer per device folder, `days/` created with MKCOL, 405 = exists).
 Sealed like the viewer copy (`PAIRING-V2.md`: the same passphrase and seal as `viewer-delta/` files). Envelope:
@@ -437,7 +439,7 @@ Written while building the upload (FX-D, owner decision q7 = yes), branch `p1-fi
 27. UPLOAD BUILT. Two independent Settings switches, both OFF by default: `days_upload_enabled` ("Send day summaries to the
     desktop viewer") and `parking_upload_enabled` ("Send the parking position to the desktop viewer"; its text says it is a
     real position). Both need a paired desktop viewer (they are sealed with the viewer passphrase, the same seal as
-    `viewer-delta/`: `FNDMKEY1`, PBKDF2, AES-GCM). The files ride the F9 upload slots; they never cause a connection of their own
+    `viewer-delta/`: `FNDMKEY1`, PBKDF2, AES-GCM; since 0.1.0-beta54 also `FNDMKEY2`, see `SEAL-V2.md`). The files ride the F9 upload slots; they never cause a connection of their own
     except the removals below.
 28. DAYS FILE exactly as section 9.2: `days/<yyyy-mm>.sealed` (local month), envelope `{v:1, kind:"hopmap-days", month, seq,
     exportedAt, days:[...]}`, plain PUT overwrite, `days/` created with MKCOL on the first 409. Each day is the summary of

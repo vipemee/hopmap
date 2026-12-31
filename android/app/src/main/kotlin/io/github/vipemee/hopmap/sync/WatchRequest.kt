@@ -13,7 +13,11 @@ object WatchRequest {
     const val VERSION = 1
     const val KIND = "watch"
 
-    class Request(val req: String, val issuedAt: Long, val expiresAt: Long, val from: String)
+    class Request(
+        val req: String, val issuedAt: Long, val expiresAt: Long, val from: String,
+        /** CR-X3: the highest seal version the viewer reads (docs/SEAL-V2.md); 1 when it says nothing. */
+        val seal: Int = 1,
+    )
 
     /** The plaintext JSON of a request (the viewer builds the same). [pad] pads to a multiple of this many bytes (0 = no pad). */
     fun build(req: String, issuedAt: Long, expiresAt: Long, from: String, pad: Int = 256): String {
@@ -30,7 +34,7 @@ object WatchRequest {
             val issued = o.getLong("issuedAt")
             val expires = o.getLong("expiresAt")
             val req = o.getString("req")
-            if (req.isEmpty() || issued <= 0L || expires <= 0L) null else Request(req, issued, expires, o.optString("from", ""))
+            if (req.isEmpty() || issued <= 0L || expires <= 0L) null else Request(req, issued, expires, o.optString("from", ""), (o.opt("seal") as? Int)?.coerceAtLeast(1) ?: 1)
         }
     } catch (e: Exception) {
         null

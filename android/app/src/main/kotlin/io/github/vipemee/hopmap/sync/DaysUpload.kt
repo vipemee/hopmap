@@ -2,7 +2,6 @@ package io.github.vipemee.hopmap.sync
 
 import io.github.vipemee.hopmap.days.DaySummary
 import io.github.vipemee.hopmap.days.ParkingRecord
-import io.github.vipemee.hopmap.mls.SealedKey
 import io.github.vipemee.hopmap.util.Padding
 import io.github.vipemee.hopmap.webdav.DavCredentials
 import io.github.vipemee.hopmap.webdav.WebDavClient
@@ -19,7 +18,7 @@ import java.security.MessageDigest
  *   coordinates in these files (the summaries hold none; a test asserts it).
  * - parking: `parking.sealed`, the parking record (a coordinate), overwritten when it changes, deleted with the record.
  *
- * Sealed like the viewer-delta files ([SealedKey], the viewer passphrase). Switching a switch off removes the remote
+ * Sealed like the viewer-delta files ([ViewerSeal], the viewer passphrase). Switching a switch off removes the remote
  * files (best effort: a failed delete is retried at the next slot). The pure parts are unit-tested with an in-memory
  * WebDAV; this object knows nothing about Android.
  */
@@ -100,18 +99,27 @@ object DaysUpload {
 
     fun parkingSignature(rec: ParkingRecord) = "${rec.at}:${rec.manual}"
 
-    private fun seal(env: JSONObject, passphrase: String, bucket: Int): ByteArray =
-        SealedKey.seal(Padding.padJson(env.toString(), bucket).toByteArray(Charsets.UTF_8), passphrase)
+    private fun seal(env: JSONObject, seal: ViewerSeal, name: String, bucket: Int): ByteArray =
+        seal.seal(name, Padding.padJson(env.toString(), bucket).toByteArray(Charsets.UTF_8))
+
+    /** CR-X3: the seal version is part of what makes a file "changed": after the switch every file is written again. Version 1 keeps the signatures of before. */
+    private fun sealMark(version: Int) = if (version >= ViewerSeal.V2) "|s$version" else ""
+
+    private fun outdated(signature: String, version: Int) = signature.substringAfter("|s", "1") != version.toString()
+
+    /** A file on the server still has another seal than the one the phone writes now. */
+    fun sealOutdated(state: State, version: Int, daysEnabled: Boolean, parkingEnabled: Boolean): Boolean =
+        (daysEnabled && state.months.values.any { outdated(it.second, version) }) || (parkingEnabled && state.parkingSig?.let { outdated(it, version) } == true)
 
     private fun iso(ms: Long): String = java.time.Instant.ofEpochMilli(ms).toString().let { if (it.length > 20) it.substring(0, 19) + "Z" else it }
 
     /**
      * One upload slot. [days] are the stored summaries still in the retention, [parking] the latest record or null.
-     * [passphrase] null (not paired): nothing is written, but remote files are still removed when due. Network errors
+     * [viewer] null (not paired): nothing is written, but remote files are still removed when due. Network errors
      * are counted in `failures` and never thrown: the state keeps what is still true on the server, so the next slot retries.
      */
     fun sync(
-        dav: WebDavClient, creds: DavCredentials, root: String, passphrase: String?, settings: Settings,
+        dav: WebDavClient, creds: DavCredentials, root: String, viewer: ViewerSeal?, settings: Settings,
         days: List<DaySummary>, parking: ParkingRecord?, state: State, nowMs: Long, parkingTripStarts: Set<Long> = emptySet(),
     ): Result {
         val written = ArrayList<String>()
@@ -122,6 +130,7 @@ object DaysUpload {
         var pSeq = state.parkingSeq
         var pSig = state.parkingSig
         var deferred = false
+        val mark = sealMark(viewer?.version ?: 1)
 
         fun del(url: String, label: String): Boolean =
             try { dav.delete(url, creds); deleted += label; true } catch (e: Exception) { failures++; false }
@@ -130,18 +139,20 @@ object DaysUpload {
         if (!settings.daysEnabled) {
             for (m in months.keys.toList()) if (del("$root/$DAYS_FOLDER/$m.sealed", "days/$m.sealed")) months.remove(m)
             if (months.isEmpty() && state.months.isNotEmpty()) runCatching { dav.delete("$root/$DAYS_FOLDER", creds) }
-        } else if (passphrase != null) {
+        } else if (viewer != null) {
             val byMonth = days.filter { !it.empty }.groupBy { monthOf(it.date) }
             // A month whose days are all gone (purged): its file goes.
             for (m in months.keys.toList()) if (m !in byMonth) if (del("$root/$DAYS_FOLDER/$m.sealed", "days/$m.sealed")) months.remove(m)
-            val changed = byMonth.filter { (m, ds) -> months[m]?.second != signature(ds, parkingTripStarts) }.keys.sorted()
+            val changed = byMonth.filter { (m, ds) -> months[m]?.second != signature(ds, parkingTripStarts) + mark }.keys.sorted()
             if (changed.isNotEmpty()) {
-                if (nowMs - lastWrite < settings.minIntervalMs) {
+                // At a change of seal the files do not wait for their interval (docs/SEAL-V2.md section 4).
+                val sealChanged = changed.any { m -> months[m]?.let { outdated(it.second, viewer.version) } == true }
+                if (nowMs - lastWrite < settings.minIntervalMs && !sealChanged) {
                     deferred = true
                 } else {
                     for (m in changed) {
                         val seq = (months[m]?.first ?: 0L) + 1
-                        val bytes = seal(monthEnvelope(m, seq, iso(nowMs), byMonth.getValue(m), parkingTripStarts), passphrase, settings.padBucket)
+                        val bytes = seal(monthEnvelope(m, seq, iso(nowMs), byMonth.getValue(m), parkingTripStarts), viewer, "$DAYS_FOLDER/$m.sealed", settings.padBucket)
                         val url = "$root/$DAYS_FOLDER/$m.sealed"
                         try {
                             try {
@@ -151,7 +162,7 @@ object DaysUpload {
                                 dav.mkcol("$root/$DAYS_FOLDER", creds)
                                 dav.put(url, bytes, creds)
                             }
-                            months[m] = seq to signature(byMonth.getValue(m), parkingTripStarts)
+                            months[m] = seq to signature(byMonth.getValue(m), parkingTripStarts) + mark
                             written += "days/$m.sealed"
                         } catch (e: Exception) { failures++ }
                     }
@@ -163,11 +174,11 @@ object DaysUpload {
         // ---- parking (own switch, no rate limit: it changes a few times a day at most)
         if (!settings.parkingEnabled || parking == null) {
             if (pSig != null && del("$root/$PARKING_FILE", PARKING_FILE)) pSig = null
-        } else if (passphrase != null && pSig != parkingSignature(parking)) {
+        } else if (viewer != null && pSig != parkingSignature(parking) + mark) {
             try {
                 val seq = pSeq + 1
-                dav.put("$root/$PARKING_FILE", seal(parkingEnvelope(parking, seq, iso(nowMs)), passphrase, settings.padBucket), creds)
-                pSeq = seq; pSig = parkingSignature(parking); written += PARKING_FILE
+                dav.put("$root/$PARKING_FILE", seal(parkingEnvelope(parking, seq, iso(nowMs)), viewer, PARKING_FILE, settings.padBucket), creds)
+                pSeq = seq; pSig = parkingSignature(parking) + mark; written += PARKING_FILE
             } catch (e: Exception) { failures++ }
         }
         return Result(State(lastWrite, months, pSeq, pSig), written, deleted, deferred, failures)

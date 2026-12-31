@@ -24,8 +24,11 @@ object ViewerCopyPlan {
         resealIntervalMs: Long,
         baseIntervalMs: Long,
         deltaMinIntervalMs: Long,
+        /** CR-X3: the base on the server has an older seal than the one the phone writes now. */
+        sealOutdated: Boolean = false,
     ): Step {
         if (!paired) return Step.NONE
+        if (sealOutdated) return Step.BASE
         if (!deltaEnabled) return if (nowMs - lastBaseMs >= resealIntervalMs) Step.BASE else Step.NONE
         if (baseId == 0L || nowMs - lastBaseMs >= baseIntervalMs) return Step.BASE
         return if (newPoints && nowMs - lastUploadMs >= deltaMinIntervalMs) Step.DELTA else Step.NONE
