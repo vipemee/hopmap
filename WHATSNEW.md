@@ -6,9 +6,11 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 
 ### Improvements
 - Desktop app: the files HopMap writes for your paired desktop app have a new seal. The phone has less to compute for each of them, and the server can no longer pass off an older copy, or another file, as the current one without the desktop app noticing.
+- Recording writes much less to the storage of the phone: the file with your account and settings is no longer written again at every check, and the encryption state is saved once per upload instead of once per position. Counted in tests with invented journeys; what it changes for the battery has not been measured.
 
 ### Good to know
 - Desktop app: the new seal starts by itself, once a desktop app that knows it has asked the phone to follow it. Until then nothing changes. From then on an **older desktop app** can no longer read the files ("unknown format"): update it.
+- At the first start of this version HopMap sorts what it has stored into several files. Your account, groups, pairing and settings stay as they are.
 - Not tried on a phone: checked with automatic tests only.
 
 ## 0.1.0-beta53 (vs 0.1.0-beta52), pre-release

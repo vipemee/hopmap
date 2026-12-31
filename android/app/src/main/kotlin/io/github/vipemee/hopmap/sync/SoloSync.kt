@@ -8,6 +8,7 @@ import io.github.vipemee.hopmap.webdav.DavCredentials
 import io.github.vipemee.hopmap.webdav.WebDavClient
 import io.github.vipemee.pond.Groups
 import io.github.vipemee.pond.LoginFlow
+import io.github.vipemee.hopmap.mls.MlsBatch
 import io.github.vipemee.pond.MlsEngine
 import io.github.vipemee.pond.MlsKmpEngine
 import org.json.JSONArray
@@ -38,6 +39,7 @@ import kotlin.concurrent.withLock
 class SoloSync private constructor(
     private val dav: WebDavClient,
     private val engine: MlsEngine,
+    private val batch: MlsBatch,
     private val creds: DavCredentials.Account,
     private val root: String,
 ) {
@@ -74,11 +76,15 @@ class SoloSync private constructor(
 
         private var soloEngine: MlsKmpEngine? = null
 
+        /** CR-I1: the state of [soloEngine] is saved once per batch of messages, before any of them leaves. */
+        private var soloBatch: MlsBatch? = null
+
         /** One engine per process: two would use the same message keys twice. Its state is stored after every change (A0-3). */
         @Synchronized
-        private fun engine(context: Context): MlsEngine = soloEngine ?: run {
+        private fun engine(context: Context): Pair<MlsKmpEngine, MlsBatch> = soloEngine?.let { e -> soloBatch?.let { e to it } } ?: run {
             val app = context.applicationContext
-            val fresh = MlsKmpEngine(persister = { SecureStore.saveSoloMlsState(app, it) })
+            val states = MlsBatch { SecureStore.saveSoloMlsState(app, it) }
+            val fresh = MlsKmpEngine(persister = states::persist)
             SecureStore.loadSoloMlsState(app)?.let { state ->
                 try {
                     fresh.importState(state)
@@ -87,8 +93,9 @@ class SoloSync private constructor(
                     LogFile.log(TAG, "solo MLS state unreadable: ${LogFile.brief(e)}")
                 }
             }
+            soloBatch = states
             soloEngine = fresh
-            fresh
+            fresh to states
         }
 
         /** Signed out: the next account gets a new solo group. */
@@ -134,7 +141,7 @@ class SoloSync private constructor(
             val creds = DavCredentials.Account(account.login, account.appPassword)
             val root = soloBase(webdavBase, memberId)
 
-            val engine = engine(context)
+            val (engine, batch) = engine(context)
 
             // The local MLS state is the source of truth for "the solo group exists". config.bin
             // is NOT a valid probe: MLS cannot decrypt one's own messages after a restart (sender
@@ -146,7 +153,7 @@ class SoloSync private constructor(
                 val nowMs = System.currentTimeMillis()
                 val lastCheck = configChecked[root] ?: 0L
                 if (nowMs - lastCheck < SecureStore.loadConfigCheckIntervalMs(context)) {
-                    return SoloSync(dav, engine, creds, root)
+                    return SoloSync(dav, engine, batch, creds, root)
                 }
                 val configMissing = try {
                     dav.get("$root/config.bin", creds)
@@ -163,7 +170,7 @@ class SoloSync private constructor(
                     LogFile.log(TAG, "solo config.bin re-published for the existing group")
                 }
                 configChecked[root] = nowMs
-                return SoloSync(dav, engine, creds, root)
+                return SoloSync(dav, engine, batch, creds, root)
             }
             run {
                 // No local solo state at all: create the solo MLS group (local first) + tree + encrypted config.
@@ -173,9 +180,14 @@ class SoloSync private constructor(
                 SecureStore.saveSoloMlsState(context, engine.exportState())
                 LogFile.log(TAG, "solo group created on WebDAV (HopMap/$SOLO_FOLDER/)")
             }
-            return SoloSync(dav, engine, creds, root)
+            return SoloSync(dav, engine, batch, creds, root)
         }
     }
+
+    /** [work] encrypts several messages and sends none: when this returns, the state that has used their keys is on the disk. */
+    private fun <T> encrypting(work: () -> T): T = batch.batch(engine, work)
+
+    private fun seal(plain: String): ByteArray = engine.encryptApplicationMessage(plain.toByteArray(Charsets.UTF_8))
 
     /**
      * Encrypts (MLS) and publishes the current position + the day's history.
@@ -195,14 +207,17 @@ class SoloSync private constructor(
         SecureStore.saveOwnLastPosition(context, currentGeojson)
         // The RAW point was already written once by the caller when it was measured
         // (A0-2: one write per point; queued points were written when captured).
-        val histBlob = engine.encryptApplicationMessage(io.github.vipemee.hopmap.util.Padding.padJson(geojson, SecureStore.loadPadBucketPosition(context)).toByteArray(Charsets.UTF_8))
-
         // Never publish out of order: skip the PUT when the point is not newer than the last published one.
         val tsMs = io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(currentGeojson)
-        if (tsMs > 0 && tsMs <= SecureStore.loadLastPublishedTs(context)) {
+        val newer = tsMs <= 0 || tsMs > SecureStore.loadLastPublishedTs(context)
+        val bucket = SecureStore.loadPadBucketPosition(context)
+        val (histBlob, currentBlob) = encrypting {
+            seal(io.github.vipemee.hopmap.util.Padding.padJson(geojson, bucket)) to
+                if (newer) seal(io.github.vipemee.hopmap.util.Padding.padJson(currentGeojson, bucket)) else null
+        }
+        if (currentBlob == null) {
             LogFile.log(TAG, "pos.bin not re-published: point not newer than the last published one")
         } else {
-        val currentBlob = engine.encryptApplicationMessage(io.github.vipemee.hopmap.util.Padding.padJson(currentGeojson, SecureStore.loadPadBucketPosition(context)).toByteArray(Charsets.UTF_8))
             dav.put("$root/pos.bin", currentBlob, creds)
             if (tsMs > 0) SecureStore.saveLastPublishedTs(context, tsMs)
         }
@@ -258,7 +273,7 @@ class SoloSync private constructor(
      * The phone is the source of truth: the filtered local trace points of the UTC [day], as encrypted blobs, without
      * the points in [excludeTs] (the ones the current upload carries anyway). Never uploads a rejected or coarse point (F9-3).
      */
-    private fun localDayBlobs(context: Context, day: String, excludeTs: Set<Long>): List<String> {
+    private fun localDayBlobs(context: Context, day: String, excludeTs: Set<Long>): List<String> = encrypting {
         val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
         val bucket = SecureStore.loadPadBucketPosition(context)
         val maxAcc = SecureStore.loadMaxAccuracyM(context).toDouble()
@@ -270,10 +285,9 @@ class SoloSync private constructor(
             val s = f.toString()
             val ts = io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(s)
             if (ts <= 0L || sdf.format(Date(ts)) != day || ts in excludeTs) continue
-            val blob = engine.encryptApplicationMessage(io.github.vipemee.hopmap.util.Padding.padJson(s, bucket).toByteArray(Charsets.UTF_8))
-            out.add(Base64.encodeToString(blob, Base64.NO_WRAP))
+            out.add(Base64.encodeToString(seal(io.github.vipemee.hopmap.util.Padding.padJson(s, bucket)), Base64.NO_WRAP))
         }
-        return out
+        out
     }
 
     /**
@@ -330,22 +344,24 @@ class SoloSync private constructor(
         PublishSerializer.lock.lock()
         try {
             val byDay = sortedMapOf<String, MutableList<String>>()
-            for (g in pending) {
-                val tsMs = io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(g)
-                val day = if (tsMs > 0) sdf.format(Date(tsMs)) else dayStamp()
-                val blob = engine.encryptApplicationMessage(io.github.vipemee.hopmap.util.Padding.padJson(g, bucket).toByteArray(Charsets.UTF_8))
-                byDay.getOrPut(day) { mutableListOf() }.add(Base64.encodeToString(blob, Base64.NO_WRAP))
+            val currentTs = current?.let { io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(it) } ?: 0L
+            val currentNewer = current != null && UploadSchedule.positionIsNewer(currentTs, SecureStore.loadLastPublishedTs(context))
+            val currentBlob = encrypting {
+                if (!historyBackedOff) for (g in pending) {
+                    val tsMs = io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(g)
+                    val day = if (tsMs > 0) sdf.format(Date(tsMs)) else dayStamp()
+                    byDay.getOrPut(day) { mutableListOf() }.add(Base64.encodeToString(seal(io.github.vipemee.hopmap.util.Padding.padJson(g, bucket)), Base64.NO_WRAP))
+                }
+                if (current != null && currentNewer) seal(io.github.vipemee.hopmap.util.Padding.padJson(current, bucket)) else null
             }
             // B1-4: the current position does not depend on the history file: it goes FIRST, so a history problem
             // never keeps pos.bin (and the status that rides with it) from being updated.
             // F9-1 + F9-5: pos.bin = the latest definitive position, written only when it is newer than
             // the last published one (an unchanged position is not re-uploaded).
             if (current != null) {
-                val tsMs = io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(current)
-                if (UploadSchedule.positionIsNewer(tsMs, SecureStore.loadLastPublishedTs(context))) {
-                    val blob = engine.encryptApplicationMessage(io.github.vipemee.hopmap.util.Padding.padJson(current, bucket).toByteArray(Charsets.UTF_8))
-                    dav.put("$root/pos.bin", blob, creds)
-                    SecureStore.saveLastPublishedTs(context, tsMs)
+                if (currentBlob != null) {
+                    dav.put("$root/pos.bin", currentBlob, creds)
+                    SecureStore.saveLastPublishedTs(context, currentTs)
                 } else {
                     LogFile.log(TAG, "pos.bin not re-published: point not newer than the last published one")
                 }
@@ -403,17 +419,16 @@ class SoloSync private constructor(
         var n = 0
         PublishSerializer.lock.lock()
         try {
-            for (i in 0 until local.length()) {
+            encrypting { for (i in 0 until local.length()) {
                 val f = local.optJSONObject(i) ?: continue
                 if (f.isNull("geometry")) continue // trace event, not a position
                 // F9-3: never upload a rejected, provisional or coarse point (traces older than F2 may hold some).
                 if (!UploadEnvelope.uploadable(f, SecureStore.loadMaxAccuracyM(context).toDouble())) continue
                 val tsMs = io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(f.toString())
                 val day = if (tsMs > 0) sdf.format(Date(tsMs)) else dayStamp()
-                val blob = engine.encryptApplicationMessage(f.toString().toByteArray(Charsets.UTF_8))
-                byDay.getOrPut(day) { mutableListOf() }.add(Base64.encodeToString(blob, Base64.NO_WRAP))
+                byDay.getOrPut(day) { mutableListOf() }.add(Base64.encodeToString(seal(f.toString()), Base64.NO_WRAP))
                 n++
-            }
+            } }
             writeHistByDay(context, byDay)
         } finally {
             PublishSerializer.lock.unlock()

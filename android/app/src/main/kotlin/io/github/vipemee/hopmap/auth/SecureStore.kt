@@ -18,7 +18,7 @@ import java.security.SecureRandom
  * EncryptedSharedPreferences: the AES-256-GCM master key is stored in the Android Keystore
  * (hardware-backed when the device allows it), and the preferences are encrypted
  * (AES256-SIV for keys, AES256-GCM for values). No secret is therefore ever
- * written in cleartext to /data/data. Adapted from ShareMyLoc (SecureStore).
+ * written in cleartext to /data/data: the only file in clear ([StoreFiles.RUNTIME]) has times, counters and the name of the movement state. Adapted from ShareMyLoc (SecureStore).
  */
 object SecureStore {
 
@@ -74,19 +74,40 @@ object SecureStore {
         prefsInstance?.let { return it }
         synchronized(this) {
             prefsInstance?.let { return it }
-            val masterKey = MasterKey.Builder(context.applicationContext)
-                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                .build()
-            val p = EncryptedSharedPreferences.create(
-                context.applicationContext,
-                PREFS_FILE,
-                masterKey,
-                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-            )
-            prefsInstance = p
-            return p
+            return open(context.applicationContext).also { prefsInstance = it }
         }
+    }
+
+    /**
+     * CR-I1: the account, the pairing and the settings in [PREFS_FILE]; what changes at every check in files of its own (see [StoreFiles]),
+     * all encrypted but the one with times and counters. [step]: for the tests, which stop the app between the steps of the move.
+     */
+    private fun open(app: Context, step: (String) -> Unit = {}): SharedPreferences {
+        val masterKey = MasterKey.Builder(app).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+        fun sealed(file: String) = EncryptedSharedPreferences.create(
+            app, file, masterKey,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+        )
+        fun plain(file: String) = app.getSharedPreferences(file, Context.MODE_PRIVATE)
+        fun onDisk(file: String) = try {
+            SplitPrefs.written(plain(file).all, java.io.File(app.dataDir, "shared_prefs/$file.xml").readText())
+        } catch (e: java.io.IOException) { false }
+
+        val main = sealed(PREFS_FILE)
+        val parts = listOf(
+            StoreFiles.MLS to SplitPrefs.Part(sealed(StoreFiles.MLS)) { it in StoreFiles.MLS_KEYS },
+            StoreFiles.STATE to SplitPrefs.Part(sealed(StoreFiles.STATE)) { it in StoreFiles.STATE_KEYS || it.startsWith(StoreFiles.STATE_PREFIX) },
+            StoreFiles.RUNTIME to SplitPrefs.Part(plain(StoreFiles.RUNTIME)) { it in StoreFiles.RUNTIME_KEYS },
+        ).filter { (file, part) ->
+            try {
+                part.adopt(main, { onDisk(file) }, step).also { if (!it) io.github.vipemee.hopmap.util.LogFile.log(TAG, "$file not in use yet: the values stay where they were") }
+            } catch (e: SecurityException) { // a value of the old file cannot be read: it stays there, with the others
+                io.github.vipemee.hopmap.util.LogFile.log(TAG, "$file not in use: ${io.github.vipemee.hopmap.util.LogFile.brief(e)}")
+                false
+            }
+        }
+        return SplitPrefs(main, parts.map { it.second })
     }
 
     /** For pond-kit: throws when it cannot be read, so that a failure never looks like a sign-out. */

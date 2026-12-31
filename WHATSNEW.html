@@ -24,6 +24,7 @@
 <h3>Improvements</h3>
 <ul>
   <li>Desktop app: the files HopMap writes for your paired desktop app have a new seal. The phone has less to compute for each of them, and the server can no longer pass off an older copy, or another file, as the current one without the desktop app noticing.</li>
+  <li>Recording writes much less to the storage of the phone: the file with your account and settings is no longer written again at every check, and the encryption state is saved once per upload instead of once per position. Counted in tests with invented journeys; what it changes for the battery has not been measured.</li>
 </ul>
 </div>
 
@@ -31,6 +32,7 @@
 <h3>Good to know</h3>
 <ul>
   <li>Desktop app: the new seal starts by itself, once a desktop app that knows it has asked the phone to follow it. Until then nothing changes. From then on an <strong>older desktop app</strong> can no longer read the files (&quot;unknown format&quot;): update it.</li>
+  <li>At the first start of this version HopMap sorts what it has stored into several files. Your account, groups, pairing and settings stay as they are.</li>
   <li>Not tried on a phone: checked with automatic tests only.</li>
 </ul>
 </div>

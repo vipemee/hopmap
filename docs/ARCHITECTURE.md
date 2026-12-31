@@ -56,6 +56,20 @@ The app password is stored encrypted on the Android side (`EncryptedSharedPrefer
 Android Keystore MasterKey, reused from ShareMyLoc). It can be revoked at any time in the Murena
 account settings.
 
+**The stored values are in four files** (CR-I1, `auth/SplitPrefs.kt`; the lists are in `StoreFiles`), because Android writes a whole
+preference file again for every change. A value that is in no list stays in the first file.
+
+| File | Encrypted | What |
+|---|---|---|
+| `hopmap_secure_prefs` | yes | account, pairing, id of this phone, choices about the groups, all the settings: not written by a check of the recording |
+| `hopmap_mls` | yes | the state of the encryption of the private trace: written once per batch of messages, BEFORE the batch leaves (`mls/MlsBatch.kt`) |
+| `hopmap_state` | yes | what tells a place, a member or a pairing and changes often: last position, windows of the acceptance rule, last status, watch request |
+| `hopmap_runtime` | **no** | times, counters and the name of the movement state ("walking"): when the next check is due, how many failures. No position, place, member, id or key. Only this app can read it; the diagnostic log beside it already holds the same kind of facts |
+
+At the first start after the update the values are copied with a mark in one write, the new file is read back from the disk, and only then the
+old ones are removed: an app that is stopped in between loses nothing. "Sign out" and "Delete all my trace" reach all four; none is in a backup
+(`allowBackup="false"`, `data_extraction_rules.xml`).
+
 **Scope limitation (server-side):** a Nextcloud/Murena app password is *account-wide* — there is
 no per-folder app password, so the grant technically covers the whole workspace. HopMap therefore
 enforces the boundary **client-side**: `WebDavClient` refuses (SecurityException, before any
