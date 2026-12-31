@@ -233,6 +233,7 @@ object RecordingCycle {
                 ContinuousGnss.noteCycleFix(if (fix.old) null else fix.speedMps)
                 openStream()
             } else ContinuousGnss.stop(context)
+            FreeGps.follow(context, machine.state, caller.continuousGps) // M2
         }
 
         var walk: VehicleWalk? = null
@@ -288,7 +289,11 @@ object RecordingCycle {
 
         /** What the continuous GPS measured since the last cycle goes into the trace: a drive is dense. */
         fun storeStream() {
-            val fixes = ContinuousGnss.drainBefore(loc.time)
+            val own = ContinuousGnss.drainBefore(loc.time)
+            // M2: between two checks, from the GPS of another app: the same rules, the state of the phone at that time.
+            val free = FreeGps.drainBefore(loc.time)
+            val fixes = (own + free).sortedBy { it.time }
+            val freeState = if (machine.state == MovementState.STOPPED) before else machine.state
             // MV3: a cycle that ran late is no recording gap when the fixes stored in between are dense.
             SecureStore.peekGapReason(context)?.let { pending ->
                 if (pending in GapReason.SOFT && GapReason.coveredByFixes(fixes.map { it.time } + loc.time, prevCycleMs, loc.time, SecureStore.loadDenseGapMs(context))) {
@@ -296,7 +301,10 @@ object RecordingCycle {
                     LogFile.log(caller.tag, "recording gap '$pending' dropped: ${fixes.size} stored fixes cover the ${(loc.time - prevCycleMs) / 1000} s")
                 }
             }
-            for (f in fixes) storeBetween(f, walk?.let { VehicleWalks.stateAt(it, f.time) } ?: MovementState.VEHICLE, MovementState.VEHICLE.label) // VE3
+            for (f in fixes) {
+                val state = if (f in free) freeState else MovementState.VEHICLE
+                storeBetween(f, walk?.let { VehicleWalks.stateAt(it, f.time) } ?: state, state.label) // VE3
+            }
         }
 
         fun noteChange() {

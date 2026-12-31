@@ -922,5 +922,8 @@
     <string name="meet_channel">Meeting points of your groups</string>
     <string name="meet_notif_title">%1$s proposes a meeting point</string>
     <string name="meet_notif_text">%1$s, until %2$s. Tap for the direction.</string>
+    <string name="set_free_gps">Use the GPS positions of another app that already runs the GPS (1 = yes, 0 = no)</string>
+    <string name="set_free_gps_walk_s">GPS of another app, walking: at most one position every (seconds)</string>
+    <string name="set_free_gps_walk_m">GPS of another app, walking: only after moving (metres)</string>
     <string name="set_meet_hours">Meeting point: lasts (hours)</string>
 </resources>

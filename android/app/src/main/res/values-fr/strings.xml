@@ -890,5 +890,8 @@
     <string name="meet_channel">Points de rendez-vous de vos groupes</string>
     <string name="meet_notif_title">%1$s propose un point de rendez-vous</string>
     <string name="meet_notif_text">%1$s, jusqu’à %2$s. Touchez pour voir la direction.</string>
+    <string name="set_free_gps">Utiliser les positions GPS d’une autre application qui a déjà allumé le GPS (1 = oui, 0 = non)</string>
+    <string name="set_free_gps_walk_s">GPS d’une autre application, à pied : au plus une position toutes les (secondes)</string>
+    <string name="set_free_gps_walk_m">GPS d’une autre application, à pied : seulement après un déplacement de (mètres)</string>
     <string name="set_meet_hours">Point de rendez-vous : durée (heures)</string>
 </resources>

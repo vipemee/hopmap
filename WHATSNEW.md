@@ -4,6 +4,9 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 
 ## 0.1.0-beta54 (vs 0.1.0-beta53), in preparation
 
+### New features
+- When another app already uses the GPS (navigation, sport), HopMap uses its positions too: your trace is more precise in a walk or a ride, without HopMap turning the GPS on. HopMap does not know which app it is. It can be switched off in the Debug settings.
+
 ### Improvements
 - Desktop app: the files HopMap writes for your paired desktop app have a new seal. The phone has less to compute for each of them, and the server can no longer pass off an older copy, or another file, as the current one without the desktop app noticing.
 - Recording writes much less to the storage of the phone: the file with your account and settings is no longer written again at every check, and the encryption state is saved once per upload instead of once per position. Counted in tests with invented journeys; what it changes for the battery has not been measured.

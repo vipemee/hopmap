@@ -136,6 +136,7 @@ finding a phone is another group member's Android app.
 
 ## 7. Threats and privacy
 
+- **GPS of another app** (`FreeGps`): while you walk or ride, HopMap also receives the positions the GPS gives to another app (navigation, sport). Android does not say which app it is; HopMap cannot know it and stores nothing about it. These positions are kept under the same rules and with the same encryption as HopMap's own, and marked `borrowed`. The diagnostic counters hold numbers only.
 - **Metadata visible to Murena**: existence of the folder, number of files, sizes, dates, client
   IPs. Contents encrypted. Random file names (nothing leaks through the name).
 - **Abuse**: any link holder can write/delete files → MLS encryption protects reading and

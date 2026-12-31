@@ -201,7 +201,13 @@ object MvSettings {
     val DIR_SPEAK_S = S("direction_speak_s", 10f, R.string.set_direction_speak)
     val MEET_HOURS = S("meeting_lasts_h", 3f, R.string.set_meet_hours)
 
+    // M2: the GPS that another app already runs
+    val FREE_GPS = S("free_gps", 1f, R.string.set_free_gps)
+    val FREE_GPS_WALK_S = S("free_gps_walk_s", 30f, R.string.set_free_gps_walk_s)
+    val FREE_GPS_WALK_M = S("free_gps_walk_m", 20f, R.string.set_free_gps_walk_m)
+
     val ALL: List<S> = listOf(
+        FREE_GPS, FREE_GPS_WALK_S, FREE_GPS_WALK_M,
         DIR_LEAVE_M, DIR_SPEAK_S, MEET_HOURS,
         MAP_CYCLE_WAIT_S,
         GPS_FIRST, NONGPS_RIDE_LEGS, NONGPS_RIDE_GAP_S, NONGPS_RIDE_INTERVAL_S,

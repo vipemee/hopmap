@@ -117,6 +117,15 @@ object LocationProvider {
         return out
     }
 
+    /** M2: this app's own requests: how many are open, and when the last one ended. */
+    private val ownOpen = java.util.concurrent.atomic.AtomicInteger()
+    @Volatile private var ownClosedMs = 0L
+    private fun ownOpened() { ownOpen.incrementAndGet() }
+    private fun ownClosed() { ownClosedMs = System.currentTimeMillis(); ownOpen.decrementAndGet() }
+
+    /** A position measured at [timeMs] answers a request of this app (or could: then it is not another app's gift). */
+    fun isOwn(timeMs: Long): Boolean = ownOpen.get() > 0 || timeMs <= ownClosedMs
+
     /** F5: satellites used at the end of the last fresh-fix wait (the GNSS chip), and when. */
     @Volatile private var lastSatsUsed = -1
     @Volatile private var lastSatsAtMs = 0L
@@ -224,6 +233,7 @@ object LocationProvider {
         // Continuous updates for the duration of the window (requestSingleUpdate is deprecated
         // and gave only ONE fix per provider, so a coarse first fix could never be refined).
         val intervalMs = SecureStore.loadFusedIntervalMs(context)
+        ownOpened()
         for (p in providers) {
             try {
                 lm.requestLocationUpdates(p, intervalMs, 0f, listener, callbackLooper)
@@ -244,6 +254,7 @@ object LocationProvider {
             }
         } finally {
             lm.removeUpdates(listener)
+            ownClosed()
             satsUsed = probe?.usedNow() ?: -1
             if (satsUsed >= 0) { lastSatsUsed = satsUsed; lastSatsAtMs = System.currentTimeMillis() } // F5
             probe?.stop()?.let { gnss -> if (box[0]?.provider != LocationManager.GPS_PROVIDER) LogFile.log(TAG, "no GPS fix in ${System.currentTimeMillis() - t0} ms: $gnss") }
@@ -286,9 +297,12 @@ object LocationProvider {
             try { lm.requestLocationUpdates(p, intervalMs, 0f, listener, callbackLooper); n++ } catch (e: Exception) { LogFile.log(TAG, "lease requestLocationUpdates($p) failed: ${e.message}") }
         }
         if (n == 0) return null
+        ownOpened()
+        val open = java.util.concurrent.atomic.AtomicBoolean(true)
         LogFile.log(TAG, "fix lease opened ($n providers, ${intervalMs} ms)")
         return AutoCloseable {
             lm.removeUpdates(listener)
+            if (open.getAndSet(false)) ownClosed()
             UsageStats.global.gnssWindow(System.currentTimeMillis() - t0)
             LogFile.log(TAG, "fix lease closed after ${(System.currentTimeMillis() - t0) / 1000} s")
         }

@@ -290,6 +290,7 @@ class LocationForegroundService : Service() {
         loopStarted = false
         scope.cancel()
         ContinuousGnss.stop(this)
+        FreeGps.forget(this)
         detector?.stop()
         motionWatcher?.stop()
         StepSensor.stop()
