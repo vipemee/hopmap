@@ -14,7 +14,7 @@ How findings were verified:
 
 ---
 
-# Direction to a place, a member or a meeting point (owner, 2026-12-31 on 0.1.0-beta52, branch go-to)
+# Direction to a place, a member or a meeting point (owner, 2026-12-31 branch go-to, in 0.1.0-beta53)
 
 Asked by the owner: a direction to the parking that ignores the recorded walk; and members of a group who find each other, by a point of the map or by a member, on the screen with the compass and the metres. Also alone, to go to a point of the map.
 

@@ -2,7 +2,7 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
-## Unreleased (after 0.1.0-beta52)
+## 0.1.0-beta53 (vs 0.1.0-beta52), pre-release
 
 ### New features
 - Parking: the card has a new choice, "Straight line to the parking". The arrow and one distance lead to the parking alone, whatever you walked since. The way back along your recorded steps is still there, now called "Back along my steps".
