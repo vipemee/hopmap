@@ -6,37 +6,55 @@ import android.content.SharedPreferences
  * CR-I1: the stored values of the app, in several files that look like one. Android writes a whole preference file again for every change, so
  * what changes at every check of the recording is kept apart from the account, the pairing and the settings ([main]).
  *
- * Moving a value of an existing install ([Part.adopt]) never loses it: everything is copied with a mark in ONE write, the new file is read back
- * from the disk, and only then the old values are removed. A part without the mark is not used at all: until the copy has landed, the old
- * place stays the only one.
+ * Moving the values of an existing install ([Part.adopt]) never loses one and never goes back to an older one (an old MLS state would use
+ * message keys twice): the old file is the truth until the new one was verified AND marked [USED]; from then on the new file is.
  */
 internal class SplitPrefs(private val main: SharedPreferences, private val parts: List<Part>) : SharedPreferences {
 
-    /** [holds]: which keys live in this file. */
-    class Part(val prefs: SharedPreferences, val holds: (String) -> Boolean) {
+    /** [holds]: which keys live in this file. [name]: for the note in the old file when something went wrong. */
+    class Part(val prefs: SharedPreferences, name: String = "part", val holds: (String) -> Boolean) {
+        private val doubt = DOUBT + name
+
         /**
          * Takes over what [main] still holds. [onDisk]: the new file, read from the disk, has everything. [step] is called between the steps
-         * (tests stop the app there). False: not possible now, the part is not used in this run of the app.
+         * (tests stop the app there). False: not possible now, [main] stays the truth for this run of the app.
+         *
+         * [COPIED]: a copy that was not verified; a start that finds it copies again. [USED]: the new file is the truth, what [main] still has is
+         * old. [DONE]: and nothing is left there. A write of [USED] that fails may still have reached the disk: then [main] gets a note that
+         * takes the mark's word away. The note is in the same file as the newer values of this run, so they cannot be stored without it.
          */
         fun adopt(main: SharedPreferences, onDisk: () -> Boolean, step: (String) -> Unit = {}): Boolean {
-            val mark = prefs.getString(MARK, null)
-            if (mark == DONE) return true
-            val old = main.all.filterKeys(holds)
-            if (mark == null) {
-                val e = prefs.edit()
-                for ((k, v) in old) e.putAny(k, v)
+            val doubted = main.contains(doubt)
+            val mark = mark(main)
+            if (!doubted && mark == DONE) return true
+            if (doubted || mark != USED) {
+                val e = prefs.edit().clear() // also what an earlier copy has and [main] no longer
+                for ((k, v) in main.all.filterKeys(holds)) e.putAny(k, v)
                 if (!e.putString(MARK, COPIED).commit() || !onDisk()) return false
                 step("copied")
+                // The note goes BEFORE the mark: once the new file is used, nothing may speak against it.
+                if (doubted && !main.edit().remove(doubt).commit()) return false
+                val used = try { prefs.edit().putString(MARK, USED).commit() } catch (e: RuntimeException) { false }
+                if (!used) { main.edit().putBoolean(doubt, true).commit(); return false }
+                step("used")
             }
-            // From here the new file is the only truth, also when the app stops before the old values are gone.
-            if (old.isNotEmpty()) {
-                val e = main.edit()
-                old.keys.forEach { e.remove(it) }
-                if (!e.commit()) return true // tried again at the next start
-                step("removed")
-            }
-            prefs.edit().putString(MARK, DONE).apply()
+            // What fails from here on changes nothing: tried again at the next start.
+            try {
+                val old = main.all.keys.filter(holds)
+                if (old.isNotEmpty()) {
+                    val e = main.edit()
+                    old.forEach { e.remove(it) }
+                    if (!e.commit()) return true
+                    step("removed")
+                }
+                prefs.edit().putString(MARK, DONE).apply()
+            } catch (e: RuntimeException) { /* an old value that cannot be read: it is not needed any more */ }
             return true
+        }
+
+        /** A mark that is there but cannot be read: the file is in use when [main] has none of its values; else nobody can tell, and nothing is guessed. */
+        private fun mark(main: SharedPreferences): String? = try { prefs.getString(MARK, null) } catch (e: SecurityException) {
+            if (main.all.keys.none(holds)) USED else throw IllegalStateException("two copies of a stored value, and no readable mark", e)
         }
     }
 
@@ -52,7 +70,7 @@ internal class SplitPrefs(private val main: SharedPreferences, private val parts
 
     override fun getAll(): Map<String, Any?> {
         val out = LinkedHashMap<String, Any?>()
-        out.putAll(main.all.filterKeys { of(it) === main })
+        out.putAll(main.all.filterKeys { of(it) === main && !it.startsWith(DOUBT) })
         for (p in parts) out.putAll(p.prefs.all.filterKeys { it != MARK && p.holds(it) })
         return out
     }
@@ -87,7 +105,11 @@ internal class SplitPrefs(private val main: SharedPreferences, private val parts
                 if (skipEqual && !clear) mine = mine.filter { (k, v) -> !same(file, k, v) }
                 if (mine.isEmpty() && !clear) return@mapNotNull null
                 file.edit().also { e ->
-                    if (clear) { e.clear(); if (file !== main) e.putString(MARK, DONE) }
+                    if (clear) {
+                        e.clear()
+                        // The marks outlive the values: USED, so that the next start also looks for old values left in [main].
+                        if (file !== main) e.putString(MARK, USED) else main.all.keys.filter { it.startsWith(DOUBT) }.forEach { e.putBoolean(it, true) }
+                    }
                     for ((k, v) in mine) if (v === REMOVED) e.remove(k) else e.putAny(k, v)
                 }
             }
@@ -100,7 +122,10 @@ internal class SplitPrefs(private val main: SharedPreferences, private val parts
     companion object {
         const val MARK = "moved_here"
         const val COPIED = "copied"
+        const val USED = "used"
         const val DONE = "done"
+        /** In the old file, followed by the name of a part: do not believe its mark. */
+        const val DOUBT = "not_moved_"
         private val REMOVED = Any()
 
         private fun same(p: SharedPreferences, key: String, v: Any): Boolean = try {

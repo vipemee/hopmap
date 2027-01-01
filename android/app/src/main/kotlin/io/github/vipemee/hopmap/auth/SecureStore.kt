@@ -96,9 +96,9 @@ object SecureStore {
 
         val main = sealed(PREFS_FILE)
         val parts = listOf(
-            StoreFiles.MLS to SplitPrefs.Part(sealed(StoreFiles.MLS)) { it in StoreFiles.MLS_KEYS },
-            StoreFiles.STATE to SplitPrefs.Part(sealed(StoreFiles.STATE)) { it in StoreFiles.STATE_KEYS || it.startsWith(StoreFiles.STATE_PREFIX) },
-            StoreFiles.RUNTIME to SplitPrefs.Part(plain(StoreFiles.RUNTIME)) { it in StoreFiles.RUNTIME_KEYS },
+            StoreFiles.MLS to SplitPrefs.Part(sealed(StoreFiles.MLS), StoreFiles.MLS) { it in StoreFiles.MLS_KEYS },
+            StoreFiles.STATE to SplitPrefs.Part(sealed(StoreFiles.STATE), StoreFiles.STATE) { it in StoreFiles.STATE_KEYS || it.startsWith(StoreFiles.STATE_PREFIX) },
+            StoreFiles.RUNTIME to SplitPrefs.Part(plain(StoreFiles.RUNTIME), StoreFiles.RUNTIME) { it in StoreFiles.RUNTIME_KEYS },
         ).filter { (file, part) ->
             try {
                 part.adopt(main, { onDisk(file) }, step).also { if (!it) io.github.vipemee.hopmap.util.LogFile.log(TAG, "$file not in use yet: the values stay where they were") }

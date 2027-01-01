@@ -97,7 +97,7 @@ class CrI1SplitStoreTest {
     }
 
     @Test fun `an existing install loses nothing, wherever the app is stopped`() {
-        for (killAt in 1..6) {
+        for (killAt in 1..9) {
             install()
             assertNull("stopped at step $killAt", open(killAt))
             newProcess()

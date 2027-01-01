@@ -89,6 +89,9 @@ endpoint roots used for connectivity probing. All HopMap data lives under `HopMa
 - **Waiting for the GPS (GW1, GW2, 0.1.0-beta51)**: a non-GPS fix that the acceptance rule would refuse does not end the wait
   (`GpsFirst`); the usual limits of the wait apply. Precise non-GPS fixes that follow each other like a drive (`NonGpsRide`) only open the
   continuous GPS and keep the checks close together: they are never a position and never evidence for the movement state.
+- **Moving the stored values (CR-I1)**: the old file is the truth until the new one was verified and then marked `used`, in a second write. A copy that is
+  only marked `copied` is made again at the next start. If the write of `used` fails, a note in the old file (`not_moved_...`) says not to believe that mark.
+  Then the old values are removed. Tested for every failure and stop, three starts in a row, with newer values stored in between (`CrI1MoveFailuresTest`).
 - **One recording cycle (OC, 0.1.0-beta51)**: `RecordingCycle` measures, judges the movement (`CycleRules`, `MovementStateMachine`), judges
   the position (`PositionGate`), stores and plans. The service loop and the sync alarm both run it; what differs between them is an
   explicit input (`CycleCaller`: accelerometer source, continuous GPS allowed, number of extra positions). The alarm opens the continuous GPS
