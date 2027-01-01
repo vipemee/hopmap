@@ -296,7 +296,9 @@ object Pairing {
     internal fun publishFirstCopy(context: Context, solo: SoloSync, passphrase: String) = copyLock.withLock {
         // 3A: the marker of an earlier unpair goes (it could not open with the new P anyway).
         runCatching { solo.deleteFile(io.github.vipemee.hopmap.sync.ViewerUnpairMarker.FILE) }
-        solo.publishViewerBase(context, SecureStore.viewerSeal(context, passphrase))
+        val seal = SecureStore.viewerSeal(context, passphrase)
+        // M3: with the minimum the desktop app is paired and gets the position from the status, but no trace.
+        if (io.github.vipemee.hopmap.sync.DataMode.minimum(context)) solo.publishEmptyViewerBase(context, seal) else solo.publishViewerBase(context, seal)
         SecureStore.saveViewerPassphrase(context, passphrase)
         // 3A: this base has no baseId, so any delta state of an earlier pairing is void (fresh start, like after an unpair).
         resetViewerCopyState(context, baseIdMs = 0L, baseWrittenAtMs = System.currentTimeMillis())
@@ -363,6 +365,7 @@ object Pairing {
      */
     /** Which viewer-copy step is due now (see [ViewerCopyPlan]); cheap: no disk read of the trace. */
     private fun viewerStep(context: Context, nowMs: Long): ViewerCopyPlan.Step {
+        if (io.github.vipemee.hopmap.sync.DataMode.minimum(context)) return ViewerCopyPlan.Step.NONE // M3
         val covered = SecureStore.loadViewerCoveredIso(context)
         val lastPos = SecureStore.loadOwnLastPosition(context)?.let {
             runCatching { JSONObject(it).optJSONObject("properties")?.optString("timestamp", "") }.getOrNull()

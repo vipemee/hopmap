@@ -39,7 +39,8 @@ class CycleUpload(private val tag: String) {
             val s = keepFolder(context)
             if (s != null) {
                 s.publishPosition(context, geojson, currentGeojson = current)
-                s.purgeRetention(SecureStore.loadUserRetentionDays(context))
+                if (DataMode.minimum(context)) StatusPublisher.publishSolo(context) // M3: it carries the position
+                else s.purgeRetention(SecureStore.loadUserRetentionDays(context))
                 Pairing.resealViewerIfDue(context, s)
             }
             LogFile.log(tag, if (s != null) "cycle OK (solo, trace in the private folder)" else "cycle OK (local only)")
@@ -56,7 +57,7 @@ class CycleUpload(private val tag: String) {
     fun upkeep(context: Context) {
         try {
             keepFolder(context)?.let {
-                it.purgeRetention(SecureStore.loadUserRetentionDays(context))
+                if (!DataMode.minimum(context)) it.purgeRetention(SecureStore.loadUserRetentionDays(context))
                 Pairing.resealViewerIfDue(context, it)
             }
         } catch (e: Exception) {

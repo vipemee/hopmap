@@ -659,6 +659,16 @@ object SecureStore {
     fun saveServerWipePending(context: Context, steps: String) {
         try { prefs(context).edit().putString("server_wipe_pending", steps).commit() } catch (e: Exception) { Log.e(TAG, "server wipe pending", e) }
     }
+    /** M3: [io.github.vipemee.hopmap.sync.DataMode]; null = never chosen. [serverWipe]: the deletion asked with the switch, in the same write. */
+    fun loadDataMode(context: Context): String? = try { prefs(context).getString("data_mode", null) } catch (e: Exception) { null }
+    fun saveDataMode(context: Context, mode: String, serverWipe: String? = null) {
+        prefs(context).edit().putString("data_mode", mode).apply { if (serverWipe != null) putString("server_wipe_pending", serverWipe) }.commit()
+    }
+
+    /** M3: the trace recorded without an account still has to be backed up (signed in while only the minimum is sent). */
+    fun loadHistoryBackupDue(context: Context): Boolean = getBoolPref(context, "history_backup_due", false)
+    fun saveHistoryBackupDue(context: Context, due: Boolean) = putBoolPref(context, "history_backup_due", due)
+
     fun loadViewerDeltaMinIntervalMs(context: Context): Long = getLongPref(context, "viewer_delta_min_interval_ms", 15 * 60_000L)
 
     fun saveFixedUploadIntervalMs(context: Context, ms: Long) {

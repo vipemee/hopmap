@@ -21,6 +21,8 @@ account (one folder per phone, so two phones never write the same file).
    The viewer's "raw" view then shows "raw measurements stay on the phone" instead of data.
 3. The raw trace stays in the phone database and in the opt-in diagnostic export only.
 
+In the data mode "minimum" (M3, `STATUS-REPORT.md` section 12) only `pos.bin` and `status.sealed` are written.
+
 ## 2. Upload schedule (F9-1)
 
 - One upload scheduler on the phone, independent of the recording cycles. Slots are aligned on

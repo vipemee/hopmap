@@ -13,41 +13,15 @@
 
         <!-- Three parts: basic, Advanced (llAdvanced), Debug (llDebug). See SettingsActivity. -->
         <TextView
+            android:id="@+id/tvModes"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="0dp"
-            android:text="@string/mode_section"
-            android:textSize="16sp"
-            android:textStyle="bold" />
-
-        <RadioGroup
-            android:id="@+id/rgMode"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content">
-
-            <RadioButton
-                android:id="@+id/rbAccurate"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/mode_accurate" />
-
-            <RadioButton
-                android:id="@+id/rbEco"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/mode_eco" />
-        </RadioGroup>
-
-        <TextView
-            android:id="@+id/tvModeCustom"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:text="@string/mode_custom"
-            android:textSize="12sp"
-            android:visibility="gone" />
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:minHeight="48dp"
+            android:textSize="16sp" />
 
         <TextView
             android:id="@+id/tvIcon"

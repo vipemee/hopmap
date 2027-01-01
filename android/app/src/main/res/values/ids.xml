@@ -6,4 +6,5 @@
     <item name="journal_bottom_bar" type="id" />
     <item name="days_btn_calendar" type="id" />
     <item name="days_btn_list" type="id" />
+    <item name="cbDeleteCopies" type="id" />
 </resources>

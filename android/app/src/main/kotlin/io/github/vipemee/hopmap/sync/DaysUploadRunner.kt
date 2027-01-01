@@ -35,6 +35,8 @@ object DaysUploadRunner {
         val s = settings(context)
         val st = DaysUpload.State.fromJson(SecureStore.loadDaysUploadState(context))
         if ((!s.daysEnabled && st.months.isNotEmpty()) || (!s.parkingEnabled && st.parkingSig != null)) return true
+        // M3: nothing is written in MINIMUM; a parking place the owner forgets still goes.
+        if (DataMode.minimum(context)) return st.parkingSig != null && SecureStore.loadDaysUploadDirty(context) && ParkingRecorder.latest(context) == null
         if (!s.daysEnabled && !s.parkingEnabled) return false
         val pass = SecureStore.loadViewerPassphrase(context) ?: return false
         if (DaysUpload.sealOutdated(st, SecureStore.viewerSeal(context, pass).version, s.daysEnabled, s.parkingEnabled)) return true // CR-X3
@@ -51,7 +53,7 @@ object DaysUploadRunner {
             val s = settings(context)
             val st = DaysUpload.State.fromJson(SecureStore.loadDaysUploadState(context))
             if (!s.daysEnabled && !s.parkingEnabled && !st.hasRemote) { SecureStore.saveDaysUploadDirty(context, false); return@withLock }
-            val pass = SecureStore.loadViewerPassphrase(context)
+            val pass = if (DataMode.minimum(context)) null else SecureStore.loadViewerPassphrase(context) // without it nothing is written, only deleted
             val store = SecureStore.daysStore(context)
             if (s.daysEnabled && pass != null && nowMs - SecureStore.loadDaysUploadRefreshedAt(context) >= s.minIntervalMs) {
                 DaysRepository.refresh(context, store, nowMs) // the days are otherwise rebuilt only when a screen opens

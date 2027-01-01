@@ -158,16 +158,9 @@ class SettingsActivity : AppCompatActivity() {
         binding.btnExportBackup.setOnClickListener { exportBackupWithConsent() }
     }
 
-    /** OF-B4: what everybody needs: how often, my icon, my name, this phone's name, the steps. */
+    /** OF-B4: what everybody needs: the modes, my icon, my name, this phone's name, the steps. */
     private fun setupBasic() {
-        binding.rgMode.setOnCheckedChangeListener { _, id ->
-            val t = when (id) {
-                R.id.rbAccurate -> AdaptiveInterval.ACCURATE
-                R.id.rbEco -> AdaptiveInterval.ECO
-                else -> return@setOnCheckedChangeListener
-            }
-            if (!modeUpdating && t != SecureStore.loadIntervalTargets(this)) { saveTargets(t); refreshTargets() }
-        }
+        binding.tvModes.setOnClickListener { startActivity(Intent(this, ModesActivity::class.java)) }
         binding.tvIcon.apply {
             fun refresh() {
                 val i = SecureStore.loadOwnStyle(this@SettingsActivity)
@@ -218,33 +211,30 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    private fun saveTargets(t: AdaptiveInterval.Targets) {
-        SecureStore.saveIntervalTargets(this, t)
-        SecureStore.logEvent(this, "position_targets", "vehicle=${t.vehicleMs / 1000}s walking=${t.walkingMs / 1000}s stopped=${t.stoppedMs / 1000}s")
-        // The wait that is running was planned with the old delay (up to an hour): start a cycle now, it plans the next one.
-        if (LocationForegroundService.running) LocationForegroundService.cycles.poke()
-        else uiScope.launch(Dispatchers.IO) { io.github.vipemee.hopmap.sync.SyncScheduler.enqueue(applicationContext) }
+    private var shownTargets: AdaptiveInterval.Targets? = null
+
+    /** What the data mode MINIMUM does not send, whatever its switch says. */
+    private val fullOnly = ArrayList<android.view.View>()
+    private var fullOnlyNote: android.view.View? = null
+
+    /** The line of the modes, the switches that depend on them, and the three target fields show what is stored. */
+    private fun refreshModes() {
+        val t = SecureStore.loadIntervalTargets(this)
+        val minimum = io.github.vipemee.hopmap.sync.DataMode.minimum(this)
+        binding.tvModes.text = getString(R.string.modes_row, getString(ModesActivity.nameOf(AdaptiveInterval.modeOf(t))), getString(if (minimum) R.string.data_name_minimum else R.string.data_name_full))
+        fullOnly.forEach { it.isEnabled = !minimum }
+        fullOnlyNote?.visibility = if (minimum) android.view.View.VISIBLE else android.view.View.GONE
+        if (t != shownTargets) refreshTargets()
     }
 
-    private var modeUpdating = false
-
-    /** The mode buttons, their note and the three target fields show the stored targets. */
     private fun refreshTargets() {
         val t = SecureStore.loadIntervalTargets(this)
-        val mode = AdaptiveInterval.modeOf(t)
-        modeUpdating = true
-        when (mode) {
-            AdaptiveInterval.Mode.ACCURATE -> binding.rgMode.check(R.id.rbAccurate)
-            AdaptiveInterval.Mode.ECO -> binding.rgMode.check(R.id.rbEco)
-            AdaptiveInterval.Mode.CUSTOM -> binding.rgMode.clearCheck()
-        }
-        modeUpdating = false
-        binding.tvModeCustom.visibility = if (mode == AdaptiveInterval.Mode.CUSTOM) android.view.View.VISIBLE else android.view.View.GONE
+        shownTargets = t
         binding.llTargets.removeAllViews()
         fun ms(v: Double, unit: Long) = (v * unit).toLong().coerceIn(AdaptiveInterval.MIN_MS, AdaptiveInterval.MAX_MS)
         fun edit(change: (AdaptiveInterval.Targets) -> AdaptiveInterval.Targets) {
-            saveTargets(change(SecureStore.loadIntervalTargets(this)))
-            binding.llTargets.post { if (!isDestroyed) refreshTargets() }
+            ModesActivity.saveTargets(this, change(SecureStore.loadIntervalTargets(this)))
+            binding.llTargets.post { if (!isDestroyed) refreshModes() }
         }
         addNumRow(binding.llTargets, R.string.freq_vehicle, t.vehicleMs / 1000.0) { v -> edit { it.copy(vehicleMs = ms(v, 1000L)) } }
         addNumRow(binding.llTargets, R.string.freq_walking, t.walkingMs / 60_000.0) { v -> edit { it.copy(walkingMs = ms(v, 60_000L)) } }
@@ -612,6 +602,7 @@ class SettingsActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refreshSteps() // the owner may have changed it in the system settings page
+        refreshModes()
         // CR-S1: back from the share sheet: an export older than the keep time (Advanced) is deleted.
         val exportsDir = java.io.File(cacheDir, "exports")
         uiScope.launch(kotlinx.coroutines.Dispatchers.IO) {
@@ -679,7 +670,9 @@ class SettingsActivity : AppCompatActivity() {
             }
         })
         // FX-D: day summaries and the parking position for the desktop viewer: two separate switches, both OFF by default.
+        fullOnlyNote = android.widget.TextView(this).apply { text = getString(R.string.data_minimum_switches); textSize = 14f }.also { container.addView(it) }
         container.addView(com.google.android.material.materialswitch.MaterialSwitch(this).apply {
+            fullOnly += this
             text = getString(R.string.set_days_upload)
             textSize = 14f
             isChecked = SecureStore.loadDaysUploadEnabled(this@SettingsActivity)
@@ -692,6 +685,7 @@ class SettingsActivity : AppCompatActivity() {
         })
         container.addView(android.widget.TextView(this).apply { text = getString(R.string.set_days_upload_help); textSize = 12f })
         container.addView(com.google.android.material.materialswitch.MaterialSwitch(this).apply {
+            fullOnly += this
             text = getString(R.string.set_parking_upload)
             textSize = 14f
             isChecked = SecureStore.loadParkingUploadEnabled(this@SettingsActivity)

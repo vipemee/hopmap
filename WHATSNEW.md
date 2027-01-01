@@ -5,6 +5,7 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 ## 0.1.0-beta54 (vs 0.1.0-beta53), in preparation
 
 ### New features
+- Settings has a new screen **Modes** with two choices. Battery: Accurate or Eco, as before. Data: **Full**, as before, or **Minimum**. With Minimum the phone sends only its last position and its status to your Murena storage: a paired desktop app shows where the phone is, without any history. Your phone records the same, and sharing with your groups does not change.
 - When another app already uses the GPS (navigation, sport), HopMap uses its positions too: your trace is more precise in a walk or a ride, without HopMap turning the GPS on. HopMap does not know which app it is. It can be switched off in the Debug settings.
 
 ### Improvements
@@ -12,6 +13,8 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 - Recording writes much less to the storage of the phone: the file with your account and settings is no longer written again at every check, and the encryption state is saved once per upload instead of once per position. Counted in tests with invented journeys; what it changes for the battery has not been measured.
 
 ### Good to know
+- When you choose Minimum, the copies already on Murena stay there unless you tick the box to delete them. While Minimum is on they are not updated and not shortened to the history length you chose. The points recorded meanwhile wait on the phone and are sent when you go back to Full.
+- Minimum with a paired desktop app: the desktop app needs its version that knows this mode.
 - Desktop app: the new seal starts by itself, once a desktop app that knows it has asked the phone to follow it. Until then nothing changes. From then on an **older desktop app** can no longer read the files ("unknown format"): update it.
 - At the first start of this version HopMap sorts what it has stored into several files. Your account, groups, pairing and settings stay as they are.
 - Not tried on a phone: checked with automatic tests only.

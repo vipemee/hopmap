@@ -44,7 +44,7 @@ object StatusPublisher {
             SecureStore.loadUploadFailingSince(context), SecureStore.loadUploadFailingDetail(context), SecureStore.loadNoGpsSince(context))
     }
 
-    /** Builds the status now. [fix] is attached only for a watch answer. */
+    /** Builds the status now. [fix]: of a watch answer; in the data mode MINIMUM every solo status carries the last position (M3: the viewer cannot read pos.bin). */
     fun build(context: Context, nowMs: Long, fix: StatusReport.Fix? = null, forGroup: Boolean = false): StatusReport.Status {
         val f = facts(context)
         // R2: a phone whose last GPS fix shows a speed is not said to be still, although one reading does not change its movement state.
@@ -88,8 +88,9 @@ object StatusPublisher {
             nextNewsBy = StatusReport.nextNewsBy(nowMs, declared, SecureStore.loadStatusSlackPercent(context), SecureStore.loadStatusMinSlackMs(context)),
             mode = if (watched) StatusReport.WATCHED else if (night) StatusReport.NIGHT else StatusReport.NORMAL,
             reason = reason, reasonSince = SecureStore.loadReasonSince(context), gasp = f.gasp,
-            watch = w, fix = fix, battery = if (!forGroup && SecureStore.loadStatusBattery(context)) battery(context) else null, // OD-2: never for a group
+            watch = w, fix = fix ?: if (!forGroup && DataMode.minimum(context)) lastFix(context) else null, battery = if (!forGroup && SecureStore.loadStatusBattery(context)) battery(context) else null, // OD-2: never for a group
             detail = if (reason == StatusReport.UPLOAD_FAILING) f.uploadFailingDetail.ifEmpty { null } else null,
+            dataMode = if (forGroup) null else DataMode.of(context),
             deviceName = if (forGroup) null else io.github.vipemee.hopmap.util.DeviceName.current(context), // solo status only
             lastFixSrc = last?.let { runCatching { JSONObject(it).getJSONObject("properties").optString("provider", "") }.getOrNull() }?.ifEmpty { null },
             lastCheckTs = SecureStore.loadLastCheckTs(context), lastCheckSrc = SecureStore.loadLastCheckSrc(context)?.takeIf { CheckSource.valid(it) && SecureStore.loadLastCheckTs(context) > 0L },
@@ -124,12 +125,15 @@ object StatusPublisher {
     }
 
     /** The fresh accepted fix of the last position, when it was not sent as an answer yet. */
-    fun freshFix(context: Context): StatusReport.Fix? {
+    fun freshFix(context: Context): StatusReport.Fix? = lastFix(context)?.takeIf { it.t > SecureStore.loadWatchLastAnswerFixTs(context) }
+
+    /** The last position with its own time: the one pos.bin carries, never a coarse or provisional one. */
+    private fun lastFix(context: Context): StatusReport.Fix? {
         val last = SecureStore.loadOwnLastPosition(context) ?: return null
         return try {
             val o = JSONObject(last)
             val ts = PositionPolicy.timestampMs(last)
-            if (ts <= SecureStore.loadWatchLastAnswerFixTs(context)) return null
+            if (ts <= 0L) return null
             val c = o.getJSONObject("geometry").getJSONArray("coordinates")
             StatusReport.Fix(ts, c.getDouble(1), c.getDouble(0), o.getJSONObject("properties").optDouble("accuracy_m", Double.NaN))
         } catch (e: Exception) { null }
