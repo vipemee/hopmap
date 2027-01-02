@@ -201,7 +201,19 @@ object MvSettings {
     val DIR_SPEAK_S = S("direction_speak_s", 10f, R.string.set_direction_speak)
     val MEET_HOURS = S("meeting_lasts_h", 3f, R.string.set_meet_hours)
 
+    // M2: the GPS that another app already runs
+    val FREE_GPS = S("free_gps", 1f, R.string.set_free_gps)
+    val FREE_GPS_WALK_S = S("free_gps_walk_s", 30f, R.string.set_free_gps_walk_s)
+    val FREE_GPS_WALK_M = S("free_gps_walk_m", 20f, R.string.set_free_gps_walk_m)
+
+    // OC7: no position of any kind for this long in a vehicle: the state shown is "unknown" (0 = never)
+    val VEHICLE_LOST_MIN = S("vehicle_lost_min", 30f, R.string.set_vehicle_lost)
+    // OC7: routine events of one kind within this time are one line of the event list (0 = one line each)
+    val EVENT_GROUP_MIN = S("event_group_min", 60f, R.string.set_event_group)
+
     val ALL: List<S> = listOf(
+        VEHICLE_LOST_MIN, EVENT_GROUP_MIN,
+        FREE_GPS, FREE_GPS_WALK_S, FREE_GPS_WALK_M,
         DIR_LEAVE_M, DIR_SPEAK_S, MEET_HOURS,
         MAP_CYCLE_WAIT_S,
         GPS_FIRST, NONGPS_RIDE_LEGS, NONGPS_RIDE_GAP_S, NONGPS_RIDE_INTERVAL_S,
@@ -223,6 +235,40 @@ object MvSettings {
         STEPS_EXIT_PER_S, STEPS_EXIT_FIXES, STEPS_EXIT_MIN, STEPS_EXIT_MAX_MPS, STEPS_EXIT_MAX_PER_S, STEPS_EXIT_GAP_S, PARK_WALK_STEPS,
         PROBATION_MAX, TWO_CHECKS, STEP_STALE_S, NO_STEPS_MPS, NO_STEPS_FACTOR, NO_STEPS_MIN_S, PARK_LEAVE_M, PARK_LEAVE_CHECKS, PARK_DRIVE_LEG_M, PARK_DRIVE_STEPS,
     )
+
+    /** OC7: the closed blocks of the reference values in the settings (only how they are shown). */
+    enum class Group(val title: Int) {
+        POSITION(R.string.set_grp_position), MOVEMENT(R.string.set_grp_movement), PACE(R.string.set_grp_pace), TRACE(R.string.set_grp_trace),
+        DAYS(R.string.set_grp_days), SHARING(R.string.set_grp_sharing), OTHER(R.string.set_grp_other),
+    }
+
+    private val POSITION_KEYS = setOf(
+        GPS_FIRST, FIX_MAX_AGE_S, MAP_WAIT_S, MAP_FRESH_S, MAP_CYCLE_WAIT_S, NEAR_DUP_S, MAX_GPS_SPEED, MAX_GPS_SPEED_ACC, GNSS_FAST_SPEED, GNSS_STATION_GRACE,
+        EXT_WAIT, EXT_WAIT_S, EXT_MIN_SAT, EXT_WAIT_STOPPED, GNSS_GPS_ONLY, BORROW_GPS_ONLY, BORROW_MAX_AGE_S, FREE_GPS, FREE_GPS_WALK_S, FREE_GPS_WALK_M,
+        NONGPS_RIDE_LEGS, NONGPS_RIDE_GAP_S, NOFIX_CYCLES,
+    )
+    private val PACE_KEYS = setOf(
+        RESTART_MAX, RESTART_WAIT_S, RESTART_WARN, AFTER_TRIP_MIN, AFTER_TRIP_S, AFTER_TRIP_COARSE_CHECKS, AFTER_TRIP_COARSE_S, MOTION_DETECT, SERVICE_WAKE_S,
+        STOPPED_EXACT_IDLE, FOLLOW_MAX, FOLLOW_S, NOFIX_INTERVAL, NONGPS_RIDE_INTERVAL_S, OVERDUE_FACTOR, OVERDUE_MIN, RETRY_MIN_S, RETRY_MAX_S, NEXT_AFTER_DISP_S,
+        CYCLE_WAKELOCK_S,
+    )
+    private val TRACE_KEYS = setOf(
+        DENSE_GAP, TRACE_GAP_S, TRACE_GAP_SAME_M, TRACE_GAP_LONG_H, TRACE_GAP_MPS, TRACE_GAP_MIN_M, TRACE_STAY_R_MIN, TRACE_STAY_R_MAX, TRACE_ARC_VERTICES,
+        TRACE_HOP_MS, TRACE_SIDE_PCT, HIST_READ_ON_OPEN,
+    )
+    private val DAYS_KEYS = setOf(
+        PARK_NEAR_S, PARK_NEAR_M, PARK_SOFT_GAP, PARK_STOPPED, PARK_WALK_STEPS, PARK_LEAVE_M, PARK_LEAVE_CHECKS, PARK_DRIVE_LEG_M, PARK_DRIVE_STEPS,
+    )
+    private val OTHER_KEYS = setOf(DIR_LEAVE_M, DIR_SPEAK_S, MEET_HOURS, RING_LINES, LOG_THROTTLE, LOCK_RETRY, EXPORT_KEEP_S, GASP_BATTERY_OK_PCT, EVENT_GROUP_MIN)
+
+    fun group(s: S): Group = when (s) {
+        in POSITION_KEYS -> Group.POSITION
+        in PACE_KEYS -> Group.PACE
+        in TRACE_KEYS -> Group.TRACE
+        in DAYS_KEYS -> Group.DAYS
+        in OTHER_KEYS -> Group.OTHER
+        else -> Group.MOVEMENT
+    }
 
     fun get(context: Context, s: S): Float = SecureStore.loadAdvFloat(context, s.key, s.def)
     fun put(context: Context, s: S, v: Float) = SecureStore.saveAdvFloat(context, s.key, v)

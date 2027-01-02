@@ -105,7 +105,9 @@ object UploadPacer {
             StatusPublisher.publishSolo(context) // F10: only when changed or the promise runs out
             val account = SecureStore.loadAccount(context)
             var uploaded = false
-            val doPurge = purgeDue(context, now)
+            val minimum = DataMode.minimum(context) // M3: the position and the status only
+            val backupDue = !minimum && SecureStore.loadHistoryBackupDue(context)
+            val doPurge = !minimum && purgeDue(context, now)
             // The groups: members, keys and positions, then this phone's own. A failure there does not stop the rest.
             if (account != null) {
                 val failure = GroupSync.roundAndPublish(context, current, always = true)
@@ -128,7 +130,7 @@ object UploadPacer {
             if (account != null && UploadSchedule.soloDue(now, SecureStore.loadLastSoloUploadTs(context), soloIntervalMs(context, now))) {
                 try {
                     val work = UploadSchedule.Work(
-                        queuedPoints = SecureStore.pendingPositionCount(context) > 0,
+                        queuedPoints = !minimum && (backupDue || SecureStore.pendingPositionCount(context) > 0),
                         positionNewer = UploadSchedule.positionIsNewer(
                             current?.let { PositionPolicy.timestampMs(it) } ?: 0L,
                             SecureStore.loadLastPublishedTs(context),
@@ -141,7 +143,7 @@ object UploadPacer {
                         val dav = WebDavClient()
                         val base = dav.findAccountBase(account.server, DavCredentials.Account(account.login, account.appPassword))
                         val solo = SoloSync.prepare(context, dav, account, base, SecureStore.getOrCreateMemberId(context))
-                        val batch = SecureStore.pendingPositionBatch(context, SecureStore.loadFixedUploadBatchMax(context))
+                        val batch = if (minimum) emptyList() else SecureStore.pendingPositionBatch(context, SecureStore.loadFixedUploadBatchMax(context))
                         // B1-4: after a deterministic failure the history waits for its backoff (5, 10, 20, 60 min);
                         // the position, the viewer copy and the purge below do not depend on it.
                         val failures = SecureStore.loadUploadFailures(context)
@@ -150,6 +152,7 @@ object UploadPacer {
                         var historyError: Exception? = null
                         var wrote = false
                         try {
+                            if (backupDue && !backedOff) { solo.backupLocalTrace(context); SecureStore.saveHistoryBackupDue(context, false) }
                             wrote = solo.publishSlot(context, batch.map { it.second }, current, historyBackedOff = backedOff)
                             if (wrote) batch.forEach { SecureStore.removePendingPosition(context, it.first) }
                         } catch (e: Exception) {
@@ -167,7 +170,7 @@ object UploadPacer {
                             }
                         }
                         if (historyError != null) throw historyError
-                        if (wrote) {
+                        if (wrote || minimum) {
                             SecureStore.saveLastSoloUploadTs(context, now)
                             noteSuccess(context)
                             io.github.vipemee.hopmap.util.UsageStats.global.uploadSlot()

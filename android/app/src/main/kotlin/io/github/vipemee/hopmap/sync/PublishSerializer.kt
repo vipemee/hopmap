@@ -315,6 +315,8 @@ object HistFolderState {
     fun note(s: String) { state = s; atMs = System.currentTimeMillis() }
 }
 
+internal fun viewerDeltaName(baseId: String, seq: Long): String = "$baseId-${"%06d".format(java.util.Locale.ROOT, seq)}.sealed"
+
 /**
  * CR-B8: creates `<baseId>-<seq 6 digits>.sealed` under [folderUrl] with If-None-Match. A 412 means the name is already taken
  * (an earlier PUT worked but its number was not saved before the process died): the next number is tried, up to [maxSkips]
@@ -328,7 +330,7 @@ internal fun putViewerDelta(
     var seq = startSeq
     var madeFolder = false
     while (true) {
-        val url = "$folderUrl/$baseId-${"%06d".format(seq)}.sealed"
+        val url = "$folderUrl/${viewerDeltaName(baseId, seq)}"
         try {
             dav.putConditional(url, sealFor(seq), creds, ifMatch = null)
             return seq

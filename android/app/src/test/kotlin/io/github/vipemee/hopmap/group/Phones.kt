@@ -69,7 +69,10 @@ object FakeKeys {
     }
 
     fun install() {
-        if (Security.getProvider("AndroidKeyStore") != null) return
+        // another simulated Android of the same run may have left its own, with classes that do not fit here
+        val there = Security.getProvider("AndroidKeyStore")
+        if (there != null && there.javaClass.classLoader === FakeKeys::class.java.classLoader) return
+        if (there != null) Security.removeProvider("AndroidKeyStore")
         Security.addProvider(object : Provider("AndroidKeyStore", 1.0, "test") {
             init {
                 put("KeyStore.AndroidKeyStore", Store::class.java.name)

@@ -67,14 +67,6 @@ object AdaptiveInterval {
     fun effectiveState(state: MovementState, candidate: MovementState?): MovementState =
         if (candidate != null && candidate.ordinal > state.ordinal) candidate else state
 
-    /** Runtime variant: targets read from the user settings (AGENTS.md rule), candidate-aware. */
-    fun next(context: android.content.Context, state: MovementState, targets: Targets): Long {
-        val candidate = io.github.vipemee.hopmap.auth.SecureStore.loadMovementCandidate(context)?.let { MovementState.fromLabel(it) }
-        val effective = effectiveState(state, candidate)
-        val planned = NextCycle.capFor(context, state, next(effective, targets)) // F6/F7: a seen displacement or a coarse cycle asks for an earlier look
-        return AfterTripWatch.capFor(context, effective, planned, targets.vehicleMs) // AT1
-    }
-
     /**
      * Next delay before a stopped HEARTBEAT: the shared position's datetime is re-published without a GPS fix. Only used when
      * the batched upload is switched off (Debug); it follows the ONE sharing delay (OF-B3).

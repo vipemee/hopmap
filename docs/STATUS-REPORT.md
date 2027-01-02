@@ -21,7 +21,7 @@ sentences never claim more than the data gives.
 
 No pairing and no group: no status is written at all (nothing would read it).
 
-The phone writes the status only when something changed, when the declared promise runs out (section 3), or
+The phone writes the status only when something changed (with `dataMode` minimum the position is part of it), when the declared promise runs out (section 3), or
 with a watch answer. Nothing changed and promise still valid: no request at all.
 
 ## 2. The status object (plaintext JSON, UTF-8, `_pad` allowed)
@@ -72,7 +72,8 @@ status with `v` above 1.
 | `reasonSince` | when the reason started. |
 | `gasp` | last-gasp detail when `reason` is `last_gasp`: `battery_low`, `shutdown`, `location_off`, `permission_revoked`. |
 | `watch` | the answer to a watch request: `req` (echo of the request id), `state` one of `active`, `ended`, `refused`, `rate_limited`, `expired`, `until` (lease end), `answeredAt` (when the first fix of this lease was sent). |
-| `fix` | the fresh fix, ONLY while `watch.state = active` (a status written for a watch answer). Coordinates inside the sealed file; never in clear. Accepted by the F2/F8 rules, never coarse. The viewer shows it as the current position. |
+| `dataMode` | optional, SOLO status only (since 0.1.0-beta54): `"minimum"` or `"full"`, what the phone sends to its folder on Murena (section 12). Absent or unknown = full. |
+| `fix` | with `dataMode` full (or absent): the fresh fix, ONLY while `watch.state = active` (a status written for a watch answer). With `dataMode` minimum: the last position in EVERY status (section 12). Coordinates inside the sealed file; never in clear. Accepted by the F2/F8 rules, never coarse. The viewer shows it as the current position. |
 | `battery` | SOLO status only (`status.sealed`, read by the owner's own viewer), and ONLY if the owner switched "Share the battery level with my own desktop viewer only" on (default OFF). `pct` 0 to 100, `charging` boolean. NEVER present in the group property `hopmap_status` (owner decision OD-2, 2026-12-13): a phone never writes it for a group, a group reader MUST ignore it if an old phone still sends it. |
 | `deviceName` | optional, SOLO status only (never in a group property): the readable name of the phone, "Maker Model" from the Android build (for example `Samsung SM-G973F`) or the name the owner typed in Settings > Device name. At most 40 characters, no control characters, never empty when present. Old viewers ignore it. The same value is in the viewer copy (`UPLOAD-LAYOUT.md` section 5), so the viewer has it even before the first status and after "Delete all my trace". A reader shows it instead of the folder id and falls back to the id when absent. |
 
@@ -101,7 +102,7 @@ status with `v` above 1.
 | `still` | still since `stillSince`, location works, announced quiet | `status_here_still`, `status_here_still_nosrc` (late: `status_probably_still`) |
 | `night_quiet` | still and night mode is shortening the schedule | `status_night_quiet` |
 | `location_off` | the system location switch is off | `status_location_off` |
-| `no_gps_fix` | MV4: the cycles run but only coarse or non-GPS fixes arrive (3 cycles in a row by default, setting): no GPS signal. `state` is `unknown`, `reasonSince` = when the first of those cycles ran; the cycles back off to 3 minutes. Ends with the first usable fix. | `status_no_gps_fix` |
+| `no_gps_fix` | MV4: the cycles run but only coarse or non-GPS fixes arrive (3 cycles in a row by default, setting): no GPS signal. `state` is `unknown`, `reasonSince` = when the first of those cycles ran; the cycles back off to 3 minutes. Ends with the first usable fix. Also (OC7, since 0.1.0-beta54) when the phone was in a vehicle and has had no position of any kind for 30 minutes (setting): `reasonSince` is then the time of that last position. | `status_no_gps_fix` |
 | `no_network` | the last upload attempt failed for lack of network (written on reconnect: "offline from .. to ..", `reasonSince` = start) | `status_no_network` |
 | `upload_failing` | uploads fail although the server answers (a damaged file on the server, an error status, a refusal): NOT a lack of network. Optional `detail` = `corrupt` (a history file on the server is damaged, the phone moves it aside and rebuilds it) or `refused` (the server answered with an error or refused the login); no `detail` = some other failure. `reasonSince` = start of the failures. Ends with the first slot that writes its history. | `status_upload_failing`, `status_upload_failing_corrupt`, `status_upload_failing_refused` |
 | `battery_saver` | the system battery saver is on (updates may be late) | `status_battery_saver` |
@@ -227,7 +228,7 @@ still, walking or in a vehicle, since when it has been still, when it last measu
 location, permission or recording are off, whether battery saver is on, that it lost the network and since when,
 and a last gasp (battery low, shutdown). A GROUP member NEVER learns the battery level (OD-2); the owner's own paired viewer learns it only if the owner switches on
 "Share the battery level with my own desktop viewer only" (default off). Nobody learns coordinates from the status, except the
-single `fix` of a watch answer, which only the requester who asked can read (solo: sealed with the viewer passphrase;
+`fix` of a watch answer or of the data mode minimum (section 12), which only the paired viewer can read (solo: sealed with the viewer passphrase;
 group: it is the position the members already share). The owner can refuse watch requests and can stop sharing with a
 group, which removes the group position and its status. Nothing in the status is written when no viewer is paired and
 no group is joined.
@@ -240,3 +241,18 @@ sentence uses them: `status_here_still` shows `{source}` = `GPS` for `gps`, `app
 (`status_here_still_nosrc`) for `none`; `{checked}` is `lastCheckTs`. Without the fields the old rule applies.
 Viewer: task V-I4 (reads both spellings). The uploads that answer HTTP 423 (locked) are retried once after a short wait
 (setting `mv_lock_retry_s`, 1.5 s); no contract change.
+
+## 12. Data mode: `dataMode` and `fix` (M3, 0.1.0-beta54)
+
+- `dataMode` is `"minimum"` or `"full"`. It is optional: absent or unknown means full. Never in a group property.
+- With `minimum` the phone writes only `pos.bin` and `status.sealed` in its folder and looks for `watch.req` (a few times a day it also reads
+  `config.bin`, to see that the folder still exists). No history, no viewer copy, no days, no parking file.
+- The viewer cannot read `pos.bin` (MLS). So with `minimum` EVERY status carries `fix`, not only during a watch request: the position that
+  `pos.bin` carries, accepted by the same rules (only a definitive position), with its own time in `t`. No position known yet: no `fix`.
+- The status is written again when that position changes, in the normal upload slot. No wake-up is added for it.
+- With `full` nothing changes: `fix` only in a watch answer.
+- After a switch in either direction the next slot writes a status with the new `dataMode`, even when nothing else changed.
+- The copies written before the switch to `minimum` stay as they are, unless the owner chose to delete them. Then the viewer copy is an EMPTY
+  base (the pairing stays, as after "Delete all my trace", `UPLOAD-LAYOUT.md` section 5.1). A viewer paired while the mode is `minimum` also
+  gets an empty base. The retention time is not applied to the old copies during `minimum`.
+- Back to `full`: a new complete base, the day and parking files again, and the history points that waited on the phone.

@@ -161,7 +161,7 @@ class LocationForegroundService : Service() {
         ServiceRestart.noteRunning(this)
         startSensors()
         SecureStore.loadGasp(this) // F2: drops a "shutdown" gasp of an earlier boot
-        RecordingCycle.forget()
+        RecordingCycle.forget(this)
         val upload = CycleUpload(TAG)
         var wokenBy: MotionWakeGate.Source? = null // BF2: the previous wait ended on a wake-up sensor (which one)
         motionWatcher?.setStopped(MovementState.fromLabel(SecureStore.loadMovementClass(this)) == MovementState.STOPPED) // AT2
@@ -216,21 +216,25 @@ class LocationForegroundService : Service() {
             // the foreground loop keeps the daemon alive while the app process lives.
             // The alarm interval follows the same movement state as this loop.
             io.github.vipemee.hopmap.sync.StatusPublisher.answerIfWatched(this) // F6: the watch answer, then re-arm
-            val normalInterval = RecordingCycle.plannedMs(this, result)
-            // BF2: a motion-triggered cycle (or its retry) with no acceptable fix is retried soon, up to a cap, instead of sleeping the stopped interval.
-            val retryDecision = MotionRetryPolicy.decide(thisWokenMoved, thisRetry, result.accepted, retriesDone, SecureStore.loadMotionRetryMax(this), SecureStore.loadMotionRetryDelayMs(this), normalInterval)
-            retryPending = retryDecision.retry
-            retriesDone = retryDecision.retriesDone
-            // OF-A5: the trigger came before the ride: look again soon a few times instead of one whole stopped interval later.
             val m = io.github.vipemee.hopmap.auth.MvSettings
-            val follow = MotionFollowUp.decide(thisWoken || thisRetry, thisFollowUp, result.state, followUpsDone, m.get(this, m.FOLLOW_MAX).toInt(), m.ms(this, m.FOLLOW_S), normalInterval)
-            followUpPending = follow.followUp && !retryDecision.retry
-            followUpsDone = if (followUpPending) follow.done else 0
-            val interval = if (followUpPending) follow.intervalMs else retryDecision.intervalMs
-            if (followUpPending) LogFile.log(TAG, "motion trigger, phone still in place: quick check ${follow.done}/${m.get(this, m.FOLLOW_MAX).toInt()} in ${interval / 1000} s")
-            if (retryDecision.retry) {
+            val plan = CyclePlanner.plan(
+                RecordingCycle.planFacts(this, result.state, result.noFix, result.rideWithoutGps),
+                CyclePlanner.Motion(
+                    woken = thisWoken, moved = thisWokenMoved, wasRetry = thisRetry, wasFollowUp = thisFollowUp, accepted = result.accepted,
+                    retriesDone = retriesDone, followUpsDone = followUpsDone,
+                    retryMax = SecureStore.loadMotionRetryMax(this), retryMs = SecureStore.loadMotionRetryDelayMs(this),
+                    followMax = m.get(this, m.FOLLOW_MAX).toInt(), followMs = m.ms(this, m.FOLLOW_S),
+                ),
+            )
+            retryPending = plan.retry
+            retriesDone = plan.retriesDone
+            followUpPending = plan.followUp
+            followUpsDone = plan.followUpsDone
+            val interval = plan.delayMs
+            if (plan.followUp) LogFile.log(TAG, "motion trigger, phone still in place: quick check ${plan.followUpsDone}/${m.get(this, m.FOLLOW_MAX).toInt()} in ${interval / 1000} s")
+            if (plan.retry) {
                 io.github.vipemee.hopmap.util.UsageStats.global.motionRetry()
-                LogFile.log(TAG, "motion cycle without an acceptable fix: retry ${retryDecision.retriesDone}/${SecureStore.loadMotionRetryMax(this)} in ${interval / 1000} s")
+                LogFile.log(TAG, "motion cycle without an acceptable fix: retry ${plan.retriesDone}/${SecureStore.loadMotionRetryMax(this)} in ${interval / 1000} s")
             }
             SecureStore.saveLastIntervalMs(this, interval)
             SecureStore.saveNextFixDueTs(this, System.currentTimeMillis() + interval)
@@ -290,6 +294,7 @@ class LocationForegroundService : Service() {
         loopStarted = false
         scope.cancel()
         ContinuousGnss.stop(this)
+        FreeGps.forget(this)
         detector?.stop()
         motionWatcher?.stop()
         StepSensor.stop()

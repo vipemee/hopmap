@@ -23,6 +23,10 @@ class UsageStats(
     private var gnssWindowMs = 0L
     private var gnssContinuousSinceMs = 0L // 0 = off
     private var alarmWakes = 0
+    private var freeSeen = 0 // M2: GPS positions of other apps that arrived
+    private var freeKept = 0
+    private var freeListenMs = 0L
+    private var freeSinceMs = 0L // 0 = not listening
     private var rawCoarseNotStored = 0 // F4-4: coarse measurements counted but not stored in the raw trace
     private var thinnedOut = 0 // F4-3: vehicle points dropped by the thinning
     private var motionAccepted = 0 // B3-1: significant-motion triggers that advanced a cycle
@@ -76,6 +80,23 @@ class UsageStats(
             gnssContinuousSinceMs = 0L
         }
     }
+
+    /** M2: a GPS position another app paid for; [kept]: it goes to the acceptance rule, else it came too soon after the last one. */
+    @Synchronized fun freeGpsFix(kept: Boolean) {
+        maybeFlush()
+        freeSeen++
+        if (kept) freeKept++
+    }
+
+    /** M2: how long HopMap listens for them (listening itself starts no GPS). */
+    @Synchronized fun freeGpsListening(on: Boolean) {
+        maybeFlush()
+        val now = nowMs()
+        if (on && freeSinceMs == 0L) freeSinceMs = now
+        if (!on && freeSinceMs != 0L) { freeListenMs += now - freeSinceMs; freeSinceMs = 0L }
+    }
+
+    private fun freeListenedMs(now: Long) = freeListenMs + if (freeSinceMs != 0L) now - freeSinceMs else 0L
 
     @Synchronized fun alarmWake() {
         maybeFlush() // the closing window is written first: this event belongs to the new one
@@ -211,6 +232,8 @@ class UsageStats(
         gnssWindowMs = 0L
         if (gnssContinuousSinceMs != 0L) gnssContinuousSinceMs = now
         alarmWakes = 0
+        freeSeen = 0; freeKept = 0; freeListenMs = 0L
+        if (freeSinceMs != 0L) freeSinceMs = now
         rawCoarseNotStored = 0
         thinnedOut = 0
         motionAccepted = 0; motionSuppressed = 0; motionRetries = 0; coarseFixes = 0; wastedGnssMs = 0L; backedOffSlots = 0; histBatches = 0; histNamesTaken = 0; serviceStarts.clear()
@@ -230,6 +253,7 @@ class UsageStats(
         if (cyclesBySource.isNotEmpty()) sb.append(cyclesBySource.entries.joinToString(prefix = " (", postfix = ")", separator = " ") { "${it.key}=${it.value}" })
         sb.append(" gnss_on_min=").append(fmt1(gnssTotalMs(now) / 60_000.0))
         sb.append(" alarm_wakes=$alarmWakes")
+        freeListenedMs(now).let { if (it > 0L) sb.append(" free_gps_listen_min=${fmt1(it / 60_000.0)} free_gps_seen=$freeSeen free_gps_kept=$freeKept") }
         if (rawCoarseNotStored > 0) sb.append(" raw_coarse_not_stored=$rawCoarseNotStored")
         if (thinnedOut > 0) sb.append(" vehicle_points_thinned=$thinnedOut")
         if (motionAccepted + motionSuppressed > 0) sb.append(" motion_triggers=$motionAccepted motion_suppressed=$motionSuppressed")
@@ -257,6 +281,7 @@ class UsageStats(
             put("locationCycles", cycles)
             put("gnssOnMinutes", gnssTotalMs(now) / 60_000.0)
             put("alarmWakes", alarmWakes)
+            put("freeGpsListenMinutes", freeListenedMs(now) / 60_000.0); put("freeGpsSeen", freeSeen); put("freeGpsKept", freeKept)
             put("rawCoarseNotStored", rawCoarseNotStored)
             put("vehiclePointsThinned", thinnedOut)
             put("motionTriggers", motionAccepted); put("motionSuppressed", motionSuppressed)

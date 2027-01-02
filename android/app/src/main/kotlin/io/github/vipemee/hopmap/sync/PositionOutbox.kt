@@ -25,6 +25,7 @@ object PositionOutbox {
      * [publish] writes one batch and throws on failure (the rest stays queued). Returns the number of points sent.
      */
     fun flushBatched(context: Context, batchMax: Int, publish: (points: List<String>) -> Unit): Int {
+        if (DataMode.minimum(context)) return 0 // M3: they wait
         PublishSerializer.lock.lock()
         try {
             var sent = 0

@@ -80,6 +80,11 @@
             android:name=".ui.SettingsActivity"
             android:exported="false"
             android:parentActivityName=".ui.MapActivity" />
+        <!-- M3-3: the battery and the data mode. -->
+        <activity
+            android:name=".ui.ModesActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.SettingsActivity" />
         <!-- OF-B9: the owner's computer (desktop viewer): pair, unpair. -->
         <activity
             android:name=".ui.AssociatedDeviceActivity"

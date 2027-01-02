@@ -20,6 +20,29 @@
         <item>0</item>
     </integer-array>
 
+    <string name="modes_title">Modes</string>
+    <string name="modes_row">Modes (battery and data): %1$s, %2$s</string>
+    <string name="mode_name_accurate">Accurate</string>
+    <string name="mode_name_eco">Eco</string>
+    <string name="mode_name_custom">Custom</string>
+    <string name="data_name_full">Full</string>
+    <string name="data_name_minimum">Minimum</string>
+    <string name="data_section">What is sent to your Murena storage</string>
+    <string name="data_full">Full: your last position, the status of the phone and your history. A paired desktop app shows your whole trace, and your days and the parking place when their switches are on.</string>
+    <string name="data_minimum">Minimum: only your last position and the status of the phone. A paired desktop app shows where the phone is, without any history.</string>
+    <string name="data_no_account">This phone has no Murena account: nothing is sent to Murena now. The choice applies once you sign in.</string>
+    <string name="data_help_groups">The phone records the same in both cases, and shows your whole trace. Sharing with your groups does not change with this choice: they receive your position and the meeting points as before.</string>
+    <string name="data_help_back">With Minimum, the new points of your history wait on the phone. When you go back to Full they are sent, and your desktop app receives the whole trace again. If very many points wait, some are left out of the history on Murena; the phone keeps them all.</string>
+    <string name="data_minimum_title">Send only the minimum?</string>
+    <string name="data_minimum_confirm">HopMap stops updating your history, the copy for your desktop app, the day summaries and the parking place on Murena. What is there now stays as it is, even when it becomes older than the history length you chose.</string>
+    <string name="data_minimum_delete">Also delete these copies from Murena. The trace on the phone stays.</string>
+    <string name="data_minimum_ok">Use Minimum</string>
+    <string name="data_changing">Changing the mode</string>
+    <string name="data_minimum_done">Minimum is on. Your desktop app learns it at the next upload.</string>
+    <string name="data_minimum_done_deleted">Minimum is on. The copies on Murena are deleted.</string>
+    <string name="data_minimum_done_pending">Minimum is on. Some copies could not be deleted yet: HopMap tries again at the next upload.</string>
+    <string name="data_full_done">Full is on. The waiting points are sent with the next uploads.</string>
+    <string name="data_minimum_switches">The day summaries and the parking place are not sent now: the data mode is Minimum (Settings, Modes).</string>
     <string name="mode_section">How often your position is taken</string>
     <string name="mode_accurate">Accurate: every 15 seconds in a vehicle, every minute walking, every 15 minutes when stopped</string>
     <string name="mode_eco">Eco (saves battery): every 2 minutes in a vehicle, every 5 minutes walking, every hour when stopped</string>
@@ -922,5 +945,19 @@
     <string name="meet_channel">Meeting points of your groups</string>
     <string name="meet_notif_title">%1$s proposes a meeting point</string>
     <string name="meet_notif_text">%1$s, until %2$s. Tap for the direction.</string>
+    <string name="set_free_gps">Use the GPS positions of another app that already runs the GPS (1 = yes, 0 = no)</string>
+    <string name="set_free_gps_walk_s">GPS of another app, walking: at most one position every (seconds)</string>
+    <string name="set_free_gps_walk_m">GPS of another app, walking: only after moving (metres)</string>
     <string name="set_meet_hours">Meeting point: lasts (hours)</string>
+    <string name="set_grp_show">%1$s: show %2$d values</string>
+    <string name="set_grp_hide">%1$s: hide %2$d values</string>
+    <string name="set_grp_position">Finding the position</string>
+    <string name="set_grp_movement">Stopped, walking or in a vehicle</string>
+    <string name="set_grp_pace">When to check</string>
+    <string name="set_grp_trace">Trace and map</string>
+    <string name="set_grp_days">Days, trips and parking</string>
+    <string name="set_grp_sharing">Sending and sharing</string>
+    <string name="set_grp_other">Other values</string>
+    <string name="set_vehicle_lost">In a vehicle without any position: show \"unknown\" after (minutes, 0 = never)</string>
+    <string name="set_event_group">Event list: routine events of one kind are one line for (minutes, 0 = one line each)</string>
 </resources>

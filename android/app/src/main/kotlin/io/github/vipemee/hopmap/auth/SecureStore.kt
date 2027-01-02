@@ -18,7 +18,7 @@ import java.security.SecureRandom
  * EncryptedSharedPreferences: the AES-256-GCM master key is stored in the Android Keystore
  * (hardware-backed when the device allows it), and the preferences are encrypted
  * (AES256-SIV for keys, AES256-GCM for values). No secret is therefore ever
- * written in cleartext to /data/data. Adapted from ShareMyLoc (SecureStore).
+ * written in cleartext to /data/data: the only file in clear ([StoreFiles.RUNTIME]) has times, counters and the name of the movement state. Adapted from ShareMyLoc (SecureStore).
  */
 object SecureStore {
 
@@ -74,19 +74,40 @@ object SecureStore {
         prefsInstance?.let { return it }
         synchronized(this) {
             prefsInstance?.let { return it }
-            val masterKey = MasterKey.Builder(context.applicationContext)
-                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                .build()
-            val p = EncryptedSharedPreferences.create(
-                context.applicationContext,
-                PREFS_FILE,
-                masterKey,
-                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-            )
-            prefsInstance = p
-            return p
+            return open(context.applicationContext).also { prefsInstance = it }
         }
+    }
+
+    /**
+     * CR-I1: the account, the pairing and the settings in [PREFS_FILE]; what changes at every check in files of its own (see [StoreFiles]),
+     * all encrypted but the one with times and counters. [step]: for the tests, which stop the app between the steps of the move.
+     */
+    private fun open(app: Context, step: (String) -> Unit = {}): SharedPreferences {
+        val masterKey = MasterKey.Builder(app).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+        fun sealed(file: String) = EncryptedSharedPreferences.create(
+            app, file, masterKey,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+        )
+        fun plain(file: String) = app.getSharedPreferences(file, Context.MODE_PRIVATE)
+        fun onDisk(file: String) = try {
+            SplitPrefs.written(plain(file).all, java.io.File(app.dataDir, "shared_prefs/$file.xml").readText())
+        } catch (e: java.io.IOException) { false }
+
+        val main = sealed(PREFS_FILE)
+        val parts = listOf(
+            StoreFiles.MLS to SplitPrefs.Part(sealed(StoreFiles.MLS), StoreFiles.MLS) { it in StoreFiles.MLS_KEYS },
+            StoreFiles.STATE to SplitPrefs.Part(sealed(StoreFiles.STATE), StoreFiles.STATE) { it in StoreFiles.STATE_KEYS || it.startsWith(StoreFiles.STATE_PREFIX) },
+            StoreFiles.RUNTIME to SplitPrefs.Part(plain(StoreFiles.RUNTIME), StoreFiles.RUNTIME) { it in StoreFiles.RUNTIME_KEYS },
+        ).filter { (file, part) ->
+            try {
+                part.adopt(main, { onDisk(file) }, step).also { if (!it) io.github.vipemee.hopmap.util.LogFile.log(TAG, "$file not in use yet: the values stay where they were") }
+            } catch (e: SecurityException) { // a value of the old file cannot be read: it stays there, with the others
+                io.github.vipemee.hopmap.util.LogFile.log(TAG, "$file not in use: ${io.github.vipemee.hopmap.util.LogFile.brief(e)}")
+                false
+            }
+        }
+        return SplitPrefs(main, parts.map { it.second })
     }
 
     /** For pond-kit: throws when it cannot be read, so that a failure never looks like a sign-out. */
@@ -413,7 +434,11 @@ object SecureStore {
     /** Appends a timestamped event to the diagnostic event log (capped). */
     fun logEvent(context: Context, type: String, detail: String = "") {
         try {
-            val e = JSONObject().put("ts", isoNowUtc()).put("type", type).put("detail", detail)
+            val now = isoNowUtc()
+            val routine = io.github.vipemee.hopmap.store.RoutineEvents
+            val windowMs = (MvSettings.get(context, MvSettings.EVENT_GROUP_MIN) * 60_000f).toLong()
+            if (type in routine.TYPES && windowMs > 0L && store(context).mergeEvent(routine.LOOK_BACK) { routine.merged(it, type, now, detail, windowMs) }) return
+            val e = JSONObject().put("ts", now).put("type", type).put("detail", detail)
             store(context).appendEvent(e.toString(), loadEventLogMax(context))
         } catch (e: Exception) {
             Log.e(TAG, "Failed to log event", e)
@@ -428,6 +453,7 @@ object SecureStore {
     fun clearOwnTrace(context: Context) {
         try {
             putBoolPref(context, "days_upload_dirty", true) // FX-D: the remote days and parking files go at the next slot
+            io.github.vipemee.hopmap.location.FreeGps.forget(context) // M2: what waits for the next check is of the deleted trace
             store(context).clearTraces() // also the day summaries, the daily steps, the places and the upload queue (D1-3, CR-B2)
             // CR-B2: every stored value that holds an own position: the held-back thinning point, the
             // acceptance gate and implied-speed windows (last accepted coordinates), the last status.
@@ -638,6 +664,16 @@ object SecureStore {
     fun saveServerWipePending(context: Context, steps: String) {
         try { prefs(context).edit().putString("server_wipe_pending", steps).commit() } catch (e: Exception) { Log.e(TAG, "server wipe pending", e) }
     }
+    /** M3: [io.github.vipemee.hopmap.sync.DataMode]; null = never chosen. [serverWipe]: the deletion asked with the switch, in the same write. */
+    fun loadDataMode(context: Context): String? = try { prefs(context).getString("data_mode", null) } catch (e: Exception) { null }
+    fun saveDataMode(context: Context, mode: String, serverWipe: String? = null) {
+        prefs(context).edit().putString("data_mode", mode).apply { if (serverWipe != null) putString("server_wipe_pending", serverWipe) }.commit()
+    }
+
+    /** M3: the trace recorded without an account still has to be backed up (signed in while only the minimum is sent). */
+    fun loadHistoryBackupDue(context: Context): Boolean = getBoolPref(context, "history_backup_due", false)
+    fun saveHistoryBackupDue(context: Context, due: Boolean) = putBoolPref(context, "history_backup_due", due)
+
     fun loadViewerDeltaMinIntervalMs(context: Context): Long = getLongPref(context, "viewer_delta_min_interval_ms", 15 * 60_000L)
 
     fun saveFixedUploadIntervalMs(context: Context, ms: Long) {
@@ -988,12 +1024,31 @@ object SecureStore {
     fun loadNoFixIntervalMs(context: Context): Long = MvSettings.ms(context, MvSettings.NOFIX_INTERVAL)
     /** Since when there is no GPS signal (0 = there is). */
     fun loadNoGpsSince(context: Context): Long { val a = loadNoFix(context); return if (loadNoFixCycles(context) in 1..a[0].toInt()) a[1] else 0L }
+    /**
+     * OC7: "in a vehicle" and no position of any kind for a long time: since when (0 = not so). Only what is shown and sent changes ("no GPS
+     * signal since", state unknown). The movement state is left alone: no stop, no parking and no "still since" is invented, and the ride goes
+     * on with the first position.
+     */
+    fun loadVehicleLostSince(context: Context, nowMs: Long): Long = io.github.vipemee.hopmap.sync.StatusReport.vehicleLostSince(
+        loadMovementClass(context),
+        maxOf(loadLastFixSensorMs(context), loadOwnLastPosition(context)?.let { io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(it) } ?: 0L),
+        nowMs, (MvSettings.get(context, MvSettings.VEHICLE_LOST_MIN) * 60_000f).toLong(),
+    )
     /** MV5: the minute (epoch minutes) of the last history batch and the next free suffix of that minute. */
     fun loadHistNameHint(context: Context): LongArray = longArrayOf(getLongPref(context, "hist_name_minute", 0L), getLongPref(context, "hist_name_next", 0L))
     fun saveHistNameHint(context: Context, minute: Long, next: Long) {
         try { prefs(context).edit().putLong("hist_name_minute", minute).putLong("hist_name_next", next).apply() } catch (e: Exception) { Log.e(TAG, "hist name hint", e) }
     }
     fun peekGapReason(context: Context): String? = try { prefs(context).getString("pending_gap_reason", null) } catch (e: Exception) { null }
+
+    /** GW4: [io.github.vipemee.hopmap.location.NonGpsRide.Kept], encrypted (it holds a position); null = nothing. Written only when it changes. */
+    fun loadNonGpsRide(context: Context): String? = try { prefs(context).getString("nongps_ride", null) } catch (e: Exception) { null }
+    fun saveNonGpsRide(context: Context, json: String?) {
+        try {
+            if (json == loadNonGpsRide(context)) return
+            prefs(context).edit().apply { if (json == null) remove("nongps_ride") else putString("nongps_ride", json) }.apply()
+        } catch (e: Exception) { Log.e(TAG, "non-GPS ride", e) }
+    }
 
     /** MV3: the pending parking detection (see days/ParkingTrigger): since when, runs so far, last run. */
     fun loadParkingPending(context: Context): LongArray = longArrayOf(getLongPref(context, "parking_pending_since", 0L), getLongPref(context, "parking_pending_runs", 0L), getLongPref(context, "parking_pending_last", 0L))
@@ -1323,9 +1378,51 @@ object SecureStore {
     fun loadViewerPassphrase(context: Context): String? =
         try { prefs(context).getString(KEY_VIEWER_PASSPHRASE, null) } catch (e: Exception) { null }
     fun clearViewerPassphrase(context: Context) {
-        try { prefs(context).edit().remove(KEY_VIEWER_PASSPHRASE).remove(KEY_VIEWER_RESEALED_AT).commit() }
+        try { prefs(context).edit().remove(KEY_VIEWER_PASSPHRASE).remove(KEY_VIEWER_SEAL).remove(KEY_VIEWER_RESEALED_AT).commit() }
         catch (e: Exception) { Log.e(TAG, "Failed to clear the viewer passphrase", e) }
     }
+
+    // --- CR-X3: the seal of the files for the paired viewer (docs/SEAL-V2.md) ---
+
+    private const val KEY_VIEWER_SEAL = "viewer_seal"
+
+    private fun viewerSealState(context: Context, passphrase: String) =
+        io.github.vipemee.hopmap.sync.ViewerSeal.stateFor(prefs(context).getString(KEY_VIEWER_SEAL, null), passphrase)
+
+    /** On disk when it returns; throws when it is not, or when [passphrase] is no longer that of the pairing. */
+    @Synchronized
+    private fun changeViewerSeal(
+        context: Context, passphrase: String, change: (io.github.vipemee.hopmap.sync.ViewerSeal.State) -> io.github.vipemee.hopmap.sync.ViewerSeal.State,
+    ): io.github.vipemee.hopmap.sync.ViewerSeal.State {
+        check(prefs(context).getString(KEY_VIEWER_PASSPHRASE, null) == passphrase) { "not the current pairing" }
+        val before = viewerSealState(context, passphrase)
+        val after = change(before)
+        if (after !== before) check(prefs(context).edit().putString(KEY_VIEWER_SEAL, after.toJson()).commit()) { "viewer seal not stored" }
+        return after
+    }
+
+    /** How to seal a file for the viewer that holds [passphrase], now. */
+    fun viewerSeal(context: Context, passphrase: String): io.github.vipemee.hopmap.sync.ViewerSeal = io.github.vipemee.hopmap.sync.ViewerSeal(
+        passphrase, getOrCreateMemberId(context), viewerSealState(context, passphrase).version,
+    ) { changeViewerSeal(context, passphrase) { it.with(gen = io.github.vipemee.hopmap.sync.ViewerSeal.nextGen(it.gen, System.currentTimeMillis())) }.gen }
+
+    /** The viewer of this pairing reads seal version [declared]. True when this switched the phone to version 2. */
+    fun noteViewerReadsSeal(context: Context, passphrase: String, declared: Int): Boolean {
+        var switched = false
+        changeViewerSeal(context, passphrase) { s -> io.github.vipemee.hopmap.sync.ViewerSeal.declared(s, declared, passphrase).also { switched = it !== s } }
+        return switched
+    }
+
+    fun saveViewerBaseSealed(context: Context, seal: io.github.vipemee.hopmap.sync.ViewerSeal) {
+        changeViewerSeal(context, seal.passphrase) { if (it.baseVersion == seal.version) it else it.with(baseVersion = seal.version) }
+    }
+
+    /** The base on the server is still of an older version than the one the phone writes now. */
+    fun viewerBaseSealOutdated(context: Context): Boolean {
+        val s = viewerSealState(context, loadViewerPassphrase(context) ?: return false)
+        return s.baseVersion < s.version
+    }
+
     fun saveViewerResealedAt(context: Context, ts: Long) = putLongPref(context, KEY_VIEWER_RESEALED_AT, ts)
     /** PH-2: send the activity labels to the owner's own desktop viewer (setting, default on); off = no label and no file field is written. */
     fun loadPhasesUploadEnabled(context: Context): Boolean = getBoolPref(context, "phases_upload_enabled", true)
@@ -1964,7 +2061,7 @@ object SecureStore {
         runCatching { store(context).clearPending() }
         val e = p.edit()
         for (key in listOf(
-            KEY_SOLO_MLS_STATE, KEY_PENDING_POSITIONS, KEY_VIEWER_PASSPHRASE, KEY_VIEWER_RESEALED_AT, KEY_LAST_PUBLISHED_TS,
+            KEY_SOLO_MLS_STATE, KEY_PENDING_POSITIONS, KEY_VIEWER_PASSPHRASE, KEY_VIEWER_SEAL, KEY_VIEWER_RESEALED_AT, KEY_LAST_PUBLISHED_TS,
             KEY_SIGN_OUT_PENDING,
         )) e.remove(key)
         // Those with an address are of an earlier version, and need this account's password.

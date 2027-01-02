@@ -45,14 +45,30 @@ class DaysUploadTest {
 
     private fun parking(at: Long = t0 - 1000, manual: Boolean = false) = ParkingRecord(at, 12.345678, -45.678901, 8.0, at - 600_000L, manual)
 
-    private fun run(f: FakeDav, s: DaysUpload.Settings, d: List<DaySummary>, pk: ParkingRecord?, st: DaysUpload.State, now: Long, pw: String? = pass) =
-        DaysUpload.sync(WebDavClient(f.client()), creds, f.base, pw, s, d, pk, st, now)
+    private fun run(f: FakeDav, s: DaysUpload.Settings, d: List<DaySummary>, pk: ParkingRecord?, st: DaysUpload.State, now: Long, pw: String? = pass, version: Int = 1) =
+        DaysUpload.sync(WebDavClient(f.client()), creds, f.base, pw?.let { ViewerSeal(it, "m", version) { ++gen } }, s, d, pk, st, now)
+
+    private var gen = 0L
 
     /** Successful PUTs (the first write of a month first meets a 409 for the missing days/ folder). */
     private fun puts(f: FakeDav) = f.requests.count { it.startsWith("PUT ") && (it.endsWith("201") || it.endsWith("204")) }
 
     private fun open(f: FakeDav, rel: String): JSONObject =
         JSONObject(String(SealedKey.unseal(f.files.getValue(f.path(rel)), pass), Charsets.UTF_8))
+
+    @Test fun `a change of seal writes every file again at once, then nothing more until something changes`() {
+        val f = FakeDav()
+        val both = DaysUpload.Settings(daysEnabled = true, parkingEnabled = true, minIntervalMs = hour)
+        val d = days("2026-12-10", "2026-11-30")
+        val r1 = run(f, both, d, parking(), DaysUpload.State(), t0)
+        assertTrue(!DaysUpload.sealOutdated(r1.state, 1, true, true) && DaysUpload.sealOutdated(r1.state, 2, true, true))
+        assertTrue("a switch that is off has no file to renew", !DaysUpload.sealOutdated(r1.state, 2, false, false))
+        val r2 = run(f, both, d, parking(), DaysUpload.State.fromJson(r1.state.toJson()), t0 + 1000, version = 2) // inside the interval
+        assertEquals(listOf("days/2026-11.sealed", "days/2026-12.sealed", "parking.sealed"), r2.written)
+        assertEquals(listOf(1L, 2L, 3L), r2.written.map { SealedKey.openV2(f.files.getValue(f.path(it)), pass, it, "m").first })
+        assertTrue(!DaysUpload.sealOutdated(r2.state, 2, true, true))
+        assertEquals(emptyList<String>(), run(f, both, d, parking(), DaysUpload.State.fromJson(r2.state.toJson()), t0 + 2 * hour, version = 2).written)
+    }
 
     @Test fun `one sealed file per month at days slash yyyy-mm, a full snapshot with seq 1`() {
         val f = FakeDav()

@@ -186,6 +186,8 @@ class SyncReceiver : BroadcastReceiver() {
             CycleCaller(
                 who = "daemon", tag = TAG, moving = { moving }, continuousGps = LocationForegroundService.running,
                 extraFixes = AfterTripWatch.active(context) || MvSettings.flag(context, MvSettings.DAEMON_PROBATION), // R2
+                // GW4: at most half of the time this alarm keeps the CPU awake
+                longWait = RecordingCycle.closeChecks(context), longWaitMaxMs = MvSettings.ms(context, MvSettings.CYCLE_WAKELOCK_S) / 2,
                 trigger = trigger, alarmLateMs = alarmLateMs,
             ),
             // Half of the time this alarm keeps the CPU awake: the other half is for the cycle.
@@ -244,18 +246,13 @@ object SyncScheduler {
         // as the foreground loop, whether the app is open or not.
         val state = io.github.vipemee.hopmap.location.MovementState.fromLabel(SecureStore.loadMovementClass(context))
         val now = System.currentTimeMillis()
-        val interval = io.github.vipemee.hopmap.location.AdaptiveInterval.next(
-            context,
-            state,
-            SecureStore.loadIntervalTargets(context),
-        )
         // Heartbeat-aware scheduling: the alarm fires at the EARLIER of the next full GPS
         // cycle and the next stopped-motion heartbeat (cheap datetime refresh, no GPS).
         // F5: only an UNSET due time is initialised here. An overdue one is left alone (the receiver and
         // the service compare against it); the alarm for an overdue fix is simply asked a little later.
         var fixDue = SecureStore.loadNextFixDueTs(context)
         if (fixDue <= 0L) {
-            fixDue = now + interval
+            fixDue = now + io.github.vipemee.hopmap.location.CyclePlanner.movementMs(RecordingCycle.planFacts(context, state))
             SecureStore.saveNextFixDueTs(context, fixDue)
         }
         val fixTrigger = if (fixDue > now) fixDue else now + WatchMode.retryMs(context, now)
@@ -285,7 +282,7 @@ object SyncScheduler {
             state, SecureStore.loadUseAlarmClock(context),
             stoppedExact = SecureStore.loadStoppedAlarmClock(context),
             watched = WatchMode.active(context, now),
-            afterTrip = io.github.vipemee.hopmap.location.AfterTripWatch.active(context, now),
+            afterTrip = io.github.vipemee.hopmap.location.AfterTripWatch.active(context, now) || RecordingCycle.closeChecks(context, now), // GW4
             exactIdleAllowed = io.github.vipemee.hopmap.auth.MvSettings.flag(context, io.github.vipemee.hopmap.auth.MvSettings.STOPPED_EXACT_IDLE) &&
                 (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()),
         )

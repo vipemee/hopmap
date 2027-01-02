@@ -64,4 +64,56 @@ object SealedKey {
         val skf = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
         return SecretKeySpec(skf.generateSecret(spec).encoded, "AES")
     }
+
+    // ---- version 2 (CR-X3, docs/SEAL-V2.md) ------------------------------------------------------------------
+
+    private const val MAGIC2 = "FNDMKEY2"
+    private const val GEN_LEN = 8
+    private val PAIRING_PASSPHRASE = Regex("[A-Za-z0-9_-]{43}")
+
+    /** True for the random passphrase of pairing v2 (base64url of 32 bytes): the only one version 2 may be used with. */
+    fun isPairingPassphrase(p: String): Boolean = PAIRING_PASSPHRASE.matches(p)
+
+    /**
+     * Version 2: no slow key derivation (the passphrase is 256 random bits), and the file is bound to its [name] (path in the
+     * device folder), to the phone ([deviceId]) and to its generation [gen], which only grows: the reader refuses an older copy.
+     */
+    fun sealV2(
+        plaintext: ByteArray, passphrase: String, name: String, deviceId: String, gen: Long,
+        salt: ByteArray = ByteArray(SALT_LEN).also { SecureRandom().nextBytes(it) }, iv: ByteArray = ByteArray(IV_LEN).also { SecureRandom().nextBytes(it) },
+    ): ByteArray {
+        require(isPairingPassphrase(passphrase)) { "seal v2 needs the random passphrase of a pairing" }
+        require(salt.size == SALT_LEN && iv.size == IV_LEN)
+        val head = MAGIC2.toByteArray(Charsets.US_ASCII) + java.nio.ByteBuffer.allocate(GEN_LEN).putLong(gen).array()
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, keyV2(passphrase, salt, name, deviceId), GCMParameterSpec(GCM_TAG_BITS, iv))
+        cipher.updateAAD(head + idV2(name, deviceId))
+        return head + salt + iv + cipher.doFinal(plaintext)
+    }
+
+    /** Opens a version 2 file: its generation and content. Throws when it is not this file of this phone for this passphrase. */
+    fun openV2(sealed: ByteArray, passphrase: String, name: String, deviceId: String): Pair<Long, ByteArray> {
+        val headLen = MAGIC2.length + GEN_LEN
+        val start = headLen + SALT_LEN + IV_LEN
+        require(sealed.size > start && versionOf(sealed) == 2) { "not a version 2 file" }
+        val salt = sealed.copyOfRange(headLen, headLen + SALT_LEN)
+        val iv = sealed.copyOfRange(headLen + SALT_LEN, start)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, keyV2(passphrase, salt, name, deviceId), GCMParameterSpec(GCM_TAG_BITS, iv))
+        cipher.updateAAD(sealed.copyOfRange(0, headLen) + idV2(name, deviceId))
+        return java.nio.ByteBuffer.wrap(sealed, MAGIC2.length, GEN_LEN).long to cipher.doFinal(sealed, start, sealed.size - start)
+    }
+
+    /** 1, 2, or 0 for something else. */
+    fun versionOf(sealed: ByteArray): Int =
+        if (sealed.size < MAGIC.length) 0 else when (String(sealed, 0, MAGIC.length, Charsets.US_ASCII)) { MAGIC -> 1; MAGIC2 -> 2; else -> 0 }
+
+    private fun idV2(name: String, deviceId: String) = "$name|$deviceId".toByteArray(Charsets.UTF_8)
+
+    private fun keyV2(passphrase: String, salt: ByteArray, name: String, deviceId: String): SecretKeySpec = SecretKeySpec(
+        io.github.vipemee.hopmap.sync.WatchSeal.hkdfSha256(
+            passphrase.toByteArray(Charsets.UTF_8), salt, "HopMap-seal-v2|".toByteArray(Charsets.UTF_8) + idV2(name, deviceId), KEY_LEN_BITS / 8,
+        ),
+        "AES",
+    )
 }

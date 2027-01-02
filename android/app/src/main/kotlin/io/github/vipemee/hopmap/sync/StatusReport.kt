@@ -4,7 +4,7 @@ import org.json.JSONObject
 
 /**
  * F10 / F6: the status the phone announces (pure, unit-tested). Contract: docs/STATUS-REPORT.md.
- * It carries no coordinates except the single `fix` of a watch answer, and is always sealed
+ * It carries no coordinates except `fix` (a watch answer, or the last position when the data mode is "minimum"), and is always sealed
  * (solo: [WatchSeal] kind 2 in `status.sealed`; group: inside the MLS position payload).
  */
 object StatusReport {
@@ -64,11 +64,17 @@ object StatusReport {
         val lastCheckSrc: String? = null,
         /** Name of this phone for the owner's own viewer (solo status only, never in a group property); absent on older phones. */
         val deviceName: String? = null,
+        /** M3: [DataMode] (solo status only); null = not said, which means full. */
+        val dataMode: String? = null,
     )
 
     /** `slack = max(minSlackMs, percent of declaredMs)`; nextNewsBy = at + declaredMs + slack (STATUS-REPORT.md section 3). */
     fun nextNewsBy(atMs: Long, declaredMs: Long, slackPercent: Int, minSlackMs: Long): Long =
         atMs + declaredMs + maxOf(minSlackMs, declaredMs * slackPercent / 100)
+
+    /** OC7: since when a phone "in a vehicle" has had no position at all, when that is [afterMs] or more; 0 = not so ([afterMs] 0 = never). */
+    fun vehicleLostSince(movement: String, lastPositionMs: Long, nowMs: Long, afterMs: Long): Long =
+        if (afterMs > 0L && movement == "vehicle" && lastPositionMs > 0L && nowMs - lastPositionMs >= afterMs) lastPositionMs else 0L
 
     /** R2: the movement to tell: the state machine's, except "stopped" when the last fix showed a move at [movingMps] (null = it did not). */
     fun movementNow(label: String, movingMps: Float?, vehicleSpeedMps: Float): String = when {
@@ -126,10 +132,11 @@ object StatusReport {
         if (s.gasp != null) o.put("gasp", s.gasp)
         if (!s.detail.isNullOrEmpty()) o.put("detail", s.detail)
         if (!s.deviceName.isNullOrEmpty()) o.put("deviceName", s.deviceName)
+        s.dataMode?.let { o.put("dataMode", it) }
         if (!s.lastFixSrc.isNullOrEmpty()) o.put("lastFixSrc", s.lastFixSrc)
         if (s.lastCheckTs > 0L && CheckSource.valid(s.lastCheckSrc)) { o.put("lastCheckTs", s.lastCheckTs); o.put("lastCheckSrc", s.lastCheckSrc) }
         s.watch?.let { o.put("watch", JSONObject().put("req", it.req).put("state", it.state).put("until", it.until).apply { if (it.answeredAt > 0L) put("answeredAt", it.answeredAt) }) }
-        s.fix?.let { o.put("fix", JSONObject().put("t", it.t).put("lat", it.lat).put("lon", it.lon).put("accM", it.accM)) }
+        s.fix?.let { o.put("fix", JSONObject().put("t", it.t).put("lat", it.lat).put("lon", it.lon).apply { if (!it.accM.isNaN()) put("accM", it.accM) }) }
         if (includeBattery) s.battery?.let { o.put("battery", JSONObject().put("pct", it.pct).put("charging", it.charging)) }
         return io.github.vipemee.hopmap.util.Padding.padJson(o.toString(), pad)
     }
@@ -150,6 +157,7 @@ object StatusReport {
             detail = o.optString("detail", "").ifEmpty { null },
             lastFixSrc = o.optString("lastFixSrc", "").ifEmpty { null },
             deviceName = o.optString("deviceName", "").ifEmpty { null },
+            dataMode = DataMode.read(o.optString("dataMode", "")),
             lastCheckTs = (if (o.has("lastCheckTs")) o.optLong("lastCheckTs", 0L) else o.optLong("last_check_ts", 0L)).coerceAtLeast(0L),
             lastCheckSrc = (if (o.has("lastCheckSrc")) o.optString("lastCheckSrc", "") else o.optString("last_check_src", "")).lowercase().takeIf { CheckSource.valid(it) },
         )
@@ -163,6 +171,7 @@ object StatusReport {
         if (nowMs >= previous.at + previous.declaredMs) return true // the declared promise (without its slack) runs out
         return previous.state != next.state || previous.reason != next.reason || previous.mode != next.mode ||
             previous.gasp != next.gasp || previous.detail != next.detail || previous.watch?.state != next.watch?.state || previous.watch?.req != next.watch?.req ||
-            previous.declaredMs != next.declaredMs || previous.deviceName != next.deviceName || previous.stillSince != next.stillSince || next.fix != null
+            previous.declaredMs != next.declaredMs || previous.deviceName != next.deviceName || previous.stillSince != next.stillSince ||
+            DataMode.read(previous.dataMode) != DataMode.read(next.dataMode) || (next.fix != null && next.fix.t != previous.fix?.t)
     }
 }

@@ -56,6 +56,20 @@ The app password is stored encrypted on the Android side (`EncryptedSharedPrefer
 Android Keystore MasterKey, reused from ShareMyLoc). It can be revoked at any time in the Murena
 account settings.
 
+**The stored values are in four files** (CR-I1, `auth/SplitPrefs.kt`; the lists are in `StoreFiles`), because Android writes a whole
+preference file again for every change. A value that is in no list stays in the first file.
+
+| File | Encrypted | What |
+|---|---|---|
+| `hopmap_secure_prefs` | yes | account, pairing, id of this phone, choices about the groups, all the settings: not written by a check of the recording |
+| `hopmap_mls` | yes | the state of the encryption of the private trace: written once per batch of messages, BEFORE the batch leaves (`mls/MlsBatch.kt`) |
+| `hopmap_state` | yes | what tells a place, a member or a pairing and changes often: last position, windows of the acceptance rule, last status, watch request |
+| `hopmap_runtime` | **no** | times, counters and the name of the movement state ("walking"): when the next check is due, how many failures. No position, place, member, id or key. Only this app can read it; the diagnostic log beside it already holds the same kind of facts |
+
+At the first start after the update the values are copied with a mark in one write, the new file is read back from the disk, and only then the
+old ones are removed: an app that is stopped in between loses nothing. "Sign out" and "Delete all my trace" reach all four; none is in a backup
+(`allowBackup="false"`, `data_extraction_rules.xml`).
+
 **Scope limitation (server-side):** a Nextcloud/Murena app password is *account-wide* — there is
 no per-folder app password, so the grant technically covers the whole workspace. HopMap therefore
 enforces the boundary **client-side**: `WebDavClient` refuses (SecurityException, before any
@@ -75,6 +89,14 @@ endpoint roots used for connectivity probing. All HopMap data lives under `HopMa
 - **Waiting for the GPS (GW1, GW2, 0.1.0-beta51)**: a non-GPS fix that the acceptance rule would refuse does not end the wait
   (`GpsFirst`); the usual limits of the wait apply. Precise non-GPS fixes that follow each other like a drive (`NonGpsRide`) only open the
   continuous GPS and keep the checks close together: they are never a position and never evidence for the movement state.
+- **Moving the stored values (CR-I1)**: the old file is the truth until the new one was verified and then marked `used`, in a second write. A copy that is
+  only marked `copied` is made again at the next start. If the write of `used` fails, a note in the old file (`not_moved_...`) says not to believe that mark.
+  Then the old values are removed. Tested for every failure and stop, three starts in a row, with newer values stored in between (`CrI1MoveFailuresTest`).
+- **When the next check comes (OC7, 0.1.0-beta54)**: `CyclePlanner` is the only place that decides it, without Android: the pace of the movement, sooner after a
+  displacement, a check without a precise position or the end of a trip, the no-GPS pace or a drive without GPS, someone watching, and the quick checks
+  after a motion trigger. `RecordingCycle.planFacts` reads what it needs; the service, the alarm and the scheduler ask it.
+- **A drive without GPS when the alarm records alone (GW4, 0.1.0-beta54)**: no open GPS there, only closer checks with a longer, bounded wait
+  (`NonGpsRide.closer`, `RecordingCycle.closeChecks`). `GpsFacts` writes why a check got no GPS position, without any coordinates.
 - **One recording cycle (OC, 0.1.0-beta51)**: `RecordingCycle` measures, judges the movement (`CycleRules`, `MovementStateMachine`), judges
   the position (`PositionGate`), stores and plans. The service loop and the sync alarm both run it; what differs between them is an
   explicit input (`CycleCaller`: accelerometer source, continuous GPS allowed, number of extra positions). The alarm opens the continuous GPS
@@ -122,6 +144,7 @@ finding a phone is another group member's Android app.
 
 ## 7. Threats and privacy
 
+- **GPS of another app** (`FreeGps`): while you walk or ride, HopMap also receives the positions the GPS gives to another app (navigation, sport). Android does not say which app it is; HopMap cannot know it and stores nothing about it. These positions are kept under the same rules and with the same encryption as HopMap's own, and marked `borrowed`. The diagnostic counters hold numbers only.
 - **Metadata visible to Murena**: existence of the folder, number of files, sizes, dates, client
   IPs. Contents encrypted. Random file names (nothing leaks through the name).
 - **Abuse**: any link holder can write/delete files → MLS encryption protects reading and

@@ -11,6 +11,29 @@
         <item>1 an</item>
         <item>Illimité</item>
     </string-array>
+    <string name="modes_title">Modes</string>
+    <string name="modes_row">Modes (batterie et données) : %1$s, %2$s</string>
+    <string name="mode_name_accurate">Précis</string>
+    <string name="mode_name_eco">Éco</string>
+    <string name="mode_name_custom">Personnalisé</string>
+    <string name="data_name_full">Complet</string>
+    <string name="data_name_minimum">Minimum</string>
+    <string name="data_section">Ce qui est envoyé à votre stockage Murena</string>
+    <string name="data_full">Complet : votre dernière position, l’état du téléphone et votre historique. Une application d’ordinateur associée montre toute votre trace, ainsi que vos journées et la place de parking si leurs options sont activées.</string>
+    <string name="data_minimum">Minimum : seulement votre dernière position et l’état du téléphone. Une application d’ordinateur associée montre où est le téléphone, sans aucun historique.</string>
+    <string name="data_no_account">Ce téléphone n’a pas de compte Murena : rien n’est envoyé à Murena pour le moment. Le choix s’appliquera quand vous vous connecterez.</string>
+    <string name="data_help_groups">Le téléphone enregistre la même chose dans les deux cas, et montre toute votre trace. Le partage avec vos groupes ne change pas avec ce choix : ils reçoivent votre position et les points de rendez-vous comme avant.</string>
+    <string name="data_help_back">Avec Minimum, les nouveaux points de votre historique attendent sur le téléphone. Quand vous revenez à Complet, ils sont envoyés, et votre application d’ordinateur reçoit à nouveau toute la trace. Si beaucoup de points attendent, certains manqueront dans l’historique sur Murena ; le téléphone les garde tous.</string>
+    <string name="data_minimum_title">N’envoyer que le minimum ?</string>
+    <string name="data_minimum_confirm">HopMap ne met plus à jour sur Murena votre historique, la copie pour votre application d’ordinateur, les résumés des journées et la place de parking. Ce qui s’y trouve reste tel quel, même au-delà de la durée d’historique que vous avez choisie.</string>
+    <string name="data_minimum_delete">Supprimer aussi ces copies de Murena. La trace reste sur le téléphone.</string>
+    <string name="data_minimum_ok">Utiliser Minimum</string>
+    <string name="data_changing">Changement de mode</string>
+    <string name="data_minimum_done">Minimum est activé. Votre application d’ordinateur l’apprendra au prochain envoi.</string>
+    <string name="data_minimum_done_deleted">Minimum est activé. Les copies sur Murena sont supprimées.</string>
+    <string name="data_minimum_done_pending">Minimum est activé. Certaines copies n’ont pas encore pu être supprimées : HopMap réessaiera au prochain envoi.</string>
+    <string name="data_full_done">Complet est activé. Les points en attente partent avec les prochains envois.</string>
+    <string name="data_minimum_switches">Les résumés des journées et la place de parking ne sont pas envoyés pour le moment : le mode de données est Minimum (Réglages, Modes).</string>
     <string name="mode_section">Fréquence de prise de votre position</string>
     <string name="mode_accurate">Précis : toutes les 15 secondes en véhicule, toutes les minutes à pied, toutes les 15 minutes à l’arrêt</string>
     <string name="mode_eco">Éco (économise la batterie) : toutes les 2 minutes en véhicule, toutes les 5 minutes à pied, toutes les heures à l’arrêt</string>
@@ -890,5 +913,19 @@
     <string name="meet_channel">Points de rendez-vous de vos groupes</string>
     <string name="meet_notif_title">%1$s propose un point de rendez-vous</string>
     <string name="meet_notif_text">%1$s, jusqu’à %2$s. Touchez pour voir la direction.</string>
+    <string name="set_free_gps">Utiliser les positions GPS d’une autre application qui a déjà allumé le GPS (1 = oui, 0 = non)</string>
+    <string name="set_free_gps_walk_s">GPS d’une autre application, à pied : au plus une position toutes les (secondes)</string>
+    <string name="set_free_gps_walk_m">GPS d’une autre application, à pied : seulement après un déplacement de (mètres)</string>
     <string name="set_meet_hours">Point de rendez-vous : durée (heures)</string>
+    <string name="set_grp_show">%1$s : afficher %2$d valeurs</string>
+    <string name="set_grp_hide">%1$s : masquer %2$d valeurs</string>
+    <string name="set_grp_position">Trouver la position</string>
+    <string name="set_grp_movement">À l’arrêt, à pied ou en véhicule</string>
+    <string name="set_grp_pace">Quand vérifier</string>
+    <string name="set_grp_trace">Trace et carte</string>
+    <string name="set_grp_days">Journées, trajets et stationnement</string>
+    <string name="set_grp_sharing">Envoi et partage</string>
+    <string name="set_grp_other">Autres valeurs</string>
+    <string name="set_vehicle_lost">En véhicule sans aucune position : afficher « inconnu » après (minutes, 0 = jamais)</string>
+    <string name="set_event_group">Liste des événements : les événements courants d’un même type tiennent en une ligne pendant (minutes, 0 = une ligne chacun)</string>
 </resources>

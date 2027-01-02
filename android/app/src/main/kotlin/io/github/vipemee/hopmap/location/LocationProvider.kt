@@ -117,6 +117,15 @@ object LocationProvider {
         return out
     }
 
+    /** M2: this app's own requests: how many are open, and when the last one ended. */
+    private val ownOpen = java.util.concurrent.atomic.AtomicInteger()
+    @Volatile private var ownClosedMs = 0L
+    private fun ownOpened() { ownOpen.incrementAndGet() }
+    private fun ownClosed() { ownClosedMs = System.currentTimeMillis(); ownOpen.decrementAndGet() }
+
+    /** A position measured at [timeMs] answers a request of this app (or could: then it is not another app's gift). */
+    fun isOwn(timeMs: Long): Boolean = ownOpen.get() > 0 || timeMs <= ownClosedMs
+
     /** F5: satellites used at the end of the last fresh-fix wait (the GNSS chip), and when. */
     @Volatile private var lastSatsUsed = -1
     @Volatile private var lastSatsAtMs = 0L
@@ -135,6 +144,7 @@ object LocationProvider {
     fun getFreshLocation(
         context: Context,
         longWait: Boolean = false, // BF2: a retry after a coarse motion cycle waits longer for a real GPS fix
+        longWaitMaxMs: Long = Long.MAX_VALUE, // GW4: the limit of that wait for an alarm
         onProvisional: ((Location) -> Unit)? = null,
     ): Location {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
@@ -142,7 +152,7 @@ object LocationProvider {
         ) {
             throw SecurityException("Location permission missing")
         }
-        val timeoutS = if (longWait) SecureStore.loadMotionRetryWaitS(context) else SecureStore.loadLocationTimeoutS(context)
+        val timeoutS = if (longWait) minOf(SecureStore.loadMotionRetryWaitS(context), (longWaitMaxMs / 1000L).coerceAtLeast(1L)) else SecureStore.loadLocationTimeoutS(context)
         val maxWaitMs = if (longWait) timeoutS * 1000L else SecureStore.loadLocationMaxWaitMs(context)
         // A2-1: a speed is required to qualify only when the device is moving — a stationary
         // phone has no meaningful speed/bearing and used to keep the GPS on for the full window.
@@ -197,7 +207,10 @@ object LocationProvider {
         val gpsGuardMs = SecureStore.loadGpsGuardMs(context)
         val heldSeen = java.util.concurrent.atomic.AtomicBoolean(false)
         val held = { l: Location -> GpsFirst.holds(gpsFirst, LocationManager.GPS_PROVIDER in providers, l.provider == LocationManager.GPS_PROVIDER, stateNow, lastGpsMs, l.time, gpsGuardMs) }
+        val answers = GpsFacts.Answers()
+        val gpsAgeBefore = lastKnownAgeMs(lm, LocationManager.GPS_PROVIDER)
         val listener = LocationListener { loc ->
+            answers.add(loc.provider, System.currentTimeMillis() - t0, FixAge.ageMs(loc))
             // R3: a cached fix: neither an answer nor a provisional position. The wait goes on for a newer one.
             if (FixAge.isOld(FixAge.ageMs(loc), maxAgeMs)) {
                 if (loc.time > (oldFix.get()?.time ?: 0L)) oldFix.set(loc)
@@ -224,6 +237,7 @@ object LocationProvider {
         // Continuous updates for the duration of the window (requestSingleUpdate is deprecated
         // and gave only ONE fix per provider, so a coarse first fix could never be refined).
         val intervalMs = SecureStore.loadFusedIntervalMs(context)
+        ownOpened()
         for (p in providers) {
             try {
                 lm.requestLocationUpdates(p, intervalMs, 0f, listener, callbackLooper)
@@ -244,9 +258,10 @@ object LocationProvider {
             }
         } finally {
             lm.removeUpdates(listener)
+            ownClosed()
             satsUsed = probe?.usedNow() ?: -1
             if (satsUsed >= 0) { lastSatsUsed = satsUsed; lastSatsAtMs = System.currentTimeMillis() } // F5
-            probe?.stop()?.let { gnss -> if (box[0]?.provider != LocationManager.GPS_PROVIDER) LogFile.log(TAG, "no GPS fix in ${System.currentTimeMillis() - t0} ms: $gnss") }
+            probe?.stop()?.let { gnss -> if (box[0]?.provider != LocationManager.GPS_PROVIDER) LogFile.log(TAG, GpsFacts.of(context, System.currentTimeMillis() - t0, longWait, box[0]?.provider, answers, gpsAgeBefore, gnss)) }
             UsageStats.global.gnssWindow(System.currentTimeMillis() - t0)
             UsageStats.global.locationCycle("fresh")
             val best = box[0]
@@ -286,9 +301,12 @@ object LocationProvider {
             try { lm.requestLocationUpdates(p, intervalMs, 0f, listener, callbackLooper); n++ } catch (e: Exception) { LogFile.log(TAG, "lease requestLocationUpdates($p) failed: ${e.message}") }
         }
         if (n == 0) return null
+        ownOpened()
+        val open = java.util.concurrent.atomic.AtomicBoolean(true)
         LogFile.log(TAG, "fix lease opened ($n providers, ${intervalMs} ms)")
         return AutoCloseable {
             lm.removeUpdates(listener)
+            if (open.getAndSet(false)) ownClosed()
             UsageStats.global.gnssWindow(System.currentTimeMillis() - t0)
             LogFile.log(TAG, "fix lease closed after ${(System.currentTimeMillis() - t0) / 1000} s")
         }
@@ -307,6 +325,9 @@ object LocationProvider {
 
     /** Newest last-known fix of any platform provider; PASSIVE includes fixes other apps obtained (free). */
     private fun bestLastKnown(lm: LocationManager): Location? = lastKnownAll(lm).maxByOrNull { it.time }
+
+    private fun lastKnownAgeMs(lm: LocationManager, provider: String): Long? =
+        try { lm.getLastKnownLocation(provider)?.let { FixAge.ageMs(it) } } catch (e: Exception) { null }
 
     /** Last-known fix of every platform provider (PASSIVE = whatever fix any app got last). */
     private fun lastKnownAll(lm: LocationManager): List<Location> {
