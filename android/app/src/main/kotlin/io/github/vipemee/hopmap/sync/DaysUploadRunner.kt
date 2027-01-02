@@ -53,7 +53,8 @@ object DaysUploadRunner {
             val s = settings(context)
             val st = DaysUpload.State.fromJson(SecureStore.loadDaysUploadState(context))
             if (!s.daysEnabled && !s.parkingEnabled && !st.hasRemote) { SecureStore.saveDaysUploadDirty(context, false); return@withLock }
-            val pass = if (DataMode.minimum(context)) null else SecureStore.loadViewerPassphrase(context) // without it nothing is written, only deleted
+            val deletionWaits = ServerWipe.decode(SecureStore.loadServerWipePending(context)).isNotEmpty() // it would take a new file away
+            val pass = if (DataMode.minimum(context) || deletionWaits) null else SecureStore.loadViewerPassphrase(context) // without it nothing is written, only deleted
             val store = SecureStore.daysStore(context)
             if (s.daysEnabled && pass != null && nowMs - SecureStore.loadDaysUploadRefreshedAt(context) >= s.minIntervalMs) {
                 DaysRepository.refresh(context, store, nowMs) // the days are otherwise rebuilt only when a screen opens

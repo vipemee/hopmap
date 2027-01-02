@@ -190,6 +190,40 @@ class DataModeTest {
         assertEquals("", SecureStore.loadServerWipePending(app))
     }
 
+    /** [fails]: what the server cannot do until the owner is back to full. */
+    private fun backToFullWithADeletionThatWaits(fails: (String) -> Boolean) {
+        full()
+        val old = dav.files.keys.filter { "/hist/" in it }.toSet()
+        dav.forceDelete = { if (fails(it)) 503 else null }
+        dav.forcePut = { if (fails(it)) 503 else null }
+        assertFalse(DataMode.toMinimum(app, deleteCopies = true))
+        point(2)
+        slot()
+        DataMode.toFull(app)
+        NetBackoff.reset(app, "test")
+        slot()
+        assertFalse("nothing is sent that the deletion would take", dav.requests.any { it.startsWith("PUT") && it.endsWith("201") && ("/hist/" in it || "/days/" in it) })
+        dav.forceDelete = { null }; dav.forcePut = { null }
+        NetBackoff.reset(app, "test"); SecureStore.saveUploadFailures(app, 0)
+        slot()
+        assertEquals("the deletion is done", "", SecureStore.loadServerWipePending(app))
+        assertTrue("the old history is gone", dav.files.keys.none { it in old })
+        assertFalse(dav.files.containsKey(dav.path("parking.sealed")))
+        fun complete() {
+            assertEquals("the whole copy, at once", 3, base().getJSONArray("filtered").length())
+            assertTrue("${dav.files.keys}", dav.files.keys.any { "/hist/" in it } && dav.files.keys.any { "/days/" in it })
+        }
+        complete()
+        slot()
+        complete()
+    }
+
+    @Test fun `back to full while the whole deletion waits`() = backToFullWithADeletionThatWaits { !it.endsWith("/status.sealed") }
+
+    @Test fun `back to full while only the days wait`() = backToFullWithADeletionThatWaits { it.endsWith("/days") }
+
+    @Test fun `back to full while only the history waits`() = backToFullWithADeletionThatWaits { it.endsWith("/hist") }
+
     @Test fun `a desktop app paired with the minimum gets no trace before full`() {
         point(0); point(1)
         DataMode.toMinimum(app, deleteCopies = false)

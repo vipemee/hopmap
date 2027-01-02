@@ -637,7 +637,9 @@ class SoloSync private constructor(
      * CR-B3: a deletion left pending by "Delete all my trace" goes through before anything else is uploaded.
      * Returns true when nothing is pending any more.
      */
-    fun finishPendingWipe(context: Context): Boolean {
+    fun finishPendingWipe(context: Context): Boolean = PublishSerializer.lock.withLock { io.github.vipemee.hopmap.pairing.Pairing.copyLock.withLock { finishWipe(context) } }
+
+    private fun finishWipe(context: Context): Boolean {
         val steps = ServerWipe.decode(SecureStore.loadServerWipePending(context))
         if (steps.isEmpty()) return true
         LogFile.log(TAG, "retrying the pending server deletion: ${steps.joinToString(",")}")

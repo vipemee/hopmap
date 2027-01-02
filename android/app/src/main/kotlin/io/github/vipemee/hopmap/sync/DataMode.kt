@@ -51,9 +51,17 @@ object DataMode {
         }
     }
 
-    /** The points recorded meanwhile wait in the queue; the copies for the desktop app are written again as a whole. Off the main thread. */
+    /**
+     * The points recorded meanwhile wait in the queue; the copies for the desktop app are written again as a whole. Off the main thread.
+     * A deletion that was asked for and still waits goes first: until then no copy and no history is written, so it never takes a new one away.
+     */
     fun toFull(context: Context) {
-        Pairing.copyLock.withLock {
+        PublishSerializer.lock.withLock { Pairing.copyLock.withLock {
+            // The whole copy replaces the old one: an empty one in between would count as written and hold the whole one back.
+            if (SecureStore.loadViewerPassphrase(context) != null) {
+                val pending = ServerWipe.decode(SecureStore.loadServerWipePending(context))
+                if (ServerWipe.STEP_VIEWER_BASE in pending) SecureStore.saveServerWipePending(context, ServerWipe.encode(pending - ServerWipe.STEP_VIEWER_BASE))
+            }
             val st = DaysUpload.State.fromJson(SecureStore.loadDaysUploadState(context))
             SecureStore.saveDaysUploadState(context, DaysUpload.State(0L, st.months.mapValues { it.value.first to "" }, st.parkingSeq, st.parkingSig?.let { "" }).toJson())
             SecureStore.saveDaysUploadRefreshedAt(context, 0L)
@@ -62,7 +70,7 @@ object DataMode {
             SecureStore.saveViewerLastUploadAt(context, 0L)
             SecureStore.saveHistLegacyChecked(context, false) // the folder may be gone
             SecureStore.saveDataMode(context, FULL)
-        }
+        } }
         SecureStore.logEvent(context, "data_mode", FULL)
     }
 }

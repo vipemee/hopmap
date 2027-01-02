@@ -5,6 +5,8 @@ import io.github.vipemee.hopmap.R
 import android.content.Context
 import android.os.Build
 import io.github.vipemee.hopmap.auth.SecureStore
+import io.github.vipemee.hopmap.sync.DataMode
+import io.github.vipemee.hopmap.sync.ServerWipe
 import io.github.vipemee.hopmap.sync.SoloSync
 import io.github.vipemee.hopmap.sync.StatusPublisher
 import io.github.vipemee.hopmap.sync.ViewerCopyPlan
@@ -395,6 +397,8 @@ object Pairing {
      * Neither carries the raw trace (F9-3).
      */
     fun resealViewerIfDue(context: Context, solo: SoloSync): Unit = copyLock.withLock {
+        // M3: a deletion still waits: a copy written now would be deleted by it. In MINIMUM no copy is written anyway.
+        if (!DataMode.minimum(context) && ServerWipe.decode(SecureStore.loadServerWipePending(context)).isNotEmpty()) return@withLock
         // FX-D: the day summaries and the parking record ride the same slot (their own switches, both OFF by default).
         if (io.github.vipemee.hopmap.sync.DaysUploadRunner.due(context, System.currentTimeMillis())) io.github.vipemee.hopmap.sync.DaysUploadRunner.run(context, solo)
         val passphrase = SecureStore.loadViewerPassphrase(context) ?: return@withLock
