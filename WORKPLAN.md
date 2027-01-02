@@ -1753,5 +1753,5 @@ Branch `tidy-group-folders`, with pond-kit 0.7.0 (on top of 0.6.0). In 0.1.0-bet
 ## RG. Rename a group (owner, 2027-01-02)
 Branch `rename-group`, with pond-kit 0.8.0, the same in FrogTick and LilyPad Notes. For the next beta.
 - [x] RG1. "Rename group" on the "Account and groups" screen, for the creator of the group; the name reaches every member, encrypted.
-- [ ] RG2. Tag pond-kit v0.8.0 before the release.
+- [x] RG2. Tag pond-kit v0.8.0 before the release.
 - [ ] RG3. Owner device test (checklist rg1).

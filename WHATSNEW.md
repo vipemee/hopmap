@@ -2,11 +2,12 @@
 
 Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.html`)
 
-## 0.1.0-beta54 (vs 0.1.0-beta53), in preparation
+## 0.1.0-beta54 (vs 0.1.0-beta53), pre-release
 
 ### New features
 - Settings has a new screen **Modes** with two choices. Battery: Accurate or Eco, as before. Data: **Full**, as before, or **Minimum**. With Minimum the phone sends only its last position and its status to your Murena storage: a paired desktop app shows where the phone is, without any history. Your phone records the same, and sharing with your groups does not change.
 - When another app already uses the GPS (navigation, sport), HopMap uses its positions too: your trace is more precise in a walk or a ride, without HopMap turning the GPS on. HopMap does not know which app it is. It can be switched off in the Debug settings.
+- The person who made a group can rename it: "Account and groups", "Rename group". The new name reaches every member, encrypted, at their next sync.
 
 ### Improvements
 - Desktop app: the files HopMap writes for your paired desktop app have a new seal. The phone has less to compute for each of them, and the server can no longer pass off an older copy, or another file, as the current one without the desktop app noticing.
@@ -22,6 +23,7 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 - Minimum with a paired desktop app needs **HopMap Viewer 0.1.0-beta10** or newer.
 - Desktop app: the new seal starts by itself, once HopMap Viewer 0.1.0-beta10 or newer has asked the phone to follow it. Until then nothing changes. From then on an **older desktop app** can no longer read the files ("unknown format"): update it.
 - At the first start of this version HopMap sorts what it has stored into several files. Your account, groups, pairing and settings stay as they are.
+- Make a backup before this update: after the first start, an older version of HopMap cannot find the values that were moved.
 - Not tried on a phone: checked with automatic tests only.
 
 ## 0.1.0-beta53 (vs 0.1.0-beta52), pre-release

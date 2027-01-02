@@ -18,13 +18,14 @@
 <p>Per-release novelties, by category. Newest first.</p>
 
 
-<h2>0.1.0-beta54 <span class="version">(vs 0.1.0-beta53), in preparation</span></h2>
+<h2>0.1.0-beta54 <span class="version">(vs 0.1.0-beta53), pre-release</span></h2>
 
 <div class="feature">
 <h3>New features</h3>
 <ul>
   <li>Settings has a new screen <strong>Modes</strong> with two choices. Battery: Accurate or Eco, as before. Data: <strong>Full</strong>, as before, or <strong>Minimum</strong>. With Minimum the phone sends only its last position and its status to your Murena storage: a paired desktop app shows where the phone is, without any history. Your phone records the same, and sharing with your groups does not change.</li>
   <li>When another app already uses the GPS (navigation, sport), HopMap uses its positions too: your trace is more precise in a walk or a ride, without HopMap turning the GPS on. HopMap does not know which app it is. It can be switched off in the Debug settings.</li>
+  <li>The person who made a group can rename it: "Account and groups", "Rename group". The new name reaches every member, encrypted, at their next sync.</li>
 </ul>
 </div>
 
@@ -48,6 +49,7 @@
   <li>Minimum with a paired desktop app needs <strong>HopMap Viewer 0.1.0-beta10</strong> or newer.</li>
   <li>Desktop app: the new seal starts by itself, once HopMap Viewer 0.1.0-beta10 or newer has asked the phone to follow it. Until then nothing changes. From then on an <strong>older desktop app</strong> can no longer read the files (&quot;unknown format&quot;): update it.</li>
   <li>At the first start of this version HopMap sorts what it has stored into several files. Your account, groups, pairing and settings stay as they are.</li>
+  <li>Make a backup before this update: after the first start, an older version of HopMap cannot find the values that were moved.</li>
   <li>Not tried on a phone: checked with automatic tests only.</li>
 </ul>
 </div>
