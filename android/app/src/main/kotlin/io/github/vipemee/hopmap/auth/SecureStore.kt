@@ -1040,6 +1040,15 @@ object SecureStore {
     }
     fun peekGapReason(context: Context): String? = try { prefs(context).getString("pending_gap_reason", null) } catch (e: Exception) { null }
 
+    /** GW4: [io.github.vipemee.hopmap.location.NonGpsRide.Kept], encrypted (it holds a position); null = nothing. Written only when it changes. */
+    fun loadNonGpsRide(context: Context): String? = try { prefs(context).getString("nongps_ride", null) } catch (e: Exception) { null }
+    fun saveNonGpsRide(context: Context, json: String?) {
+        try {
+            if (json == loadNonGpsRide(context)) return
+            prefs(context).edit().apply { if (json == null) remove("nongps_ride") else putString("nongps_ride", json) }.apply()
+        } catch (e: Exception) { Log.e(TAG, "non-GPS ride", e) }
+    }
+
     /** MV3: the pending parking detection (see days/ParkingTrigger): since when, runs so far, last run. */
     fun loadParkingPending(context: Context): LongArray = longArrayOf(getLongPref(context, "parking_pending_since", 0L), getLongPref(context, "parking_pending_runs", 0L), getLongPref(context, "parking_pending_last", 0L))
     fun saveParkingPending(context: Context, since: Long, runs: Long, last: Long) {

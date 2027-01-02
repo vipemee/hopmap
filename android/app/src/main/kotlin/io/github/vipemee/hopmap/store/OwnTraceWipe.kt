@@ -16,6 +16,7 @@ object OwnTraceWipe {
     val PREF_KEYS = listOf(
         "own_last_position_json", "trace_thin_state", "acceptance_state", "good_fix_window", "last_status_json", "hist_rebuild_pending",
         "still_state", // R2: the place the phone lies still at
+        "nongps_ride", // GW4: the last non-GPS position of a possible drive
         "vehicle_walks", // VE3: times only, but they describe the trace that goes
     )
 }

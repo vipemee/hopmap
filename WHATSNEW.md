@@ -14,6 +14,8 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 - In a vehicle with no position at all for 30 minutes (long tunnel, underground train, GPS switched off), HopMap no longer says "in a vehicle" for hours: it says there has been no GPS signal since that time. No stop and no parking is invented, and the trip goes on with the first new position.
 - Settings, Debug: the many reference values are now in closed blocks by subject. Every value is still there, with what you had set.
 - Diagnostic export: the list of events keeps the rare, useful ones for much longer, because the routine ones (movement sensor, alarms) share one line per hour with their number.
+- A drive without GPS signal while the recording service is not running (Android stopped it): HopMap now looks again soon and waits longer for the GPS, instead of keeping its slow pace. Android limits what an app may do in this case, so the recording service remains the reliable way.
+- Diagnostic export: for each check without a GPS position, the log says what the phone answered and in which state it was, without any position.
 
 ### Good to know
 - When you choose Minimum, the copies already on Murena stay there unless you tick the box to delete them. While Minimum is on they are not updated and not shortened to the history length you chose. The points recorded meanwhile wait on the phone and are sent when you go back to Full.

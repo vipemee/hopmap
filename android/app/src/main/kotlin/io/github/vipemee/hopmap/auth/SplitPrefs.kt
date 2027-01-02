@@ -172,7 +172,7 @@ internal object StoreFiles {
     const val STATE = "hopmap_state"
     val STATE_KEYS = setOf(
         "own_last_position_json", "trace_thin_state", "acceptance_state", "good_fix_window", "last_status_json", "still_state", "still_since_ms",
-        "vehicle_walks", "watch_state", "watch_group_tags", "last_published_ts", "days_upload_state", "phase_label_store", "phase_cursor",
+        "nongps_ride", "vehicle_walks", "watch_state", "watch_group_tags", "last_published_ts", "days_upload_state", "phase_label_store", "phase_cursor",
         "viewer_base_id", "viewer_delta_seq", "viewer_covered_iso", "viewer_last_upload_at", "viewer_resealed_at",
     )
     /** Followed by the id of a group. */

@@ -144,6 +144,7 @@ object LocationProvider {
     fun getFreshLocation(
         context: Context,
         longWait: Boolean = false, // BF2: a retry after a coarse motion cycle waits longer for a real GPS fix
+        longWaitMaxMs: Long = Long.MAX_VALUE, // GW4: the limit of that wait for an alarm
         onProvisional: ((Location) -> Unit)? = null,
     ): Location {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
@@ -151,7 +152,7 @@ object LocationProvider {
         ) {
             throw SecurityException("Location permission missing")
         }
-        val timeoutS = if (longWait) SecureStore.loadMotionRetryWaitS(context) else SecureStore.loadLocationTimeoutS(context)
+        val timeoutS = if (longWait) minOf(SecureStore.loadMotionRetryWaitS(context), (longWaitMaxMs / 1000L).coerceAtLeast(1L)) else SecureStore.loadLocationTimeoutS(context)
         val maxWaitMs = if (longWait) timeoutS * 1000L else SecureStore.loadLocationMaxWaitMs(context)
         // A2-1: a speed is required to qualify only when the device is moving — a stationary
         // phone has no meaningful speed/bearing and used to keep the GPS on for the full window.
@@ -206,7 +207,10 @@ object LocationProvider {
         val gpsGuardMs = SecureStore.loadGpsGuardMs(context)
         val heldSeen = java.util.concurrent.atomic.AtomicBoolean(false)
         val held = { l: Location -> GpsFirst.holds(gpsFirst, LocationManager.GPS_PROVIDER in providers, l.provider == LocationManager.GPS_PROVIDER, stateNow, lastGpsMs, l.time, gpsGuardMs) }
+        val answers = GpsFacts.Answers()
+        val gpsAgeBefore = lastKnownAgeMs(lm, LocationManager.GPS_PROVIDER)
         val listener = LocationListener { loc ->
+            answers.add(loc.provider, System.currentTimeMillis() - t0, FixAge.ageMs(loc))
             // R3: a cached fix: neither an answer nor a provisional position. The wait goes on for a newer one.
             if (FixAge.isOld(FixAge.ageMs(loc), maxAgeMs)) {
                 if (loc.time > (oldFix.get()?.time ?: 0L)) oldFix.set(loc)
@@ -257,7 +261,7 @@ object LocationProvider {
             ownClosed()
             satsUsed = probe?.usedNow() ?: -1
             if (satsUsed >= 0) { lastSatsUsed = satsUsed; lastSatsAtMs = System.currentTimeMillis() } // F5
-            probe?.stop()?.let { gnss -> if (box[0]?.provider != LocationManager.GPS_PROVIDER) LogFile.log(TAG, "no GPS fix in ${System.currentTimeMillis() - t0} ms: $gnss") }
+            probe?.stop()?.let { gnss -> if (box[0]?.provider != LocationManager.GPS_PROVIDER) LogFile.log(TAG, GpsFacts.of(context, System.currentTimeMillis() - t0, longWait, box[0]?.provider, answers, gpsAgeBefore, gnss)) }
             UsageStats.global.gnssWindow(System.currentTimeMillis() - t0)
             UsageStats.global.locationCycle("fresh")
             val best = box[0]
@@ -321,6 +325,9 @@ object LocationProvider {
 
     /** Newest last-known fix of any platform provider; PASSIVE includes fixes other apps obtained (free). */
     private fun bestLastKnown(lm: LocationManager): Location? = lastKnownAll(lm).maxByOrNull { it.time }
+
+    private fun lastKnownAgeMs(lm: LocationManager, provider: String): Long? =
+        try { lm.getLastKnownLocation(provider)?.let { FixAge.ageMs(it) } } catch (e: Exception) { null }
 
     /** Last-known fix of every platform provider (PASSIVE = whatever fix any app got last). */
     private fun lastKnownAll(lm: LocationManager): List<Location> {

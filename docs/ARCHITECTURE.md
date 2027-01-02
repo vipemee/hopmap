@@ -95,6 +95,8 @@ endpoint roots used for connectivity probing. All HopMap data lives under `HopMa
 - **When the next check comes (OC7, 0.1.0-beta54)**: `CyclePlanner` is the only place that decides it, without Android: the pace of the movement, sooner after a
   displacement, a check without a precise position or the end of a trip, the no-GPS pace or a drive without GPS, someone watching, and the quick checks
   after a motion trigger. `RecordingCycle.planFacts` reads what it needs; the service, the alarm and the scheduler ask it.
+- **A drive without GPS when the alarm records alone (GW4, 0.1.0-beta54)**: no open GPS there, only closer checks with a longer, bounded wait
+  (`NonGpsRide.closer`, `RecordingCycle.closeChecks`). `GpsFacts` writes why a check got no GPS position, without any coordinates.
 - **One recording cycle (OC, 0.1.0-beta51)**: `RecordingCycle` measures, judges the movement (`CycleRules`, `MovementStateMachine`), judges
   the position (`PositionGate`), stores and plans. The service loop and the sync alarm both run it; what differs between them is an
   explicit input (`CycleCaller`: accelerometer source, continuous GPS allowed, number of extra positions). The alarm opens the continuous GPS

@@ -53,13 +53,16 @@ object Sensors {
     @Volatile var stepReads = 0
     @Volatile var fixesAsked = 0
 
+    /** The limit of the long wait asked for during this check; 0 = only normal waits. */
+    @Volatile var longWaitMs = 0L
+
     /** A slow fix (real ms), and how many fixes were waited for at once at most. */
     @Volatile var slowMs = 0L
     val waiting = AtomicInteger()
     val mostWaiting = AtomicInteger()
 
-    fun reset() { slowMs = 0L; waiting.set(0); mostWaiting.set(0); beat = null; next = 0; stepsRead = false; lastStepReadMs = 0L; stepReads = 0; fixesAsked = 0 }
-    fun set(b: Beat) { beat = b; next = 0; stepsRead = false }
+    fun reset() { longWaitMs = 0L; slowMs = 0L; waiting.set(0); mostWaiting.set(0); beat = null; next = 0; stepsRead = false; lastStepReadMs = 0L; stepReads = 0; fixesAsked = 0 }
+    fun set(b: Beat) { longWaitMs = 0L; beat = b; next = 0; stepsRead = false }
 }
 
 fun Shot.location() = Location(provider).also { l ->
@@ -71,8 +74,9 @@ fun Shot.location() = Location(provider).also { l ->
 @Implements(LocationProvider::class)
 class FakeFixes {
     @Implementation
-    fun getFreshLocation(context: Context, longWait: Boolean, onProvisional: Function1<Location, Unit>?): Location {
+    fun getFreshLocation(context: Context, longWait: Boolean, longWaitMaxMs: Long, onProvisional: Function1<Location, Unit>?): Location {
         Sensors.fixesAsked++
+        if (longWait) Sensors.longWaitMs = longWaitMaxMs
         Sensors.mostWaiting.accumulateAndGet(Sensors.waiting.incrementAndGet(), ::maxOf)
         if (Sensors.slowMs > 0L) Thread.sleep(Sensors.slowMs)
         Sensors.waiting.decrementAndGet()

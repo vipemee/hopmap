@@ -33,6 +33,8 @@ class CycleCaller(
     val extraFixes: Boolean = true,
     /** BF2: wait longer for the GPS (a retry after a movement). */
     val longWait: Boolean = false,
+    /** GW4: the long wait never lasts more than this (the alarm keeps the CPU awake for a limited time). */
+    val longWaitMaxMs: Long = Long.MAX_VALUE,
     /** The next check after a cycle without any position: as for a walk (the service), else as the stored movement says (the alarm). */
     val noPositionIsWalk: Boolean = false,
     /** Why this cycle runs, for the reason of a gap (F5-2). */
@@ -78,7 +80,20 @@ object RecordingCycle {
     private var rideWithoutGps = false
 
     /** A new recording service: nothing is left of an earlier series. */
-    fun forget() { ride = NonGpsRide.State(); rideWithoutGps = false }
+    fun forget(context: Context) {
+        ride = NonGpsRide.State()
+        rideWithoutGps = false
+        SecureStore.saveNonGpsRide(context, null)
+    }
+
+    /**
+     * GW4: the alarm records alone and its last check saw signs of a drive without GPS: the next one comes soon, by an exact alarm also while
+     * "stopped", and waits longer for the GPS. Not for ever: signs older than the gap of the series count no more.
+     */
+    fun closeChecks(context: Context, nowMs: Long = System.currentTimeMillis()): Boolean {
+        val k = NonGpsRide.fromJson(SecureStore.loadNonGpsRide(context)) ?: return false
+        return k.close && nowMs - (k.state.last?.timeMs ?: 0L) in 0L..MvSettings.ms(context, MvSettings.NONGPS_RIDE_GAP_S)
+    }
 
     /** A coarse position received while a better one is awaited: raw trace only, flagged. */
     fun storeProvisional(context: Context, loc: Location) {
@@ -120,7 +135,7 @@ object RecordingCycle {
         val prevCycleMs = SecureStore.loadLastCycleTs(context) // MV1: for the steps per second of this cycle
         SecureStore.saveLastCycleTs(context, startMs)
         val loc = try {
-            LocationProvider.getFreshLocation(context, longWait = caller.longWait) { storeProvisional(context, it) }
+            LocationProvider.getFreshLocation(context, longWait = caller.longWait, longWaitMaxMs = caller.longWaitMaxMs) { storeProvisional(context, it) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -139,7 +154,7 @@ object RecordingCycle {
     /** No position at all in this cycle. */
     private fun noPosition(context: Context, caller: CycleCaller, e: Exception): CycleResult {
         LogFile.log(TAG, "no position in this cycle: ${LogFile.brief(e)}")
-        forget() // GW2: no fix, no series
+        forget(context) // GW2: no fix, no series
         val state = if (caller.noPositionIsWalk) MovementState.WALKING else MovementState.fromLabel(SecureStore.loadMovementClass(context))
         val why = CycleNotes.reasonOf(e)
         CycleNotes.skipped(context, why) // F5-2
@@ -162,6 +177,7 @@ object RecordingCycle {
         val streamAllowed = caller.continuousGps && SecureStore.loadVehicleContinuousGps(context)
 
         var noFix = false
+        var closer = false
         var measured: String? = null
         var stored: StoredFix? = null
 
@@ -184,7 +200,7 @@ object RecordingCycle {
         }
 
         fun result(e: Exception?) = CycleResult(
-            machine.state, measured, stored?.current, stored?.accepted == true, noFix, rideWithoutGps, stored?.thinned, e,
+            machine.state, measured, stored?.current, stored?.accepted == true, noFix, rideWithoutGps || closer, stored?.thinned, e,
         )
 
         fun streamed(): SeenFix? = ContinuousGnss.latestGpsSpeed(s.speedMaxAgeMs)?.seen(false)
@@ -398,7 +414,11 @@ object RecordingCycle {
 
     /** GW2: precise non-GPS fixes in a row that look like a drive: a reason to look harder for the GPS, never a position. */
     private fun Run.noteNonGpsRide(fix: NonGpsRide.Fix?, gps: Boolean) {
-        ride = NonGpsRide.advance(ride, fix, s.ride)
+        val alone = !caller.continuousGps // GW4: the alarm, without the recording service
+        val before = if (alone && ride.last == null) NonGpsRide.fromJson(SecureStore.loadNonGpsRide(context))?.state ?: ride else ride
+        ride = NonGpsRide.advance(before, fix, s.ride)
+        closer = alone && NonGpsRide.closer(before, ride, s.ride)
+        if (alone) SecureStore.saveNonGpsRide(context, NonGpsRide.toJson(NonGpsRide.Kept(ride, closer)))
         val now = ride.active(s.ride)
         if (now != rideWithoutGps) LogFile.log(caller.tag, if (now) "no GPS fix, but other precise positions agree on a drive (${ride.legs} legs): closer checks" else "drive without GPS: over (${if (gps) "GPS fix" else "the positions no longer agree"})")
         rideWithoutGps = now

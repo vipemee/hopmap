@@ -15,7 +15,8 @@ import org.robolectric.annotation.Config
 
 /**
  * OC7: the delay before the next check, in seconds, after each check of an invented day. The numbers were taken from the app as it was before
- * the one planner: a number that changes is a change of behaviour.
+ * the one planner: a number that changes is a change of behaviour. GW4 made one: the alarm comes back after 30 s (it was 180 or 300) from the
+ * first position of the drive without GPS on.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(
@@ -42,9 +43,9 @@ class PlannerSceneTest {
     }
 
     @Test fun `the service`() = assertEquals("60 90 90 90 15 15 15 15 15 15 15 15 90 90 90 90 90 60 60 60 60 60 60 60 60 180 180 180 180 180 30 30 30 30 30 30 15 15 15 60 60 180 180 180 15 90 90 90 90 90 90 900 900", delays(CycleRig.By.SERVICE, day()))
-    @Test fun `the alarm`() = assertEquals("60 90 90 90 15 15 15 15 15 15 15 15 90 90 90 90 90 60 60 60 60 60 60 60 60 180 180 180 180 180 30 30 30 30 30 30 15 15 15 15 15 180 180 180 15 90 90 90 90 90 90 900 900", delays(CycleRig.By.ALARM, day()))
+    @Test fun `the alarm`() = assertEquals("60 90 90 90 15 15 15 15 15 15 15 15 90 90 90 90 90 60 60 60 60 60 60 60 60 180 180 180 30 30 30 30 30 30 30 30 15 15 15 15 15 180 180 180 15 90 90 90 90 90 90 900 900", delays(CycleRig.By.ALARM, day()))
     @Test fun `the service, eco`() = assertEquals("300 120 120 120 120 120 120 120 120 120 120 120 120 120 120 120 120 300 300 300 300 300 300 300 300 300 300 300 300 300 30 30 30 30 30 30 120 120 120 60 300 300 300 300 120 120 120 120 120 120 120 3600 3600", delays(CycleRig.By.SERVICE, day()) { SecureStore.saveIntervalTargets(it.app, AdaptiveInterval.ECO) })
-    @Test fun `the alarm, eco`() = assertEquals("300 120 120 120 120 120 120 120 120 120 120 120 120 120 120 120 120 300 300 300 300 300 300 300 300 300 300 300 300 300 30 30 30 30 30 30 120 120 120 60 120 180 180 180 120 120 120 120 120 120 120 3600 3600", delays(CycleRig.By.ALARM, day()) { SecureStore.saveIntervalTargets(it.app, AdaptiveInterval.ECO) })
+    @Test fun `the alarm, eco`() = assertEquals("300 120 120 120 120 120 120 120 120 120 120 120 120 120 120 120 120 300 300 300 300 300 300 300 300 300 300 300 30 30 30 30 30 30 30 30 120 120 120 60 120 180 180 180 120 120 120 120 120 120 120 3600 3600", delays(CycleRig.By.ALARM, day()) { SecureStore.saveIntervalTargets(it.app, AdaptiveInterval.ECO) })
 
     /** A still phone whose sensor noticed a movement: quick checks when it is still in place, retries when no good position comes. */
     private fun woken(good: Boolean): String {

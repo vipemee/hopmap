@@ -161,7 +161,7 @@ class LocationForegroundService : Service() {
         ServiceRestart.noteRunning(this)
         startSensors()
         SecureStore.loadGasp(this) // F2: drops a "shutdown" gasp of an earlier boot
-        RecordingCycle.forget()
+        RecordingCycle.forget(this)
         val upload = CycleUpload(TAG)
         var wokenBy: MotionWakeGate.Source? = null // BF2: the previous wait ended on a wake-up sensor (which one)
         motionWatcher?.setStopped(MovementState.fromLabel(SecureStore.loadMovementClass(this)) == MovementState.STOPPED) // AT2
