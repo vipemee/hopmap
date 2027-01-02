@@ -150,14 +150,18 @@ jobs:
         working-directory: hopmap
         run: cp android/app/build/outputs/apk/release/app-release.apk "android/app/build/outputs/apk/release/hopmap-${{ steps.tag.outputs.name }}.apk"
 
-      - name: Create pre-release (WHATSNEW.md as description + APK asset)
+      - name: Create pre-release (its section of WHATSNEW.md as description + APK asset)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.tag.outputs.name }}
         working-directory: hopmap
         run: |
+          # GitHub refuses a description above 125,000 characters: only the section of this version, not the whole file.
+          awk -v v="${TAG#v}" '/^## /{on=($2==v)} on' WHATSNEW.md > "$RUNNER_TEMP/notes.md"
+          test -s "$RUNNER_TEMP/notes.md" || { echo "no section for ${TAG#v} in WHATSNEW.md"; exit 1; }
+          printf '\nEarlier versions: https://github.com/%s/blob/%s/WHATSNEW.md\n' "$GITHUB_REPOSITORY" "$TAG" >> "$RUNNER_TEMP/notes.md"
           gh release create "$TAG" \
             --title "$TAG" \
             --prerelease \
-            --notes-file WHATSNEW.md \
+            --notes-file "$RUNNER_TEMP/notes.md" \
             "android/app/build/outputs/apk/release/hopmap-$TAG.apk"
