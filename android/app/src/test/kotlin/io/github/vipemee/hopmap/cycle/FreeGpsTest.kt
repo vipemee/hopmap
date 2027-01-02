@@ -108,6 +108,18 @@ class FreeGpsTest {
         assertEquals(0, run(prepare = { MvSettings.put(it.app, MvSettings.FREE_GPS, 0f) }) { _, _ -> }.listening())
     }
 
+    @Test fun `deleting the trace also takes what waits for the next check`() {
+        val walk = walk().beats
+        val r = CycleRig(CycleRig.By.SERVICE).also { rig = it }
+        for (i in 0..6) r.beat(walk[i])
+        val next = walk[7]
+        assertEquals(1, r.listening())
+        r.otherApp(walk[6], next, 10)
+        io.github.vipemee.hopmap.auth.SecureStore.clearOwnTrace(r.app)
+        assertTrue(FreeGps.drainBefore(Long.MAX_VALUE).isEmpty())
+        assertEquals("the next check listens again when it is due", 0, r.listening())
+    }
+
     @Test fun `when there is something to listen for`() {
         fun at(on: Boolean = true, s: MovementState, own: Boolean = false) = FreeGps.intervalFor(on, s, own, 5_000L, 30_000L)
         assertEquals(30_000L, at(s = MovementState.WALKING))

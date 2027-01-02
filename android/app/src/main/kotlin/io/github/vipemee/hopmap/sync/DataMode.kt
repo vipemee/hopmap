@@ -57,11 +57,6 @@ object DataMode {
      */
     fun toFull(context: Context) {
         PublishSerializer.lock.withLock { Pairing.copyLock.withLock {
-            // The whole copy replaces the old one: an empty one in between would count as written and hold the whole one back.
-            if (SecureStore.loadViewerPassphrase(context) != null) {
-                val pending = ServerWipe.decode(SecureStore.loadServerWipePending(context))
-                if (ServerWipe.STEP_VIEWER_BASE in pending) SecureStore.saveServerWipePending(context, ServerWipe.encode(pending - ServerWipe.STEP_VIEWER_BASE))
-            }
             val st = DaysUpload.State.fromJson(SecureStore.loadDaysUploadState(context))
             SecureStore.saveDaysUploadState(context, DaysUpload.State(0L, st.months.mapValues { it.value.first to "" }, st.parkingSeq, st.parkingSig?.let { "" }).toJson())
             SecureStore.saveDaysUploadRefreshedAt(context, 0L)

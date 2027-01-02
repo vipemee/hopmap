@@ -626,7 +626,7 @@ class SoloSync private constructor(
      * trace is cleared by the caller (SecureStore.clearOwnTrace), before this call.
      */
     fun deleteAllServerSide(context: Context, steps: List<String> = ServerWipe.ALL_STEPS): List<String> {
-        val failed = ServerWipe.run(dav, root, creds, steps) { writeViewerBaseAfterWipe(context) }
+        val failed = ServerWipe.run(dav, root, creds, steps) { writeViewerBaseAfterWipe(context, copiesOnly = "pos.bin" !in steps) }
         SecureStore.saveServerWipePending(context, ServerWipe.encode(failed))
         if (failed.isEmpty()) LogFile.log(TAG, "server-side solo trace deleted (${steps.size} step(s))")
         else LogFile.log(TAG, "server-side deletion incomplete, retried at the next slot: ${failed.joinToString(",")}")
@@ -653,7 +653,7 @@ class SoloSync private constructor(
     }
 
     /** 3A: after "Delete all my trace", the viewer copy is an EMPTY base (still paired), or deleted (not paired). */
-    private fun writeViewerBaseAfterWipe(context: Context) = io.github.vipemee.hopmap.pairing.Pairing.copyLock.withLock {
+    private fun writeViewerBaseAfterWipe(context: Context, copiesOnly: Boolean) = io.github.vipemee.hopmap.pairing.Pairing.copyLock.withLock {
         val viewerName = io.github.vipemee.hopmap.pairing.Pairing.VIEWER_SEALED_NAME
         val passphrase = SecureStore.loadViewerPassphrase(context)
         if (passphrase == null) {
@@ -665,7 +665,7 @@ class SoloSync private constructor(
         val seal = SecureStore.viewerSeal(context, passphrase)
         publishEmptyViewerBase(context, seal, baseId)
         SecureStore.saveViewerBaseSealed(context, seal)
-        io.github.vipemee.hopmap.pairing.Pairing.resetViewerCopyState(context, baseIdMs = baseId?.toLong() ?: 0L, baseWrittenAtMs = now)
+        io.github.vipemee.hopmap.pairing.Pairing.resetViewerCopyState(context, baseIdMs = baseId?.toLong() ?: 0L, baseWrittenAtMs = if (copiesOnly && !DataMode.minimum(context)) 0L else now) // M3: back to FULL, the whole copy follows at once
         LogFile.log(TAG, "$viewerName replaced by an empty base (still paired)")
     }
 

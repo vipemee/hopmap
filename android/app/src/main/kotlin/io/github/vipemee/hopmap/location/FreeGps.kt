@@ -69,7 +69,7 @@ object FreeGps {
         UsageStats.global.freeGpsListening(false)
     }
 
-    /** The recording ends. */
+    /** The recording ends, or the trace is deleted. */
     @Synchronized
     fun forget(context: Context) {
         stop(context)

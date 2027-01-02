@@ -224,6 +224,20 @@ class DataModeTest {
 
     @Test fun `back to full while only the history waits`() = backToFullWithADeletionThatWaits { it.endsWith("/hist") }
 
+    @Test fun `full for a moment does not forget the deletion that waits`() {
+        full()
+        dav.forceDelete = { 503 }; dav.forcePut = { 503 }
+        assertFalse(DataMode.toMinimum(app, deleteCopies = true))
+        DataMode.toFull(app)
+        DataMode.toMinimum(app, deleteCopies = false)
+        dav.forceDelete = { null }; dav.forcePut = { null }
+        NetBackoff.reset(app, "test")
+        slot()
+        assertEquals("", SecureStore.loadServerWipePending(app))
+        assertEquals(setOf(dav.path("keystore.sealed.viewer")), copies().keys)
+        assertEquals("the old copy of the trace is gone", 0, base().getJSONArray("filtered").length())
+    }
+
     @Test fun `a desktop app paired with the minimum gets no trace before full`() {
         point(0); point(1)
         DataMode.toMinimum(app, deleteCopies = false)

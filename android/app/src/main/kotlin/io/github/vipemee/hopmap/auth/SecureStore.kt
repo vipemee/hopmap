@@ -453,6 +453,7 @@ object SecureStore {
     fun clearOwnTrace(context: Context) {
         try {
             putBoolPref(context, "days_upload_dirty", true) // FX-D: the remote days and parking files go at the next slot
+            io.github.vipemee.hopmap.location.FreeGps.forget(context) // M2: what waits for the next check is of the deleted trace
             store(context).clearTraces() // also the day summaries, the daily steps, the places and the upload queue (D1-3, CR-B2)
             // CR-B2: every stored value that holds an own position: the held-back thinning point, the
             // acceptance gate and implied-speed windows (last accepted coordinates), the last status.
