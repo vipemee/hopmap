@@ -949,4 +949,15 @@
     <string name="set_free_gps_walk_s">GPS of another app, walking: at most one position every (seconds)</string>
     <string name="set_free_gps_walk_m">GPS of another app, walking: only after moving (metres)</string>
     <string name="set_meet_hours">Meeting point: lasts (hours)</string>
+    <string name="set_grp_show">%1$s: show %2$d values</string>
+    <string name="set_grp_hide">%1$s: hide %2$d values</string>
+    <string name="set_grp_position">Finding the position</string>
+    <string name="set_grp_movement">Stopped, walking or in a vehicle</string>
+    <string name="set_grp_pace">When to check</string>
+    <string name="set_grp_trace">Trace and map</string>
+    <string name="set_grp_days">Days, trips and parking</string>
+    <string name="set_grp_sharing">Sending and sharing</string>
+    <string name="set_grp_other">Other values</string>
+    <string name="set_vehicle_lost">In a vehicle without any position: show \"unknown\" after (minutes, 0 = never)</string>
+    <string name="set_event_group">Event list: routine events of one kind are one line for (minutes, 0 = one line each)</string>
 </resources>

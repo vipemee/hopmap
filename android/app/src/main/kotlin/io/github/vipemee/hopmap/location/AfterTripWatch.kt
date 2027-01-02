@@ -76,7 +76,4 @@ object AfterTripWatch {
         val next = onCheck(old, coarse)
         if (next != old) SecureStore.saveAfterTrip(context, next)
     }
-
-    fun capFor(context: Context, state: MovementState, plannedMs: Long, vehicleTargetMs: Long): Long =
-        cap(plannedMs, state, SecureStore.loadAfterTrip(context), System.currentTimeMillis(), params(context), vehicleTargetMs)
 }

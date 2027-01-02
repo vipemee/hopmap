@@ -657,6 +657,25 @@ class TraceStore private constructor(context: Context, dbName: String = DB_NAME)
         }
     }
 
+    /** OC7: adds the event to a line among the newest [lookBack] that [merge] accepts; false = there is none. */
+    fun mergeEvent(lookBack: Int, merge: (JSONObject) -> JSONObject?): Boolean {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            var found: Pair<Long, JSONObject>? = null
+            db.query("events", arrayOf("id", "data"), null, null, null, null, "id DESC", lookBack.toString()).use { c ->
+                while (found == null && c.moveToNext())
+                    found = decrypt(c.getBlob(1))?.let { runCatching { merge(JSONObject(it)) }.getOrNull() }?.let { c.getLong(0) to it }
+            }
+            val f = found ?: return false
+            db.update("events", ContentValues().apply { put("data", encrypt(f.second.toString())) }, "id = ?", arrayOf(f.first.toString()))
+            db.setTransactionSuccessful()
+            return true
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     fun loadEvents(): JSONArray {
         val out = JSONArray()
         readableDatabase.query("events", arrayOf("data"), null, null, null, null, "id")

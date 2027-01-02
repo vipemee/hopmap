@@ -917,4 +917,15 @@
     <string name="set_free_gps_walk_s">GPS d’une autre application, à pied : au plus une position toutes les (secondes)</string>
     <string name="set_free_gps_walk_m">GPS d’une autre application, à pied : seulement après un déplacement de (mètres)</string>
     <string name="set_meet_hours">Point de rendez-vous : durée (heures)</string>
+    <string name="set_grp_show">%1$s : afficher %2$d valeurs</string>
+    <string name="set_grp_hide">%1$s : masquer %2$d valeurs</string>
+    <string name="set_grp_position">Trouver la position</string>
+    <string name="set_grp_movement">À l’arrêt, à pied ou en véhicule</string>
+    <string name="set_grp_pace">Quand vérifier</string>
+    <string name="set_grp_trace">Trace et carte</string>
+    <string name="set_grp_days">Journées, trajets et stationnement</string>
+    <string name="set_grp_sharing">Envoi et partage</string>
+    <string name="set_grp_other">Autres valeurs</string>
+    <string name="set_vehicle_lost">En véhicule sans aucune position : afficher « inconnu » après (minutes, 0 = jamais)</string>
+    <string name="set_event_group">Liste des événements : les événements courants d’un même type tiennent en une ligne pendant (minutes, 0 = une ligne chacun)</string>
 </resources>

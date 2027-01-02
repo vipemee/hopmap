@@ -244,18 +244,13 @@ object SyncScheduler {
         // as the foreground loop, whether the app is open or not.
         val state = io.github.vipemee.hopmap.location.MovementState.fromLabel(SecureStore.loadMovementClass(context))
         val now = System.currentTimeMillis()
-        val interval = io.github.vipemee.hopmap.location.AdaptiveInterval.next(
-            context,
-            state,
-            SecureStore.loadIntervalTargets(context),
-        )
         // Heartbeat-aware scheduling: the alarm fires at the EARLIER of the next full GPS
         // cycle and the next stopped-motion heartbeat (cheap datetime refresh, no GPS).
         // F5: only an UNSET due time is initialised here. An overdue one is left alone (the receiver and
         // the service compare against it); the alarm for an overdue fix is simply asked a little later.
         var fixDue = SecureStore.loadNextFixDueTs(context)
         if (fixDue <= 0L) {
-            fixDue = now + interval
+            fixDue = now + io.github.vipemee.hopmap.location.CyclePlanner.movementMs(RecordingCycle.planFacts(context, state))
             SecureStore.saveNextFixDueTs(context, fixDue)
         }
         val fixTrigger = if (fixDue > now) fixDue else now + WatchMode.retryMs(context, now)

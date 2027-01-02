@@ -11,11 +11,14 @@ Per-release novelties, by category. Newest first. (Markdown mirror of `WHATSNEW.
 ### Improvements
 - Desktop app: the files HopMap writes for your paired desktop app have a new seal. The phone has less to compute for each of them, and the server can no longer pass off an older copy, or another file, as the current one without the desktop app noticing.
 - Recording writes much less to the storage of the phone: the file with your account and settings is no longer written again at every check, and the encryption state is saved once per upload instead of once per position. Counted in tests with invented journeys; what it changes for the battery has not been measured.
+- In a vehicle with no position at all for 30 minutes (long tunnel, underground train, GPS switched off), HopMap no longer says "in a vehicle" for hours: it says there has been no GPS signal since that time. No stop and no parking is invented, and the trip goes on with the first new position.
+- Settings, Debug: the many reference values are now in closed blocks by subject. Every value is still there, with what you had set.
+- Diagnostic export: the list of events keeps the rare, useful ones for much longer, because the routine ones (movement sensor, alarms) share one line per hour with their number.
 
 ### Good to know
 - When you choose Minimum, the copies already on Murena stay there unless you tick the box to delete them. While Minimum is on they are not updated and not shortened to the history length you chose. The points recorded meanwhile wait on the phone and are sent when you go back to Full.
-- Minimum with a paired desktop app: the desktop app needs its version that knows this mode.
-- Desktop app: the new seal starts by itself, once a desktop app that knows it has asked the phone to follow it. Until then nothing changes. From then on an **older desktop app** can no longer read the files ("unknown format"): update it.
+- Minimum with a paired desktop app needs **HopMap Viewer 0.1.0-beta10** or newer.
+- Desktop app: the new seal starts by itself, once HopMap Viewer 0.1.0-beta10 or newer has asked the phone to follow it. Until then nothing changes. From then on an **older desktop app** can no longer read the files ("unknown format"): update it.
 - At the first start of this version HopMap sorts what it has stored into several files. Your account, groups, pairing and settings stay as they are.
 - Not tried on a phone: checked with automatic tests only.
 

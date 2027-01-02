@@ -41,7 +41,8 @@ object StatusPublisher {
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         clearRecoveredBatteryGasp(context) // CR-B4
         return Facts(perm, locOff, !SecureStore.loadSharingActive(context), pm.isPowerSaveMode, SecureStore.loadOfflineSince(context), SecureStore.loadGasp(context),
-            SecureStore.loadUploadFailingSince(context), SecureStore.loadUploadFailingDetail(context), SecureStore.loadNoGpsSince(context))
+            SecureStore.loadUploadFailingSince(context), SecureStore.loadUploadFailingDetail(context),
+            SecureStore.loadNoGpsSince(context).takeIf { it > 0L } ?: SecureStore.loadVehicleLostSince(context, System.currentTimeMillis()))
     }
 
     /** Builds the status now. [fix]: of a watch answer; in the data mode MINIMUM every solo status carries the last position (M3: the viewer cannot read pos.bin). */

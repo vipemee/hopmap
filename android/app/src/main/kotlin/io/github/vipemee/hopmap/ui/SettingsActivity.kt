@@ -23,6 +23,7 @@ import io.github.vipemee.hopmap.util.DeviceName
 import io.github.vipemee.hopmap.R
 import org.json.JSONArray
 import org.json.JSONObject
+import io.github.vipemee.hopmap.auth.MvSettings.Group
 import io.github.vipemee.hopmap.auth.SecureStore
 import io.github.vipemee.hopmap.group.GroupSync
 import io.github.vipemee.pond.ui.AnimalStyles
@@ -629,7 +630,9 @@ class SettingsActivity : AppCompatActivity() {
             orientation = android.widget.LinearLayout.VERTICAL
             visibility = android.view.View.GONE
         }
-        fun numRow(labelRes: Int, current: Double, save: (Double) -> Unit) = addNumRow(adv, labelRes, current, save)
+        val blocks = LinkedHashMap<Group, android.widget.LinearLayout>()
+        fun block(g: Group) = blocks.getOrPut(g) { android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL; visibility = android.view.View.GONE } }
+        fun numRow(g: Group, labelRes: Int, current: Double, save: (Double) -> Unit) = addNumRow(block(g), labelRes, current, save)
         // A1-12: fixed upload schedule (privacy of movement timing vs. delay).
         container.addView(com.google.android.material.materialswitch.MaterialSwitch(this).apply {
             text = getString(R.string.set_fixed_upload)
@@ -755,63 +758,63 @@ class SettingsActivity : AppCompatActivity() {
             text = getString(R.string.set_advanced_reset)
             setOnClickListener { confirmResetAdvanced() }
         })
-        numRow(R.string.set_days_upload_interval, SecureStore.loadDaysUploadMinIntervalMs(this) / 60_000.0) {
+        numRow(Group.SHARING, R.string.set_days_upload_interval, SecureStore.loadDaysUploadMinIntervalMs(this) / 60_000.0) {
             SecureStore.saveDaysUploadMinIntervalMs(this, (it * 60_000).toLong())
         }
-        adv.addView(com.google.android.material.materialswitch.MaterialSwitch(this).apply {
+        block(Group.POSITION).addView(com.google.android.material.materialswitch.MaterialSwitch(this).apply {
             text = getString(R.string.set_gnss_relax)
             textSize = 14f
             isChecked = SecureStore.loadGnssDutyParams(this@SettingsActivity).relaxEnabled
             setOnCheckedChangeListener { _, on -> SecureStore.saveGnssRelaxEnabled(this@SettingsActivity, on) }
         })
-        numRow(R.string.set_gnss_steady_interval, SecureStore.loadGnssDutyParams(this).steadyMs / 1000.0) {
+        numRow(Group.POSITION, R.string.set_gnss_steady_interval, SecureStore.loadGnssDutyParams(this).steadyMs / 1000.0) {
             SecureStore.saveGnssSteadyIntervalMs(this, (it * 1000).toLong())
         }
-        numRow(R.string.set_gnss_stop, SecureStore.loadGnssDutyParams(this).stationaryStopMs / 1000.0) {
+        numRow(Group.POSITION, R.string.set_gnss_stop, SecureStore.loadGnssDutyParams(this).stationaryStopMs / 1000.0) {
             SecureStore.saveGnssStationaryStopMs(this, (it * 1000).toLong())
         }
-        numRow(R.string.set_gnss_band, SecureStore.loadGnssDutyParams(this).steadyBandMps.toDouble()) {
+        numRow(Group.POSITION, R.string.set_gnss_band, SecureStore.loadGnssDutyParams(this).steadyBandMps.toDouble()) {
             SecureStore.saveGnssSteadyBandMps(this, it.toFloat())
         }
-        numRow(R.string.set_gnss_bearing, SecureStore.loadGnssDutyParams(this).steadyBearingDeg.toDouble()) {
+        numRow(Group.POSITION, R.string.set_gnss_bearing, SecureStore.loadGnssDutyParams(this).steadyBearingDeg.toDouble()) {
             SecureStore.saveGnssSteadyBearingDeg(this, it.toFloat())
         }
-        numRow(R.string.set_group_vehicle_upload_interval, SecureStore.loadGroupVehicleUploadIntervalMs(this) / 1000.0) {
+        numRow(Group.SHARING, R.string.set_group_vehicle_upload_interval, SecureStore.loadGroupVehicleUploadIntervalMs(this) / 1000.0) {
             SecureStore.saveGroupVehicleUploadIntervalMs(this, (it * 1000).toLong())
         }
-        numRow(R.string.set_watch_lease, SecureStore.loadWatchLeaseMaxMs(this) / 60_000.0) {
+        numRow(Group.SHARING, R.string.set_watch_lease, SecureStore.loadWatchLeaseMaxMs(this) / 60_000.0) {
             SecureStore.saveWatchLeaseMaxMs(this, (it * 60_000).toLong())
         }
-        numRow(R.string.set_watch_budget, SecureStore.loadWatchBudgetPerHourMs(this) / 60_000.0) {
+        numRow(Group.SHARING, R.string.set_watch_budget, SecureStore.loadWatchBudgetPerHourMs(this) / 60_000.0) {
             SecureStore.saveWatchBudgetPerHourMs(this, (it * 60_000).toLong())
         }
-        numRow(R.string.set_watch_fix, SecureStore.loadWatchFixIntervalMs(this) / 1000.0) {
+        numRow(Group.SHARING, R.string.set_watch_fix, SecureStore.loadWatchFixIntervalMs(this) / 1000.0) {
             SecureStore.saveWatchFixIntervalMs(this, (it * 1000).toLong())
         }
-        numRow(R.string.set_watch_check, SecureStore.loadWatchCheckMs(this) / 1000.0) {
+        numRow(Group.SHARING, R.string.set_watch_check, SecureStore.loadWatchCheckMs(this) / 1000.0) {
             SecureStore.saveWatchCheckMs(this, (it * 1000).toLong())
         }
-        numRow(R.string.set_status_heartbeat, SecureStore.loadStatusHeartbeatMs(this) / 60_000.0) {
+        numRow(Group.SHARING, R.string.set_status_heartbeat, SecureStore.loadStatusHeartbeatMs(this) / 60_000.0) {
             SecureStore.saveStatusHeartbeatMs(this, (it * 60_000).toLong())
         }
-        numRow(R.string.set_night_after,SecureStore.loadNightAfterMs(this) / 60_000.0) {
+        numRow(Group.SHARING, R.string.set_night_after,SecureStore.loadNightAfterMs(this) / 60_000.0) {
             SecureStore.saveNightAfterMs(this, (it * 60_000).toLong())
         }
-        numRow(R.string.set_night_interval, SecureStore.loadNightIntervalMs(this) / 60_000.0) {
+        numRow(Group.SHARING, R.string.set_night_interval, SecureStore.loadNightIntervalMs(this) / 60_000.0) {
             SecureStore.saveNightIntervalMs(this, (it * 60_000).toLong())
         }
-        numRow(R.string.set_hist_layout, SecureStore.loadHistLayout(this).toDouble()) {
+        numRow(Group.SHARING, R.string.set_hist_layout, SecureStore.loadHistLayout(this).toDouble()) {
             SecureStore.saveHistLayout(this, it.toInt())
         }
-        numRow(R.string.set_upload_queue_max, SecureStore.loadUploadQueueMax(this).toDouble()) {
+        numRow(Group.SHARING, R.string.set_upload_queue_max, SecureStore.loadUploadQueueMax(this).toDouble()) {
             SecureStore.saveUploadQueueMax(this, it.toInt())
         }
-        adv.addView(android.widget.TextView(this).apply {
+        block(Group.SHARING).addView(android.widget.TextView(this).apply {
             text = getString(R.string.set_upload_backoff)
             textSize = 14f
             setPadding(0, 12, 0, 2)
         })
-        adv.addView(android.widget.EditText(this).apply {
+        block(Group.SHARING).addView(android.widget.EditText(this).apply {
             setText(SecureStore.loadUploadBackoffCsv(this@SettingsActivity))
             setSingleLine(true)
             hint = "5,10,20,60"
@@ -820,12 +823,12 @@ class SettingsActivity : AppCompatActivity() {
                 if (!hasFocus) SecureStore.saveUploadBackoffCsv(this@SettingsActivity, (v as android.widget.EditText).text?.toString() ?: "")
             }
         })
-        adv.addView(android.widget.TextView(this).apply {
+        block(Group.SHARING).addView(android.widget.TextView(this).apply {
             text = getString(R.string.set_net_backoff)
             textSize = 14f
             setPadding(0, 12, 0, 2)
         })
-        adv.addView(android.widget.EditText(this).apply {
+        block(Group.SHARING).addView(android.widget.EditText(this).apply {
             setText(SecureStore.loadNetBackoffCsv(this@SettingsActivity))
             setSingleLine(true)
             hint = "1,2,5,15"
@@ -833,21 +836,21 @@ class SettingsActivity : AppCompatActivity() {
                 if (!hasFocus) SecureStore.saveNetBackoffCsv(this@SettingsActivity, (v as android.widget.EditText).text?.toString() ?: "")
             }
         })
-        numRow(R.string.set_motion_cooldown, SecureStore.loadMotionCooldownMs(this) / 1000.0) {
+        numRow(Group.PACE, R.string.set_motion_cooldown, SecureStore.loadMotionCooldownMs(this) / 1000.0) {
             SecureStore.saveMotionCooldownMs(this, (it * 1000).toLong())
         }
-        numRow(R.string.set_pad_position,SecureStore.loadPadBucketPosition(this).toDouble()) {
+        numRow(Group.SHARING, R.string.set_pad_position,SecureStore.loadPadBucketPosition(this).toDouble()) {
             SecureStore.savePadBucketPosition(this, it.toInt())
         }
-        numRow(R.string.set_pad_trace, SecureStore.loadPadBucketTrace(this).toDouble()) {
+        numRow(Group.SHARING, R.string.set_pad_trace, SecureStore.loadPadBucketTrace(this).toDouble()) {
             SecureStore.savePadBucketTrace(this, it.toInt())
         }
-        adv.addView(android.widget.TextView(this).apply {
+        block(Group.SHARING).addView(android.widget.TextView(this).apply {
             text = getString(R.string.set_login_hosts)
             textSize = 14f
             setPadding(0, 12, 0, 2)
         })
-        adv.addView(android.widget.EditText(this).apply {
+        block(Group.SHARING).addView(android.widget.EditText(this).apply {
             setText(SecureStore.loadLoginExtraHosts(this@SettingsActivity).joinToString(", "))
             setSingleLine(true)
             hint = "sso.example.org, .example.net"
@@ -856,201 +859,217 @@ class SettingsActivity : AppCompatActivity() {
                 if (!hasFocus) SecureStore.saveLoginExtraHosts(this@SettingsActivity, (v as android.widget.EditText).text?.toString() ?: "")
             }
         })
-        numRow(R.string.set_vehicle_gps_interval, SecureStore.loadVehicleGpsIntervalMs(this) / 1000.0) {
+        numRow(Group.POSITION, R.string.set_vehicle_gps_interval, SecureStore.loadVehicleGpsIntervalMs(this) / 1000.0) {
             SecureStore.saveVehicleGpsIntervalMs(this, (it * 1000).toLong())
         }
-        numRow(R.string.set_vehicle_gps_distance, SecureStore.loadVehicleGpsMinDistanceM(this).toDouble()) {
+        numRow(Group.POSITION, R.string.set_vehicle_gps_distance, SecureStore.loadVehicleGpsMinDistanceM(this).toDouble()) {
             SecureStore.saveVehicleGpsMinDistanceM(this, it.toFloat())
         }
-        numRow(R.string.set_passive_max_age,SecureStore.loadPassiveMaxAgeMs(this) / 1000.0) {
+        numRow(Group.POSITION, R.string.set_passive_max_age,SecureStore.loadPassiveMaxAgeMs(this) / 1000.0) {
             SecureStore.savePassiveMaxAgeMs(this, (it * 1000).toLong())
         }
-        numRow(R.string.set_passive_max_accuracy, SecureStore.loadPassiveMaxAccuracyM(this).toDouble()) {
+        numRow(Group.POSITION, R.string.set_passive_max_accuracy, SecureStore.loadPassiveMaxAccuracyM(this).toDouble()) {
             SecureStore.savePassiveMaxAccuracyM(this, it.toFloat())
         }
-        numRow(R.string.set_location_timeout, SecureStore.loadLocationTimeoutS(this).toDouble()) {
+        numRow(Group.POSITION, R.string.set_location_timeout, SecureStore.loadLocationTimeoutS(this).toDouble()) {
             SecureStore.saveLocationTimeoutS(this, it.toLong())
         }
-        numRow(R.string.set_max_wait, SecureStore.loadLocationMaxWaitMs(this) / 1000.0) {
+        numRow(Group.POSITION, R.string.set_max_wait, SecureStore.loadLocationMaxWaitMs(this) / 1000.0) {
             SecureStore.saveLocationMaxWaitMs(this, (it * 1000).toLong())
         }
-        numRow(R.string.set_good_accuracy, SecureStore.loadGoodAccuracyM(this).toDouble()) {
+        numRow(Group.POSITION, R.string.set_good_accuracy, SecureStore.loadGoodAccuracyM(this).toDouble()) {
             SecureStore.saveGoodAccuracyM(this, it.toFloat())
         }
-        numRow(R.string.set_fused_interval, SecureStore.loadFusedIntervalMs(this) / 1000.0) {
+        numRow(Group.POSITION, R.string.set_fused_interval, SecureStore.loadFusedIntervalMs(this) / 1000.0) {
             SecureStore.saveFusedIntervalMs(this, (it * 1000).toLong())
         }
-        numRow(R.string.set_max_accuracy, SecureStore.loadMaxAccuracyM(this).toDouble()) {
+        numRow(Group.POSITION, R.string.set_max_accuracy, SecureStore.loadMaxAccuracyM(this).toDouble()) {
             SecureStore.saveMaxAccuracyM(this, it.toFloat())
         }
-        numRow(R.string.set_max_speed, SecureStore.loadMaxSpeedMps(this).toDouble()) {
+        numRow(Group.POSITION, R.string.set_max_speed, SecureStore.loadMaxSpeedMps(this).toDouble()) {
             SecureStore.saveMaxSpeedMps(this, it.toFloat())
         }
-        numRow(R.string.set_non_gps_max_speed, SecureStore.loadNonGpsMaxSpeedMps(this).toDouble()) {
+        numRow(Group.POSITION, R.string.set_non_gps_max_speed, SecureStore.loadNonGpsMaxSpeedMps(this).toDouble()) {
             SecureStore.saveNonGpsMaxSpeedMps(this, it.toFloat())
         }
-        numRow(R.string.set_gps_guard, SecureStore.loadGpsGuardMs(this) / 60_000.0) {
+        numRow(Group.POSITION, R.string.set_gps_guard, SecureStore.loadGpsGuardMs(this) / 60_000.0) {
             SecureStore.saveGpsGuardMs(this, (it * 60_000).toLong())
         }
-        numRow(R.string.set_stale_repeat, SecureStore.loadStaleRepeatMs(this) / 60_000.0) {
+        numRow(Group.POSITION, R.string.set_stale_repeat, SecureStore.loadStaleRepeatMs(this) / 60_000.0) {
             SecureStore.saveStaleRepeatMs(this, (it * 60_000).toLong())
         }
-        numRow(R.string.set_duplicate_window, SecureStore.loadDuplicateWindowMs(this) / 1000.0) {
+        numRow(Group.POSITION, R.string.set_duplicate_window, SecureStore.loadDuplicateWindowMs(this) / 1000.0) {
             SecureStore.saveDuplicateWindowMs(this, (it * 1000).toLong())
         }
-        numRow(R.string.set_duplicate_dist, SecureStore.loadDuplicateDistM(this).toDouble()) {
+        numRow(Group.POSITION, R.string.set_duplicate_dist, SecureStore.loadDuplicateDistM(this).toDouble()) {
             SecureStore.saveDuplicateDistM(this, it.toFloat())
         }
-        numRow(R.string.set_out_of_order, SecureStore.loadOutOfOrderToleranceMs(this) / 1000.0) {
+        numRow(Group.POSITION, R.string.set_out_of_order, SecureStore.loadOutOfOrderToleranceMs(this) / 1000.0) {
             SecureStore.saveOutOfOrderToleranceMs(this, (it * 1000).toLong())
         }
-        numRow(R.string.set_vehicle_hold, SecureStore.loadVehicleHoldMs(this) / 60_000.0) {
+        numRow(Group.MOVEMENT, R.string.set_vehicle_hold, SecureStore.loadVehicleHoldMs(this) / 60_000.0) {
             SecureStore.saveVehicleHoldMs(this, (it * 60_000).toLong())
         }
         val gate = SecureStore.loadVehicleGate(this)
-        numRow(R.string.set_vehicle_evidence_acc, gate.maxAccM.toDouble()) { SecureStore.saveVehicleEvidenceMaxAccM(this, it.toFloat()) }
-        numRow(R.string.set_vehicle_gps_only, if (gate.gpsOnly) 1.0 else 0.0) { SecureStore.saveVehicleEvidenceGpsOnly(this, if (it != 0.0) 1L else 0L) }
-        numRow(R.string.set_vehicle_confirm_fixes, gate.confirmFixes.toDouble()) { SecureStore.saveVehicleConfirmFixes(this, it.toLong()) }
-        numRow(R.string.set_vehicle_confirm_window, gate.confirmWindowMs / 1000.0) { SecureStore.saveVehicleConfirmWindowMs(this, (it * 1000).toLong()) }
-        numRow(R.string.set_vehicle_hold_override, gate.holdOverrideMs / 1000.0) { SecureStore.saveVehicleHoldOverrideMs(this, (it * 1000).toLong()) }
-        numRow(R.string.set_vehicle_implied_span, gate.impliedMinSpanMs / 1000.0) { SecureStore.saveVehicleImpliedMinSpanMs(this, (it * 1000).toLong()) }
-        for (s in io.github.vipemee.hopmap.auth.MvSettings.ALL) numRow(s.label, io.github.vipemee.hopmap.auth.MvSettings.get(this, s).toDouble()) { io.github.vipemee.hopmap.auth.MvSettings.put(this, s, it.toFloat()) }
-        numRow(R.string.set_thin_dist, SecureStore.loadTraceThinMinDistM(this).toDouble()) {
+        numRow(Group.MOVEMENT, R.string.set_vehicle_evidence_acc, gate.maxAccM.toDouble()) { SecureStore.saveVehicleEvidenceMaxAccM(this, it.toFloat()) }
+        numRow(Group.MOVEMENT, R.string.set_vehicle_gps_only, if (gate.gpsOnly) 1.0 else 0.0) { SecureStore.saveVehicleEvidenceGpsOnly(this, if (it != 0.0) 1L else 0L) }
+        numRow(Group.MOVEMENT, R.string.set_vehicle_confirm_fixes, gate.confirmFixes.toDouble()) { SecureStore.saveVehicleConfirmFixes(this, it.toLong()) }
+        numRow(Group.MOVEMENT, R.string.set_vehicle_confirm_window, gate.confirmWindowMs / 1000.0) { SecureStore.saveVehicleConfirmWindowMs(this, (it * 1000).toLong()) }
+        numRow(Group.MOVEMENT, R.string.set_vehicle_hold_override, gate.holdOverrideMs / 1000.0) { SecureStore.saveVehicleHoldOverrideMs(this, (it * 1000).toLong()) }
+        numRow(Group.MOVEMENT, R.string.set_vehicle_implied_span, gate.impliedMinSpanMs / 1000.0) { SecureStore.saveVehicleImpliedMinSpanMs(this, (it * 1000).toLong()) }
+        for (s in io.github.vipemee.hopmap.auth.MvSettings.ALL) numRow(io.github.vipemee.hopmap.auth.MvSettings.group(s), s.label, io.github.vipemee.hopmap.auth.MvSettings.get(this, s).toDouble()) { io.github.vipemee.hopmap.auth.MvSettings.put(this, s, it.toFloat()) }
+        numRow(Group.TRACE, R.string.set_thin_dist, SecureStore.loadTraceThinMinDistM(this).toDouble()) {
             SecureStore.saveTraceThinMinDistM(this, it.toFloat())
         }
-        numRow(R.string.set_thin_turn, SecureStore.loadTraceThinTurnDeg(this).toDouble()) {
+        numRow(Group.TRACE, R.string.set_thin_turn, SecureStore.loadTraceThinTurnDeg(this).toDouble()) {
             SecureStore.saveTraceThinTurnDeg(this, it.toFloat())
         }
-        numRow(R.string.set_thin_segment, SecureStore.loadTraceThinMinSegmentM(this).toDouble()) {
+        numRow(Group.TRACE, R.string.set_thin_segment, SecureStore.loadTraceThinMinSegmentM(this).toDouble()) {
             SecureStore.saveTraceThinMinSegmentM(this, it.toFloat())
         }
-        numRow(R.string.set_thin_hold, SecureStore.loadTraceThinMaxHoldMs(this) / 1000.0) {
+        numRow(Group.TRACE, R.string.set_thin_hold, SecureStore.loadTraceThinMaxHoldMs(this) / 1000.0) {
             SecureStore.saveTraceThinMaxHoldMs(this, (it * 1000).toLong())
         }
-        numRow(R.string.set_trace_simplify, SecureStore.loadTraceSimplifyM(this).toDouble()) {
+        numRow(Group.TRACE, R.string.set_trace_simplify, SecureStore.loadTraceSimplifyM(this).toDouble()) {
             SecureStore.saveTraceSimplifyM(this, it.toFloat())
         }
-        numRow(R.string.set_trace_max_points, SecureStore.loadTraceMaxPoints(this).toDouble()) {
+        numRow(Group.TRACE, R.string.set_trace_max_points, SecureStore.loadTraceMaxPoints(this).toDouble()) {
             SecureStore.saveTraceMaxPoints(this, it.toInt())
         }
-        numRow(R.string.set_trace_detail_zoom, SecureStore.loadTraceDetailZoom(this).toDouble()) {
+        numRow(Group.TRACE, R.string.set_trace_detail_zoom, SecureStore.loadTraceDetailZoom(this).toDouble()) {
             SecureStore.saveTraceDetailZoom(this, it.toFloat())
         }
-        numRow(R.string.set_trace_detail_max, SecureStore.loadTraceDetailMaxPoints(this).toDouble()) {
+        numRow(Group.TRACE, R.string.set_trace_detail_max, SecureStore.loadTraceDetailMaxPoints(this).toDouble()) {
             SecureStore.saveTraceDetailMaxPoints(this, it.toInt())
         }
-        numRow(R.string.set_raw_retention, SecureStore.loadRawRetentionDays(this).toDouble()) {
+        numRow(Group.TRACE, R.string.set_raw_retention, SecureStore.loadRawRetentionDays(this).toDouble()) {
             SecureStore.saveRawRetentionDays(this, it.toInt())
         }
-        numRow(R.string.set_raw_max_acc, SecureStore.loadRawMaxAccuracyM(this).toDouble()) {
+        numRow(Group.TRACE, R.string.set_raw_max_acc, SecureStore.loadRawMaxAccuracyM(this).toDouble()) {
             SecureStore.saveRawMaxAccuracyM(this, it.toFloat())
         }
-        numRow(R.string.set_export_simplify, SecureStore.loadExportSimplifyM(this).toDouble()) {
+        numRow(Group.TRACE, R.string.set_export_simplify, SecureStore.loadExportSimplifyM(this).toDouble()) {
             SecureStore.saveExportSimplifyM(this, it.toFloat())
         }
-        numRow(R.string.set_export_keep_gap, SecureStore.loadExportKeepGapMs(this) / 60_000.0) {
+        numRow(Group.TRACE, R.string.set_export_keep_gap, SecureStore.loadExportKeepGapMs(this) / 60_000.0) {
             SecureStore.saveExportKeepGapMs(this, (it * 60_000).toLong())
         }
-        numRow(R.string.set_implied_acc, SecureStore.loadImpliedGoodAccM(this).toDouble()) {
+        numRow(Group.MOVEMENT, R.string.set_implied_acc, SecureStore.loadImpliedGoodAccM(this).toDouble()) {
             SecureStore.saveImpliedGoodAccM(this, it.toFloat())
         }
-        numRow(R.string.set_implied_window, SecureStore.loadImpliedWindow(this).toDouble()) {
+        numRow(Group.MOVEMENT, R.string.set_implied_window, SecureStore.loadImpliedWindow(this).toDouble()) {
             SecureStore.saveImpliedWindow(this, it.toInt())
         }
-        numRow(R.string.set_implied_gap, SecureStore.loadImpliedGapMs(this) / 1000.0) {
+        numRow(Group.MOVEMENT, R.string.set_implied_gap, SecureStore.loadImpliedGapMs(this) / 1000.0) {
             SecureStore.saveImpliedGapMs(this, (it * 1000).toLong())
         }
-        numRow(R.string.set_implied_gap_max, SecureStore.loadImpliedGapMaxMs(this) / 60_000.0) {
+        numRow(Group.MOVEMENT, R.string.set_implied_gap_max, SecureStore.loadImpliedGapMaxMs(this) / 60_000.0) {
             SecureStore.saveImpliedGapMaxMs(this, (it * 60_000).toLong())
         }
-        numRow(R.string.set_implied_pairs, SecureStore.loadImpliedMinPairs(this).toDouble()) {
+        numRow(Group.MOVEMENT, R.string.set_implied_pairs, SecureStore.loadImpliedMinPairs(this).toDouble()) {
             SecureStore.saveImpliedMinPairs(this, it.toInt())
         }
-        numRow(R.string.set_vehicle_speed,SecureStore.loadVehicleSpeedMps(this).toDouble()) {
+        numRow(Group.MOVEMENT, R.string.set_vehicle_speed,SecureStore.loadVehicleSpeedMps(this).toDouble()) {
             SecureStore.saveVehicleSpeedMps(this, it.toFloat())
         }
         val dayParams = SecureStore.loadDayParams(this)
-        numRow(R.string.set_day_stay_min, dayParams.stayMinS / 60.0) { SecureStore.saveDayStayMinS(this, (it * 60).toLong()) }
-        numRow(R.string.set_day_stay_radius, dayParams.stayRadiusM) { SecureStore.saveDayStayRadiusM(this, it.toFloat()) }
-        numRow(R.string.set_day_trip_min_dist, dayParams.tripMinDistM) { SecureStore.saveDayTripMinDistM(this, it.toFloat()) }
-        numRow(R.string.set_day_hard_gap, dayParams.hardGapS / 60.0) { SecureStore.saveDayHardGapS(this, (it * 60).toLong()) }
-        numRow(R.string.set_day_moving_min, dayParams.movingMinKmh) { SecureStore.saveDayMovingMinKmh(this, it.toFloat()) }
-        numRow(R.string.set_day_unlabeled_moving, dayParams.unlabeledMovingKmh) { SecureStore.saveDayUnlabeledMovingKmh(this, it.toFloat()) }
-        numRow(R.string.set_day_slow_trip, dayParams.slowTripKmh) { SecureStore.saveDaySlowTripKmh(this, it.toFloat()) }
-        numRow(R.string.set_day_split_gap, dayParams.splitGapS / 60.0) { SecureStore.saveDaySplitGapS(this, (it * 60).toLong()) }
-        numRow(R.string.set_day_mode_min, dayParams.modeMinS.toDouble()) { SecureStore.saveDayModeMinS(this, it.toLong()) }
-        numRow(R.string.set_day_finalize, dayParams.finalizeAfterH.toDouble()) { SecureStore.saveDayFinalizeAfterH(this, it.toLong()) }
+        numRow(Group.DAYS, R.string.set_day_stay_min, dayParams.stayMinS / 60.0) { SecureStore.saveDayStayMinS(this, (it * 60).toLong()) }
+        numRow(Group.DAYS, R.string.set_day_stay_radius, dayParams.stayRadiusM) { SecureStore.saveDayStayRadiusM(this, it.toFloat()) }
+        numRow(Group.DAYS, R.string.set_day_trip_min_dist, dayParams.tripMinDistM) { SecureStore.saveDayTripMinDistM(this, it.toFloat()) }
+        numRow(Group.DAYS, R.string.set_day_hard_gap, dayParams.hardGapS / 60.0) { SecureStore.saveDayHardGapS(this, (it * 60).toLong()) }
+        numRow(Group.DAYS, R.string.set_day_moving_min, dayParams.movingMinKmh) { SecureStore.saveDayMovingMinKmh(this, it.toFloat()) }
+        numRow(Group.DAYS, R.string.set_day_unlabeled_moving, dayParams.unlabeledMovingKmh) { SecureStore.saveDayUnlabeledMovingKmh(this, it.toFloat()) }
+        numRow(Group.DAYS, R.string.set_day_slow_trip, dayParams.slowTripKmh) { SecureStore.saveDaySlowTripKmh(this, it.toFloat()) }
+        numRow(Group.DAYS, R.string.set_day_split_gap, dayParams.splitGapS / 60.0) { SecureStore.saveDaySplitGapS(this, (it * 60).toLong()) }
+        numRow(Group.DAYS, R.string.set_day_mode_min, dayParams.modeMinS.toDouble()) { SecureStore.saveDayModeMinS(this, it.toLong()) }
+        numRow(Group.DAYS, R.string.set_day_finalize, dayParams.finalizeAfterH.toDouble()) { SecureStore.saveDayFinalizeAfterH(this, it.toLong()) }
         val parkParams = SecureStore.loadParkingParams(this)
-        numRow(R.string.set_parking_walk_within, parkParams.walkWithinS / 60.0) { SecureStore.saveParkingWalkWithinS(this, (it * 60).toLong()) }
-        numRow(R.string.set_parking_min_drive, parkParams.minDriveS.toDouble()) { SecureStore.saveParkingMinDriveS(this, it.toLong()) }
-        numRow(R.string.set_parking_min_dist, parkParams.minDriveM) { SecureStore.saveParkingMinDriveM(this, it.toFloat()) }
-        numRow(R.string.set_parking_rest, parkParams.restKmh) { SecureStore.saveParkingRestKmh(this, it.toFloat()) }
-        numRow(R.string.set_parking_median, parkParams.minMedianKmh) { SecureStore.saveParkingMinMedianKmh(this, it.toFloat()) }
-        numRow(R.string.set_parking_keep, parkParams.keep.toDouble()) { SecureStore.saveParkingKeep(this, it.toLong()) }
+        numRow(Group.DAYS, R.string.set_parking_walk_within, parkParams.walkWithinS / 60.0) { SecureStore.saveParkingWalkWithinS(this, (it * 60).toLong()) }
+        numRow(Group.DAYS, R.string.set_parking_min_drive, parkParams.minDriveS.toDouble()) { SecureStore.saveParkingMinDriveS(this, it.toLong()) }
+        numRow(Group.DAYS, R.string.set_parking_min_dist, parkParams.minDriveM) { SecureStore.saveParkingMinDriveM(this, it.toFloat()) }
+        numRow(Group.DAYS, R.string.set_parking_rest, parkParams.restKmh) { SecureStore.saveParkingRestKmh(this, it.toFloat()) }
+        numRow(Group.DAYS, R.string.set_parking_median, parkParams.minMedianKmh) { SecureStore.saveParkingMinMedianKmh(this, it.toFloat()) }
+        numRow(Group.DAYS, R.string.set_parking_keep, parkParams.keep.toDouble()) { SecureStore.saveParkingKeep(this, it.toLong()) }
         val retParams = SecureStore.loadReturnParams(this)
-        numRow(R.string.set_return_advance, retParams.advanceM) { SecureStore.saveReturnFloat(this, "return_advance_m", it.toFloat()) }
-        numRow(R.string.set_return_simplify, retParams.simplifyM) { SecureStore.saveReturnFloat(this, "return_simplify_m", it.toFloat()) }
-        numRow(R.string.set_return_interval, retParams.fixIntervalMs / 1000.0) { SecureStore.saveReturnLong(this, "return_fix_interval_ms", (it * 1000).toLong()) }
-        numRow(R.string.set_return_off_path, retParams.offPathM) { SecureStore.saveReturnFloat(this, "return_off_path_m", it.toFloat()) }
-        numRow(R.string.set_return_waypoints, retParams.maxWaypoints.toDouble()) { SecureStore.saveReturnLong(this, "return_max_waypoints", it.toLong()) }
-        numRow(R.string.set_return_lookahead, retParams.lookahead.toDouble()) { SecureStore.saveReturnLong(this, "return_lookahead", it.toLong()) }
+        numRow(Group.DAYS, R.string.set_return_advance, retParams.advanceM) { SecureStore.saveReturnFloat(this, "return_advance_m", it.toFloat()) }
+        numRow(Group.DAYS, R.string.set_return_simplify, retParams.simplifyM) { SecureStore.saveReturnFloat(this, "return_simplify_m", it.toFloat()) }
+        numRow(Group.DAYS, R.string.set_return_interval, retParams.fixIntervalMs / 1000.0) { SecureStore.saveReturnLong(this, "return_fix_interval_ms", (it * 1000).toLong()) }
+        numRow(Group.DAYS, R.string.set_return_off_path, retParams.offPathM) { SecureStore.saveReturnFloat(this, "return_off_path_m", it.toFloat()) }
+        numRow(Group.DAYS, R.string.set_return_waypoints, retParams.maxWaypoints.toDouble()) { SecureStore.saveReturnLong(this, "return_max_waypoints", it.toLong()) }
+        numRow(Group.DAYS, R.string.set_return_lookahead, retParams.lookahead.toDouble()) { SecureStore.saveReturnLong(this, "return_lookahead", it.toLong()) }
         val guessParams = SecureStore.loadGuessParams(this)
         fun gf(key: String) = { v: Double -> SecureStore.saveGuessFloat(this, key, v.toFloat()) }
-        numRow(R.string.set_guess_walk_max, guessParams.walkMaxKmh, gf("guess_walk_max_kmh"))
-        numRow(R.string.set_guess_run_max, guessParams.runMaxKmh, gf("guess_run_max_kmh"))
-        numRow(R.string.set_guess_foot_max, guessParams.footMaxKmh, gf("guess_foot_max_kmh"))
-        numRow(R.string.set_guess_bike_max, guessParams.bikeMaxKmh, gf("guess_bike_max_kmh"))
-        numRow(R.string.set_guess_vehicle_fast, guessParams.vehicleFastKmh, gf("guess_vehicle_fast_kmh"))
-        numRow(R.string.set_guess_steps_foot, guessParams.stepsFootPerS, gf("guess_steps_foot"))
-        numRow(R.string.set_guess_steps_none, guessParams.stepsNonePerS, gf("guess_steps_none"))
-        numRow(R.string.set_guess_steps_run, guessParams.stepsRunPerS, gf("guess_steps_run"))
-        numRow(R.string.set_guess_steps_min, guessParams.stepsMinS.toDouble()) { SecureStore.saveGuessLong(this, "guess_steps_min_s", it.toLong()) }
-        numRow(R.string.set_guess_steps_span, guessParams.stepsSpanS.toDouble()) { SecureStore.saveGuessLong(this, "guess_steps_span_s", it.toLong()) }
-        numRow(R.string.set_guess_min_moving, guessParams.minMovingS.toDouble()) { SecureStore.saveGuessLong(this, "guess_min_moving_s", it.toLong()) }
-        numRow(R.string.set_guess_bike_nosteps, guessParams.bikeNoStepsMinKmh, gf("guess_bike_nosteps_kmh"))
-        numRow(R.string.set_guess_spike_kmh, guessParams.spikeKmh, gf("guess_spike_kmh"))
-        numRow(R.string.set_guess_spike_leg_m, guessParams.spikeLegM, gf("guess_spike_leg_m"))
-        numRow(R.string.set_guess_spike_leg_kmh, guessParams.spikeLegMinKmh, gf("guess_spike_leg_min_kmh"))
-        numRow(R.string.set_guess_spike_return, guessParams.spikeReturn, gf("guess_spike_return"))
-        numRow(R.string.set_guess_unknown_penalty, guessParams.stepsUnknownPenalty, gf("guess_steps_unknown_penalty"))
-        numRow(R.string.set_stats_fast, SecureStore.loadStatsFastPercentile(this).toDouble()) { SecureStore.saveStatsFastPercentile(this, it.toLong()) }
-        numRow(R.string.set_stats_slow, SecureStore.loadStatsSlowPercentile(this).toDouble()) { SecureStore.saveStatsSlowPercentile(this, it.toLong()) }
-        numRow(R.string.set_progress_after, SecureStore.loadProgressShowAfterMs(this).toDouble()) { SecureStore.saveProgressShowAfterMs(this, it.toLong()) }
-        numRow(R.string.set_walking_speed, SecureStore.loadWalkingSpeedMps(this).toDouble()) {
+        numRow(Group.DAYS, R.string.set_guess_walk_max, guessParams.walkMaxKmh, gf("guess_walk_max_kmh"))
+        numRow(Group.DAYS, R.string.set_guess_run_max, guessParams.runMaxKmh, gf("guess_run_max_kmh"))
+        numRow(Group.DAYS, R.string.set_guess_foot_max, guessParams.footMaxKmh, gf("guess_foot_max_kmh"))
+        numRow(Group.DAYS, R.string.set_guess_bike_max, guessParams.bikeMaxKmh, gf("guess_bike_max_kmh"))
+        numRow(Group.DAYS, R.string.set_guess_vehicle_fast, guessParams.vehicleFastKmh, gf("guess_vehicle_fast_kmh"))
+        numRow(Group.DAYS, R.string.set_guess_steps_foot, guessParams.stepsFootPerS, gf("guess_steps_foot"))
+        numRow(Group.DAYS, R.string.set_guess_steps_none, guessParams.stepsNonePerS, gf("guess_steps_none"))
+        numRow(Group.DAYS, R.string.set_guess_steps_run, guessParams.stepsRunPerS, gf("guess_steps_run"))
+        numRow(Group.DAYS, R.string.set_guess_steps_min, guessParams.stepsMinS.toDouble()) { SecureStore.saveGuessLong(this, "guess_steps_min_s", it.toLong()) }
+        numRow(Group.DAYS, R.string.set_guess_steps_span, guessParams.stepsSpanS.toDouble()) { SecureStore.saveGuessLong(this, "guess_steps_span_s", it.toLong()) }
+        numRow(Group.DAYS, R.string.set_guess_min_moving, guessParams.minMovingS.toDouble()) { SecureStore.saveGuessLong(this, "guess_min_moving_s", it.toLong()) }
+        numRow(Group.DAYS, R.string.set_guess_bike_nosteps, guessParams.bikeNoStepsMinKmh, gf("guess_bike_nosteps_kmh"))
+        numRow(Group.DAYS, R.string.set_guess_spike_kmh, guessParams.spikeKmh, gf("guess_spike_kmh"))
+        numRow(Group.DAYS, R.string.set_guess_spike_leg_m, guessParams.spikeLegM, gf("guess_spike_leg_m"))
+        numRow(Group.DAYS, R.string.set_guess_spike_leg_kmh, guessParams.spikeLegMinKmh, gf("guess_spike_leg_min_kmh"))
+        numRow(Group.DAYS, R.string.set_guess_spike_return, guessParams.spikeReturn, gf("guess_spike_return"))
+        numRow(Group.DAYS, R.string.set_guess_unknown_penalty, guessParams.stepsUnknownPenalty, gf("guess_steps_unknown_penalty"))
+        numRow(Group.DAYS, R.string.set_stats_fast, SecureStore.loadStatsFastPercentile(this).toDouble()) { SecureStore.saveStatsFastPercentile(this, it.toLong()) }
+        numRow(Group.DAYS, R.string.set_stats_slow, SecureStore.loadStatsSlowPercentile(this).toDouble()) { SecureStore.saveStatsSlowPercentile(this, it.toLong()) }
+        numRow(Group.OTHER, R.string.set_progress_after, SecureStore.loadProgressShowAfterMs(this).toDouble()) { SecureStore.saveProgressShowAfterMs(this, it.toLong()) }
+        numRow(Group.MOVEMENT, R.string.set_walking_speed, SecureStore.loadWalkingSpeedMps(this).toDouble()) {
             SecureStore.saveWalkingSpeedMps(this, it.toFloat())
         }
-        numRow(R.string.set_still_threshold, SecureStore.loadStillThresholdMps2(this).toDouble()) {
+        numRow(Group.MOVEMENT, R.string.set_still_threshold, SecureStore.loadStillThresholdMps2(this).toDouble()) {
             SecureStore.saveStillThresholdMps2(this, it.toFloat())
         }
-        numRow(R.string.set_still_after, SecureStore.loadStillAfterMs(this) / 1000.0) {
+        numRow(Group.MOVEMENT, R.string.set_still_after, SecureStore.loadStillAfterMs(this) / 1000.0) {
             SecureStore.saveStillAfterMs(this, (it * 1000).toLong())
         }
-        numRow(R.string.set_speed_max_age, SecureStore.loadSpeedMaxAgeMs(this) / 1000.0) {
+        numRow(Group.MOVEMENT, R.string.set_speed_max_age, SecureStore.loadSpeedMaxAgeMs(this) / 1000.0) {
             SecureStore.saveSpeedMaxAgeMs(this, (it * 1000).toLong())
         }
-        numRow(R.string.set_upgrade_confirm, SecureStore.loadMovementUpgradeConfirmMs(this) / 1000.0) {
+        numRow(Group.MOVEMENT, R.string.set_upgrade_confirm, SecureStore.loadMovementUpgradeConfirmMs(this) / 1000.0) {
             SecureStore.saveMovementUpgradeConfirmMs(this, (it * 1000).toLong())
         }
-        numRow(R.string.set_downgrade_after, SecureStore.loadMovementDowngradeAfterMs(this) / 1000.0) {
+        numRow(Group.MOVEMENT, R.string.set_downgrade_after, SecureStore.loadMovementDowngradeAfterMs(this) / 1000.0) {
             SecureStore.saveMovementDowngradeAfterMs(this, (it * 1000).toLong())
         }
-        numRow(R.string.set_map_poll, SecureStore.loadMapPollMs(this) / 1000.0) {
+        numRow(Group.TRACE, R.string.set_map_poll, SecureStore.loadMapPollMs(this) / 1000.0) {
             SecureStore.saveMapPollMs(this, (it * 1000).toLong())
         }
-        numRow(R.string.set_trace_min_width, SecureStore.loadTraceMinWidthM(this).toDouble()) {
+        numRow(Group.TRACE, R.string.set_trace_min_width, SecureStore.loadTraceMinWidthM(this).toDouble()) {
             SecureStore.saveTraceMinWidthM(this, it.toFloat())
         }
-        numRow(R.string.set_murena_http_timeout, SecureStore.loadMurenaHttpTimeoutMs(this) / 1000.0) {
+        numRow(Group.SHARING, R.string.set_murena_http_timeout, SecureStore.loadMurenaHttpTimeoutMs(this) / 1000.0) {
             SecureStore.saveMurenaHttpTimeoutMs(this, (it * 1000).toLong())
         }
-        numRow(R.string.set_dav_http_timeout, SecureStore.loadDavHttpTimeoutMs(this) / 1000.0) {
+        numRow(Group.SHARING, R.string.set_dav_http_timeout, SecureStore.loadDavHttpTimeoutMs(this) / 1000.0) {
             SecureStore.saveDavHttpTimeoutMs(this, (it * 1000).toLong())
         }
-        numRow(R.string.set_login_poll_interval, SecureStore.loadLoginPollIntervalMs(this) / 1000.0) {
+        numRow(Group.SHARING, R.string.set_login_poll_interval, SecureStore.loadLoginPollIntervalMs(this) / 1000.0) {
             SecureStore.saveLoginPollIntervalMs(this, (it * 1000).toLong())
         }
-        numRow(R.string.set_login_poll_attempts, SecureStore.loadLoginPollMaxAttempts(this).toDouble()) {
+        numRow(Group.SHARING, R.string.set_login_poll_attempts, SecureStore.loadLoginPollMaxAttempts(this).toDouble()) {
             SecureStore.saveLoginPollMaxAttempts(this, it.toInt())
+        }
+        // OC7: more than 200 values: closed blocks by subject, each opened on its own.
+        for (g in Group.entries) {
+            val b = blocks[g] ?: continue
+            val fields = (0 until b.childCount).count { b.getChildAt(it) is android.widget.EditText || b.getChildAt(it) is com.google.android.material.materialswitch.MaterialSwitch }
+            adv.addView(com.google.android.material.button.MaterialButton(
+                this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle,
+            ).apply {
+                fun label() { text = getString(if (b.visibility == android.view.View.VISIBLE) R.string.set_grp_hide else R.string.set_grp_show, getString(g.title), fields) }
+                label()
+                setOnClickListener {
+                    b.visibility = if (b.visibility == android.view.View.VISIBLE) android.view.View.GONE else android.view.View.VISIBLE
+                    label()
+                }
+            })
+            adv.addView(b)
         }
     }
 }

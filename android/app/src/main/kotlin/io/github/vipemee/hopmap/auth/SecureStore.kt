@@ -434,7 +434,11 @@ object SecureStore {
     /** Appends a timestamped event to the diagnostic event log (capped). */
     fun logEvent(context: Context, type: String, detail: String = "") {
         try {
-            val e = JSONObject().put("ts", isoNowUtc()).put("type", type).put("detail", detail)
+            val now = isoNowUtc()
+            val routine = io.github.vipemee.hopmap.store.RoutineEvents
+            val windowMs = (MvSettings.get(context, MvSettings.EVENT_GROUP_MIN) * 60_000f).toLong()
+            if (type in routine.TYPES && windowMs > 0L && store(context).mergeEvent(routine.LOOK_BACK) { routine.merged(it, type, now, detail, windowMs) }) return
+            val e = JSONObject().put("ts", now).put("type", type).put("detail", detail)
             store(context).appendEvent(e.toString(), loadEventLogMax(context))
         } catch (e: Exception) {
             Log.e(TAG, "Failed to log event", e)
@@ -1019,6 +1023,16 @@ object SecureStore {
     fun loadNoFixIntervalMs(context: Context): Long = MvSettings.ms(context, MvSettings.NOFIX_INTERVAL)
     /** Since when there is no GPS signal (0 = there is). */
     fun loadNoGpsSince(context: Context): Long { val a = loadNoFix(context); return if (loadNoFixCycles(context) in 1..a[0].toInt()) a[1] else 0L }
+    /**
+     * OC7: "in a vehicle" and no position of any kind for a long time: since when (0 = not so). Only what is shown and sent changes ("no GPS
+     * signal since", state unknown). The movement state is left alone: no stop, no parking and no "still since" is invented, and the ride goes
+     * on with the first position.
+     */
+    fun loadVehicleLostSince(context: Context, nowMs: Long): Long = io.github.vipemee.hopmap.sync.StatusReport.vehicleLostSince(
+        loadMovementClass(context),
+        maxOf(loadLastFixSensorMs(context), loadOwnLastPosition(context)?.let { io.github.vipemee.hopmap.location.PositionPolicy.timestampMs(it) } ?: 0L),
+        nowMs, (MvSettings.get(context, MvSettings.VEHICLE_LOST_MIN) * 60_000f).toLong(),
+    )
     /** MV5: the minute (epoch minutes) of the last history batch and the next free suffix of that minute. */
     fun loadHistNameHint(context: Context): LongArray = longArrayOf(getLongPref(context, "hist_name_minute", 0L), getLongPref(context, "hist_name_next", 0L))
     fun saveHistNameHint(context: Context, minute: Long, next: Long) {

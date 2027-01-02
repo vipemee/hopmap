@@ -72,6 +72,10 @@ object StatusReport {
     fun nextNewsBy(atMs: Long, declaredMs: Long, slackPercent: Int, minSlackMs: Long): Long =
         atMs + declaredMs + maxOf(minSlackMs, declaredMs * slackPercent / 100)
 
+    /** OC7: since when a phone "in a vehicle" has had no position at all, when that is [afterMs] or more; 0 = not so ([afterMs] 0 = never). */
+    fun vehicleLostSince(movement: String, lastPositionMs: Long, nowMs: Long, afterMs: Long): Long =
+        if (afterMs > 0L && movement == "vehicle" && lastPositionMs > 0L && nowMs - lastPositionMs >= afterMs) lastPositionMs else 0L
+
     /** R2: the movement to tell: the state machine's, except "stopped" when the last fix showed a move at [movingMps] (null = it did not). */
     fun movementNow(label: String, movingMps: Float?, vehicleSpeedMps: Float): String = when {
         label != "stopped" || movingMps == null -> label

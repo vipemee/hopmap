@@ -380,9 +380,20 @@ object RecordingCycle {
 
     /** The delay until the next check, for every caller: the movement, no GPS signal, a drive without GPS, someone watching. */
     fun plannedMs(context: Context, r: CycleResult): Long {
-        val normal = AdaptiveInterval.next(context, r.state, SecureStore.loadIntervalTargets(context))
-        val fix = NoGpsFix.interval(normal, r.noFix, SecureStore.loadNoFixIntervalMs(context), r.rideWithoutGps, MvSettings.ms(context, MvSettings.NONGPS_RIDE_INTERVAL_S))
-        return WatchMode.capInterval(context, fix)
+        return CyclePlanner.plan(planFacts(context, r.state, r.noFix, r.rideWithoutGps)).delayMs
+    }
+
+    /** OC7: what [CyclePlanner] needs to know, read from the phone. */
+    fun planFacts(context: Context, state: MovementState, noFix: Boolean = false, rideWithoutGps: Boolean = false): CyclePlanner.Facts {
+        val now = System.currentTimeMillis()
+        return CyclePlanner.Facts(
+            state, SecureStore.loadMovementCandidate(context)?.let { MovementState.fromLabel(it) }, SecureStore.loadIntervalTargets(context),
+            SecureStore.loadDisplacementSeen(context), MvSettings.ms(context, MvSettings.NEXT_AFTER_DISP_S),
+            SecureStore.loadCoarseRetry(context), MvSettings.ms(context, MvSettings.RETRY_MIN_S), MvSettings.ms(context, MvSettings.RETRY_MAX_S),
+            java.util.concurrent.ThreadLocalRandom.current().nextDouble(), SecureStore.loadAfterTrip(context), AfterTripWatch.params(context), now,
+            noFix, SecureStore.loadNoFixIntervalMs(context), rideWithoutGps, MvSettings.ms(context, MvSettings.NONGPS_RIDE_INTERVAL_S),
+            if (WatchMode.active(context, now)) SecureStore.loadWatchFixIntervalMs(context) else null,
+        )
     }
 
     /** GW2: precise non-GPS fixes in a row that look like a drive: a reason to look harder for the GPS, never a position. */

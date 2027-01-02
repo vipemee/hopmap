@@ -16,10 +16,6 @@ object WatchMode {
 
     fun until(context: Context): Long = state(context).leaseUntil
 
-    /** While watched the fix interval is at most the watch pace; otherwise unchanged. */
-    fun capInterval(context: Context, intervalMs: Long, nowMs: Long = System.currentTimeMillis()): Long =
-        if (active(context, nowMs)) minOf(intervalMs, SecureStore.loadWatchFixIntervalMs(context)) else intervalMs
-
     /** Grace before the alarm takes over an overdue service: short while watched. */
     fun overdueGraceMs(context: Context, nowMs: Long = System.currentTimeMillis()): Long =
         if (active(context, nowMs)) SecureStore.loadWatchFixIntervalMs(context)
